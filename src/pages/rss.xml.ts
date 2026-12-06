@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { siteMetadata } from '../data/siteMetadata';
-import { getPublishedPosts, postHref, postPath } from '../lib/content';
+import { getPublishedPosts, postGuidPath, postHref } from '../lib/content';
 
 const escapeXml = (value: string): string =>
   value
@@ -24,7 +24,7 @@ export const GET: APIRoute = async (context) => {
   const posts = (await getPublishedPosts()).map((post): FeedItem => ({
     title: post.data.title,
     url: `${site}${postHref(post.id)}`,
-    guid: `${site}${postPath(post.id)}`,
+    guid: `${site}${postGuidPath(post.id)}`,
     date: post.data.date,
     description: post.data.description,
   }));

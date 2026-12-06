@@ -90,7 +90,7 @@
       "dist/**",
       "node_modules/**"
     ],
-    "digest": "4469e20cce8b5333b04376993aeae4bfba282bb09d45326d013c5dfec32476a8"
+    "digest": "5029cb4a4c44aa0fb94e43e6f10c6e999ba6fe006a2a193be10846621085b48b"
   },
   "components": [
     {
@@ -207,7 +207,7 @@
     "Old /blog/ URLs continue to redirect or alias to writing.",
     "Base.astro remains the shared document shell for primary Astro pages.",
     "Writing publication state and ordering flow through getPublishedPosts.",
-    "RSS guids stay on postPath. .hermes/verifiers/canonical-links.mjs rejects every other shipped page path that would 308.",
+    "RSS guids stay on postGuidPath. .hermes/verifiers/canonical-links.mjs rejects every other shipped page path that would 308.",
     "The site has two type languages, each whole on its own pages: the record (homepage and connected pages: one sans at body size and weight 400, one ink on flat paper, the page title as the only size jump, italic labels, no entrance animation); essays (/writing/<slug>/: Newsreader title and prose via src/styles/essay.css, the only route that imports or preloads the serif; the writing index stays a record table with its tag filter). Lab tools under public/lab/ keep their own look and each links back to /lab/. No page mixes two.",
     "The public surface follows the lowercase editorial and protected-language rules in AGENTS.md.",
     "Cloudflare Workers Assets on adrianlumley.co/* is the only production runtime; a push publishes nothing, and a release is an explicit Cloudflare deploy.",

@@ -3,7 +3,7 @@ import '../../styles/essay.css';
 import Base from '../../layouts/Base.astro';
 import PageIntro from '../../components/PageIntro.astro';
 import { render } from 'astro:content';
-import { getPublishedPosts, postHref, postPath, postOgPath } from '../../lib/content';
+import { getPublishedPosts, postHref, postOgPath } from '../../lib/content';
 import { formatLongDate } from '../../lib/format';
 
 export async function getStaticPaths() {
@@ -18,7 +18,7 @@ const { post, older, newer } = Astro.props;
 const { Content } = await render(post);
 const dateFormatted = formatLongDate(post.data.date);
 const updatedFormatted = post.data.updatedDate ? formatLongDate(post.data.updatedDate) : null;
-const articleData = { headline: post.data.title, description: post.data.description, datePublished: post.data.date.toISOString(), dateModified: post.data.updatedDate?.toISOString(), url: new URL(postPath(post.id), Astro.site).href };
+const articleData = { headline: post.data.title, description: post.data.description, datePublished: post.data.date.toISOString(), dateModified: post.data.updatedDate?.toISOString(), url: new URL(postHref(post.id), Astro.site).href };
 const ogImagePath = postOgPath(post.id);
 ---
 

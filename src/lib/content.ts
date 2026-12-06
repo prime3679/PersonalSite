@@ -18,9 +18,9 @@ export async function getPublishedPosts() {
     });
 }
 
-export const postPath = (slug: string) => `/writing/${slug}`;
+export const postGuidPath = (slug: string) => `/writing/${slug}`;
 
-export const postHref = (slug: string) => `${postPath(slug)}/`;
+export const postHref = (slug: string) => `${postGuidPath(slug)}/`;
 
 /** Generated OG-card routes (must mirror the endpoints under src/pages/og/). */
 export const postOgPath = (slug: string) => `/og/${slug}.png`;

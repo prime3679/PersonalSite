@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scaffoldMarkers = ['homepage / hero', 'lab / flagship card', 'signal room / episode log', 'OpenClaw'];
@@ -31,14 +31,26 @@ function files(path) {
   return /\.(html|xml|css|js)$/.test(path) ? [path] : [];
 }
 
-const executedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+function repoRelative(root, file) {
+  return relative(root, file).split(sep).join('/');
+}
 
-if (executedDirectly) {
+function executedDirectly() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (executedDirectly()) {
   const root = process.cwd();
   const dist = join(root, 'dist');
-  const entries = files(dist).map((path) => ({
-    rel: path.replace(root + '/', ''),
-    text: readFileSync(path, 'utf8'),
+  const entries = files(dist).map((file) => ({
+    rel: repoRelative(root, file),
+    text: readFileSync(file, 'utf8'),
   }));
   const failures = surfaceFailures(entries);
   if (failures.length) {

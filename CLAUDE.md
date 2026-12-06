@@ -47,7 +47,7 @@ The record does not stop at the homepage. Inner pages share one type system:
 - section names, ledger keys, and eyebrows are italic `.label`s at body size; nothing uppercase, nothing tracked, nothing in mono outside code
 - tables are `.rows` / `.row` (key column, value column), the same shape as the homepage ledger
 - no reveal or fade-in animation, no view-transition crossfade, no hover lift
-- one link style everywhere; internal hrefs carry the trailing slash (`postHref`, `navItems`) so no click pays the canonical 308
+- one link style everywhere
 
 One other language sits beside the record, whole on its own pages; do not mix it into the record or flatten it:
 - essays (`/writing/<slug>/`) read in Newsreader, title and prose, inside record chrome (`src/styles/essay.css`, essay route only). The writing index stays a record table with its tag chips, per-post tag links, and `?tag=` deep links; no reading-time lines. List is record, article is essay.
@@ -103,6 +103,7 @@ npm run build
 npx vitest run
 npx playwright test tests/mobile/mobile-nav.spec.ts tests/header.spec.ts tests/e2e/homepage.spec.ts --project=mobile-chrome --project=chromium
 node .hermes/verifiers/public-surface-scan.mjs
+node .hermes/verifiers/canonical-links.mjs
 node .hermes/verifiers/mobile-homepage.mjs
 ```
 

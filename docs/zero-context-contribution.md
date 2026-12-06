@@ -60,6 +60,7 @@ node_modules/.bin/astro check
 node_modules/.bin/astro build
 node_modules/.bin/vitest run
 node .hermes/verifiers/public-surface-scan.mjs
+node .hermes/verifiers/canonical-links.mjs
 node .hermes/verifiers/mobile-homepage.mjs
 node_modules/.bin/playwright test tests/mobile/mobile-nav.spec.ts tests/header.spec.ts tests/e2e/homepage.spec.ts --project=mobile-chrome --project=chromium
 ```

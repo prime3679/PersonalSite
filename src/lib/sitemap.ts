@@ -23,12 +23,12 @@ export function getIndexableStaticLabPaths(
 }
 
 export async function getCanonicalSitemapPaths(): Promise<string[]> {
-  const { getPublishedPosts, postPath } = await import('./content');
+  const { getPublishedPosts, postHref } = await import('./content');
   const posts = await getPublishedPosts();
 
   return [
     ...canonicalPublicAstroPaths,
-    ...posts.map((post) => postPath(post.id)),
+    ...posts.map((post) => postHref(post.id)),
     ...getIndexableStaticLabPaths(),
   ];
 }

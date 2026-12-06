@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A standalone architecture map for the PersonalSite repository.">
-  <meta name="architecture-contract-sha256" content="a5df34a36aa4a89396377b80db8105af71136a23e7d1bbd87a00ec0e01e35d9a">
+  <meta name="architecture-contract-sha256" content="8e2ffed211d9af1ec317928078ff9b7adfa84d645797e696ca5f3916a82ab8a1">
   <title>PersonalSite architecture map</title>
   <style>
     :root {
@@ -488,6 +488,7 @@
           <code class="command">node_modules/.bin/astro build</code>
           <code class="command">node_modules/.bin/vitest run</code>
           <code class="command">node .hermes/verifiers/public-surface-scan.mjs</code>
+          <code class="command">node .hermes/verifiers/canonical-links.mjs</code>
           <code class="command">node .hermes/verifiers/mobile-homepage.mjs</code>
           <p class="muted">Targeted Playwright covers the header, homepage, and the mobile header in Chromium projects.</p>
         </div>

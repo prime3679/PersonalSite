@@ -82,6 +82,7 @@ describe('contribution gate', () => {
       'astro-build',
       'vitest',
       'public-surface-scan',
+      'canonical-links',
       'mobile-homepage',
       'playwright-targeted',
     ]);

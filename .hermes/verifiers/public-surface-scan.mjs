@@ -2,24 +2,23 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const globalForbidden = ['homepage / hero', 'lab / flagship card', 'signal room / episode log', 'OpenClaw'];
-// retired from the site. the paid offer is caught by its checkout host,
-// since the lab's past the pilot ledger shares the name and stays. the
-// trust layer teardowns are caught by name and by their url slugs.
-const primarySurfaceForbidden = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'hyperscience', 'buy.stripe.com', 'trust layer', '-connector'];
-const emDashForbidden = '—';
+const scaffoldMarkers = ['homepage / hero', 'lab / flagship card', 'signal room / episode log', 'OpenClaw'];
+const retiredNames = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'hyperscience', 'trust layer'];
+const retiredCheckoutHosts = ['buy.stripe.com'];
+const retiredSlugFragments = ['-connector'];
+const emDash = '—';
 
 export function surfaceFailures(entries) {
   const failures = [];
   for (const { rel, text } of entries) {
     const lower = text.toLowerCase();
-    for (const term of globalForbidden) {
+    for (const term of scaffoldMarkers) {
       const haystack = term === 'OpenClaw' ? text : lower;
       const needle = term === 'OpenClaw' ? term : term.toLowerCase();
       if (haystack.includes(needle)) failures.push(`${rel}: forbidden marker '${term}'`);
     }
-    if (text.includes(emDashForbidden)) failures.push(`${rel}: forbidden marker '${emDashForbidden}'`);
-    for (const term of primarySurfaceForbidden) {
+    if (text.includes(emDash)) failures.push(`${rel}: forbidden marker '${emDash}'`);
+    for (const term of [...retiredNames, ...retiredCheckoutHosts, ...retiredSlugFragments]) {
       if (lower.includes(term)) failures.push(`${rel}: retired primary-surface marker '${term}'`);
     }
   }

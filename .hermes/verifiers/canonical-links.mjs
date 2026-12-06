@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeCanonicalPath } from '../../src/canonical-redirect.js';
@@ -21,8 +21,9 @@ const KNOWN_PAGE = new Set([
 
 function attributes(tag) {
   const attrs = {};
-  for (const match of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-    attrs[match[1].toLowerCase()] = match[2] ?? match[3];
+  const re = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+  for (const match of tag.matchAll(re)) {
+    attrs[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? '';
   }
   return attrs;
 }
@@ -30,7 +31,7 @@ function attributes(tag) {
 function pagePath(raw) {
   if (typeof raw !== 'string') return null;
   const value = raw.trim();
-  if (!value || value.includes('${') || value.startsWith('#') || /^(mailto|tel|javascript):/i.test(value)) return null;
+  if (!value || value.includes('${') || value.includes('{') || value.includes('}') || value.startsWith('#') || /^(mailto|tel|javascript):/i.test(value)) return null;
   let url;
   try {
     url = new URL(value, 'https://adrianlumley.co');
@@ -57,6 +58,12 @@ function candidates(text) {
     }
   }
   for (const match of text.matchAll(/<link>([^<]+)<\/link>/gi)) found.push(match[1]);
+  for (const match of text.matchAll(/<loc>([^<]*)<\/loc>/gi)) found.push(match[1]);
+  for (const match of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attrs = attributes(`<script${match[1]}>`);
+    if ((attrs.type || '').toLowerCase() !== 'application/ld+json') continue;
+    for (const url of match[2].matchAll(/"url"\s*:\s*"([^"]*)"/g)) found.push(url[1]);
+  }
   for (const match of text.matchAll(/\]\((\/[^)\s]+)\)/g)) found.push(match[1]);
   for (const match of text.matchAll(/(['"])(\/[^'"\\\s]*)\1/g)) {
     const value = match[2];
@@ -103,9 +110,17 @@ export function navigationFailuresIn(root) {
   );
 }
 
-const executedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+function executedDirectly() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
 
-if (executedDirectly) {
+if (executedDirectly()) {
   const dist = join(process.cwd(), 'dist');
   if (!statSync(dist, { throwIfNoEntry: false })?.isDirectory()) {
     console.error('dist/ is missing. Run npm run build first.');

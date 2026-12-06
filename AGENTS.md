@@ -24,7 +24,7 @@ Three items fit on one row at 320px, so there is no hamburger or mobile menu. Th
 The homepage is the record, not an app shell. It renders through `Base` with `chrome={false}`: no header, wordmark, or site footer. The record is dark ink on light paper from the first paint with no fade-in; dark mode follows the system setting, remaps paper and ink together, and must never leave light ink on light ground. There is no theme toggle and no easter-egg script. Keep the featured essay under the lede. Do not restore a name-hero or add a contact pitch.
 
 ## record type on every page
-Inner pages share the homepage's type system: one sans at body size and weight 400 in one ink on flat paper, the page title as the only size jump, italic `.label`s for section names and keys, `.rows` tables for anything keyed, no uppercase or mono display text, no fade-in. Internal hrefs carry the trailing slash.
+Inner pages share the homepage's type system: one sans at body size and weight 400 in one ink on flat paper, the page title as the only size jump, italic `.label`s for section names and keys, `.rows` tables for anything keyed, no uppercase or mono display text, no fade-in.
 
 One other language sits beside it, whole on its own pages: essays (`/writing/<slug>/`) read in Newsreader while the writing index stays a record table with its tag filter. Never mix the two on one page.
 
@@ -59,6 +59,7 @@ npm run build
 npx vitest run
 npx playwright test tests/mobile/mobile-nav.spec.ts tests/header.spec.ts tests/e2e/homepage.spec.ts --project=mobile-chrome --project=chromium
 node .hermes/verifiers/public-surface-scan.mjs
+node .hermes/verifiers/canonical-links.mjs
 node .hermes/verifiers/mobile-homepage.mjs
 ```
 

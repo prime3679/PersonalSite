@@ -100,6 +100,7 @@
         "astro-build",
         "vitest",
         "public-surface-scan",
+        "canonical-links",
         "mobile-homepage",
         "playwright-targeted"
       ]
@@ -158,6 +159,17 @@
         "argv": [
           "node",
           ".hermes/verifiers/public-surface-scan.mjs"
+        ],
+        "timeout_seconds": 60,
+        "output_limit_bytes": 16384
+      },
+      {
+        "id": "canonical-links",
+        "description": "Fail when a shipped page path would redirect.",
+        "cwd": ".",
+        "argv": [
+          "node",
+          ".hermes/verifiers/canonical-links.mjs"
         ],
         "timeout_seconds": 60,
         "output_limit_bytes": 16384

@@ -12,9 +12,7 @@ const escapeXml = (value: string): string =>
 
 interface FeedItem {
   title: string;
-  /** the trailing-slash page url a reader opens, with no redirect hop */
   url: string;
-  /** the slashless form every subscriber's reader already knows the item by */
   guid: string;
   date: Date;
   description: string;
@@ -31,7 +29,6 @@ export const GET: APIRoute = async (context) => {
     description: post.data.description,
   }));
 
-  // getPublishedPosts already returns newest first
   const items = posts
     .map(
       (item) => `    <item>

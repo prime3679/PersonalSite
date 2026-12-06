@@ -1,15 +1,29 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = process.cwd();
-const dist = join(root, 'dist');
-const failures = [];
-const globalForbidden = ['homepage / hero', 'lab / flagship card', 'signal room / episode log', 'OpenClaw'];
-// retired from the site. the paid offer is caught by its checkout host,
-// since the lab's past the pilot ledger shares the name and stays. the
-// trust layer teardowns are caught by name and by their url slugs.
-const primarySurfaceForbidden = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'hyperscience', 'buy.stripe.com', 'trust layer', '-connector'];
-const emDashForbidden = '—';
+const scaffoldMarkers = ['homepage / hero', 'lab / flagship card', 'signal room / episode log', 'OpenClaw'];
+const retiredNames = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'hyperscience', 'trust layer'];
+const retiredCheckoutHosts = ['buy.stripe.com'];
+const retiredSlugFragments = ['-connector'];
+const emDash = '—';
+
+export function surfaceFailures(entries) {
+  const failures = [];
+  for (const { rel, text } of entries) {
+    const lower = text.toLowerCase();
+    for (const term of scaffoldMarkers) {
+      const haystack = term === 'OpenClaw' ? text : lower;
+      const needle = term === 'OpenClaw' ? term : term.toLowerCase();
+      if (haystack.includes(needle)) failures.push(`${rel}: forbidden marker '${term}'`);
+    }
+    if (text.includes(emDash)) failures.push(`${rel}: forbidden marker '${emDash}'`);
+    for (const term of [...retiredNames, ...retiredCheckoutHosts, ...retiredSlugFragments]) {
+      if (lower.includes(term)) failures.push(`${rel}: retired primary-surface marker '${term}'`);
+    }
+  }
+  return failures;
+}
 
 function files(path) {
   const stat = statSync(path);
@@ -17,29 +31,31 @@ function files(path) {
   return /\.(html|xml|css|js)$/.test(path) ? [path] : [];
 }
 
-function isLabToy(rel) {
-  return rel.startsWith('dist/lab/');
+function repoRelative(root, file) {
+  return relative(root, file).split(sep).join('/');
 }
 
-
-for (const path of files(dist)) {
-  const rel = path.replace(root + '/', '');
-  if (isLabToy(rel)) continue;
-  const text = readFileSync(path, 'utf8');
-  const lower = text.toLowerCase();
-  for (const term of globalForbidden) {
-    const haystack = term === 'OpenClaw' ? text : lower;
-    const needle = term === 'OpenClaw' ? term : term.toLowerCase();
-    if (haystack.includes(needle)) failures.push(`${rel}: forbidden marker '${term}'`);
-  }
-  if (text.includes(emDashForbidden)) failures.push(`${rel}: forbidden marker '${emDashForbidden}'`);
-  for (const term of primarySurfaceForbidden) {
-    if (lower.includes(term)) failures.push(`${rel}: retired primary-surface marker '${term}'`);
+function executedDirectly() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
   }
 }
 
-if (failures.length) {
-  console.error(failures.join('\n'));
-  process.exit(1);
+if (executedDirectly()) {
+  const root = process.cwd();
+  const dist = join(root, 'dist');
+  const entries = files(dist).map((file) => ({
+    rel: repoRelative(root, file),
+    text: readFileSync(file, 'utf8'),
+  }));
+  const failures = surfaceFailures(entries);
+  if (failures.length) {
+    console.error(failures.join('\n'));
+    process.exit(1);
+  }
+  console.log('public surface scan passed');
 }
-console.log('public surface scan passed');

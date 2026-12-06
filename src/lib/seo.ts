@@ -1,21 +1,9 @@
+import { normalizeCanonicalPath } from '../canonical-redirect.js';
 import { siteMetadata } from '../data/siteMetadata';
 
+export { normalizeCanonicalPath };
+
 const canonicalSiteUrl = new URL(siteMetadata.url);
-
-export function normalizeCanonicalPath(pathname: string): string {
-  if (!pathname || pathname === '/') {
-    return '/';
-  }
-
-  const normalized = pathname.replace(/\/{2,}/g, '/');
-  const hasFileExtension = /\/[^/]+\.[^/]+$/.test(normalized);
-
-  if (hasFileExtension) {
-    return normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
-  }
-
-  return normalized.endsWith('/') ? normalized : `${normalized}/`;
-}
 
 export function canonicalUrl(input: string | URL): string {
   const url = typeof input === 'string'

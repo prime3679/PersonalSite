@@ -2,6 +2,10 @@ const CANONICAL_ORIGIN = 'https://adrianlumley.co';
 const CANONICAL_HOSTNAME = 'adrianlumley.co';
 const CANONICAL_ROOT_URL = `${CANONICAL_ORIGIN}/`;
 
+/**
+ * @param {string} pathname
+ * @returns {string}
+ */
 export function normalizeCanonicalPath(pathname) {
   if (!pathname || pathname === '/') {
     return '/';

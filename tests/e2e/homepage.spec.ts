@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
-const LEDE = 'Adrian Lumley is a product director working on enterprise AI adoption: what is still in use six months after the rollout.';
+const LEDE = 'Adrian Lumley is a product director in New York City working on enterprise AI adoption: what people still use six months after the rollout.';
 const DEK = 'People lie in journals. They perform in therapy. Nobody performs for a coding agent.';
 
 async function linkStyle(link: Locator) {

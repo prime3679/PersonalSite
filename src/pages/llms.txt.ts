@@ -1,6 +1,5 @@
 import type { APIRoute } from 'astro';
 import { currentRole, pastRoles } from '../data/career';
-import { pastThePilot } from '../data/ledger';
 import { siteMetadata } from '../data/siteMetadata';
 import { getPublishedPosts, postHref } from '../lib/content';
 import { absoluteUrl } from '../lib/seo';
@@ -27,7 +26,6 @@ export const GET: APIRoute = async () => {
     '',
     '## Personal projects',
     '',
-    `- [${pastThePilot.title}](${pastThePilot.href}): ${pastThePilot.finding}`,
     `- [Lab](${absoluteUrl('/lab/')}): Small tools and experiments.`,
     '',
     '## Writing',

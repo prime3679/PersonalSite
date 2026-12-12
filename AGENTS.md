@@ -21,7 +21,7 @@ writing · lab · about
 Three items fit on one row at 320px, so there is no hamburger or mobile menu. The `adrian lumley` wordmark must not wrap. Contact is the `email` link in the footer and on about.
 
 ## homepage
-The homepage is the record, not an app shell. It renders through `Base` with `chrome={false}`: no header, wordmark, or site footer. The record is dark ink on light paper from the first paint with no fade-in; dark mode follows the system setting, remaps paper and ink together, and must never leave light ink on light ground. There is no theme toggle and no easter-egg script. Keep the featured essay under the lede, and keep the lede naming the work, not only the title. The lab rows lead with past the pilot and its one-sentence finding; the counts live in `src/data/ledger.ts` and are recounted against the live ledger before the sentence changes. Do not restore a name-hero or add a contact pitch.
+The homepage is the record, not an app shell. It renders through `Base` with `chrome={false}`: no header, wordmark, or site footer. The record is dark ink on light paper from the first paint with no fade-in; dark mode follows the system setting, remaps paper and ink together, and must never leave light ink on light ground. There is no theme toggle and no easter-egg script. Keep the featured essay under the lede, and keep the lede naming the work, not only the title. The lab rows link to the three tools: meeting price tag, fork, and ink field. Adrian took past the pilot off the whole site on 2026-12-12; do not add it back. Do not restore a name-hero or add a contact pitch.
 
 ## record type on every page
 Inner pages share the homepage's type system: one sans at body size and weight 400 in one ink on flat paper, the page title as the only size jump, italic `.label`s for section names and keys, `.rows` tables for anything keyed, no uppercase or mono display text, no fade-in.
@@ -36,7 +36,7 @@ One other language sits beside it, whole on its own pages: essays (`/writing/<sl
 - no public Operator Stack, FamilyOS, bishop-bench, or retired Mission Control cards/routes/stat tiles
 - Rogue is retired; no public Rogue references or running-agent claims
 - no public Bishop or Mission Control references; the Signal Room serial that carried them is retired
-- no paid offer, checkout link, or advisory pitch: the Past the Pilot offer pages are retired (the lab's past the pilot ledger is a separate thing and stays)
+- no paid offer, checkout link, or advisory pitch: the Past the Pilot offer pages are retired (past the pilot, including the lab's ledger, is off the site entirely as of 2026-12-12; the pastthepilot subdomain is separate and untouched)
 - Hyperscience is not listed in the career record
 - the Trust Layer series is retired: no Claude connector teardown essays (Gmail, Drive, Slack, Calendar) and no Trust Layer references
 

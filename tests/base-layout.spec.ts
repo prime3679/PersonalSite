@@ -143,7 +143,8 @@ test('the public profile and text guide agree without JavaScript', async ({ brow
       expect(text).toContain(profile.url + '#' + id);
     }
     await page.goto('/');
-    expect(text).toContain(await page.locator('.record__row-note').innerText());
+    expect(text).toContain('https://adrianlumley.co/lab/');
+    expect(text).not.toMatch(/past ?the ?pilot/i);
     await page.goto('/writing/');
     for (const href of await page.locator('main a[href^="/writing/"]').evaluateAll(links => links.map(a => a.getAttribute('href')))) {
       if (href && !href.includes('?')) expect(text).toContain(person.url + href);

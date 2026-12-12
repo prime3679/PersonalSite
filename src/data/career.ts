@@ -14,7 +14,7 @@ export const pastRoles: readonly Role[] = [
   {
     id: 'siriusxm',
     company: 'SiriusXM',
-    summary: 'my team worked on how 34 million subscribers listened across phones, browsers, and cars. we shipped three times as often and saw 18% more daily sessions. voluntary churn fell 12% in the first 90 days.',
+    summary: 'my team worked on how subscribers listened across phones, browsers, and cars. we saw 18% more daily sessions, and voluntary churn fell 12% in the first 90 days.',
   },
   {
     id: 'disney-plus',
@@ -24,7 +24,7 @@ export const pastRoles: readonly Role[] = [
   {
     id: 'ea-sports',
     company: 'EA Sports',
-    summary: 'i hired a team of 40 and led two betas of what became the EA Sports App. the betas had 90% customer satisfaction and 86% weekly retention.',
+    summary: 'i led two betas of what became the EA Sports App. the betas had 90% customer satisfaction and 86% weekly retention.',
   },
 ];
 

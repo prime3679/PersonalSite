@@ -2,7 +2,6 @@
 import Base from '../layouts/Base.astro';
 import HoldingLine from '../components/HoldingLine.astro';
 import { currentRole, pastRoles } from '../data/career';
-import { pastThePilot } from '../data/ledger';
 import { getPublishedPosts, postHref } from '../lib/content';
 import { formatMonthYear } from '../lib/format';
 
@@ -10,7 +9,7 @@ import { formatMonthYear } from '../lib/format';
 // section labels, and every link in the same ink with the same hairline
 // underline (all of that comes from tokens.css through global.css). the
 // one size jump on the page is the latest essay, which the first screen
-// exists to sell. the ledger, the archive, and the lab rows share a single
+// exists to sell. the career rows, the archive, and the lab rows share a single
 // max-content label column so the whole page reads as one table.
 //
 // the record is the whole page: no site header, no night shift pill, no
@@ -26,8 +25,7 @@ const archive = earlier.slice(0, 2);
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const displayTitle = (post: (typeof posts)[number]) => post.data.shortTitle ?? post.data.title;
 
-// the lab rows lead with the ledger, the one row that carries a sentence:
-// its finding is worth reading before the click. the tools are bare links.
+// the lab rows are bare links to the tools.
 interface LabRow {
   title: string;
   href: string;
@@ -36,7 +34,6 @@ interface LabRow {
 }
 
 const lab: LabRow[] = [
-  { title: pastThePilot.title, href: pastThePilot.href, external: true, note: pastThePilot.finding },
   { title: 'Meeting price tag', href: '/lab/meeting-cost/' },
   { title: 'Fork', href: '/lab/fork/' },
   { title: 'Ink field', href: '/lab/ink-field/' },

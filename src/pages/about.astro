@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import { pastThePilot } from '../data/ledger';
 import { siteMetadata } from '../data/siteMetadata';
 import PageIntro from '../components/PageIntro.astro';
 import { currentRole, pastRoles } from '../data/career';
@@ -11,11 +10,11 @@ const work = [currentRole, ...pastRoles];
 ---
 
 <Base title="About" description={siteMetadata.personDescription}>
-  <PageIntro title="about" standfirst={`i’m Adrian Lumley, a product director at ${currentRole.company} in ${siteMetadata.city}.`} />
+  <PageIntro title="about" standfirst={`I’m Adrian Lumley, a product director at ${currentRole.company} in ${siteMetadata.city}.`} />
 
   <div class="content-stack">
     <p>at SiriusXM, i cared about the moment you parked the car. would you pick up the show on your phone, or was that it for the day?</p>
-    <p>now i work on enterprise AI adoption. when the pilot ends and the reminders stop, who keeps using the tool? i built a <a href={pastThePilot.href}>public evidence ledger</a> to see how often we can answer that from outside the company.</p>
+    <p>now i work on enterprise AI adoption. when the pilot ends and the reminders stop, who keeps using the tool?</p>
     <p>sometimes i just want to know <a href="/lab/meeting-cost/">how much this meeting costs</a>.</p>
   </div>
 

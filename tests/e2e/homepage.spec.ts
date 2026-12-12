@@ -237,19 +237,13 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   await expect(writing.getByRole('link', { name: 'Second-order effects in product organizations' })).toHaveAttribute('href', '/writing/second-order-effects/');
 
   // lab: sentence case, existing hrefs, no dates, same two-column rhythm.
-  // the ledger leads and is the one row that carries a sentence
+  // past the pilot came off the homepage on 2026-12-12 (Adrian)
   const lab = page.getByRole('region', { name: 'lab' });
   await expect(lab.locator('time')).toHaveCount(0);
-  await expect(lab.locator('.record__row a')).toHaveText(['Past the pilot', 'Meeting price tag', 'Fork', 'Ink field']);
-  await expect(lab.getByRole('link', { name: 'Past the pilot' })).toHaveAttribute('href', 'https://pastthepilot.adrianlumley.co');
-  await expect(lab.locator('.record__row-note')).toHaveText([
-    'In December 2026, I found public evidence of use for 13 of 25 enterprise AI deployments. I couldn’t corroborate any reported outcomes.',
-  ]);
-  await expect(lab.locator('.record__row-note')).toHaveCSS('text-decoration-line', 'none');
-  const ledgerX = (await lab.getByRole('link', { name: 'Past the pilot' }).boundingBox())!.x;
-  const noteX = (await lab.locator('.record__row-note').boundingBox())!.x;
-  expect(noteX).toBeGreaterThan(ledgerX);
-  expect(noteX - ledgerX).toBeLessThan(8);
+  await expect(lab.locator('.record__row a')).toHaveText(['Meeting price tag', 'Fork', 'Ink field']);
+  await expect(lab.locator('.record__row-note')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/past the pilot/i);
+  await expect(page.locator('a[href*="pastthepilot"]')).toHaveCount(0);
   await expect(lab.getByRole('link', { name: 'Meeting price tag' })).toHaveAttribute('href', '/lab/meeting-cost/');
   await expect(lab.getByRole('link', { name: 'Fork' })).toHaveAttribute('href', '/lab/fork/');
   await expect(lab.getByRole('link', { name: 'Ink field' })).toHaveAttribute('href', '/lab/ink-field/');

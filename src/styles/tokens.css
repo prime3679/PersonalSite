@@ -17,6 +17,9 @@
   --ink-soft: #574f44;
   --line: #e4decf;
   --line-strong: #d3cbb8;
+  /* the outline of a form field: the one rule that has to be seen, so it
+     holds 3:1 against the paper in both modes */
+  --field-line: #8a8273;
   --accent: #a8472c;
   --panel: #16130e;
   --panel-text: #eae4d7;
@@ -77,6 +80,7 @@
     --ink-soft: #9c9384;
     --line: #2b261d;
     --line-strong: #3a3428;
+    --field-line: #756e5f;
     color-scheme: dark;
   }
 }

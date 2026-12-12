@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('lab page has correct title, heading, and the ledger as its flagship', async ({ page }) => {
+test('lab page has correct title, heading, and no past the pilot ledger', async ({ page }) => {
   await page.goto('/lab');
 
   // Check the page title (the same canonical form base-layout.spec asserts)
@@ -13,12 +13,10 @@ test('lab page has correct title, heading, and the ledger as its flagship', asyn
   await expect(page.locator('#rogue')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('rogue');
 
-  const pastThePilot = page.locator('#past-the-pilot');
-  await expect(pastThePilot).toBeVisible();
-  await expect(pastThePilot).toContainText('a public evidence ledger for enterprise ai that made it into real work');
-  await expect(pastThePilot.locator('a')).toHaveText('open the ledger');
-  await expect(pastThePilot.locator('a')).toHaveAttribute('href', 'https://pastthepilot.adrianlumley.co');
-  await expect(pastThePilot.locator('a')).toHaveAttribute('target', '_blank');
+  // past the pilot came off the whole site on 2026-12-12 (Adrian)
+  await expect(page.locator('#past-the-pilot')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/past the pilot|ledger/i);
+  await expect(page.locator('a[href*="pastthepilot"]')).toHaveCount(0);
 
   const fork = page.locator('#fork');
   await expect(fork).toBeVisible();
@@ -26,7 +24,7 @@ test('lab page has correct title, heading, and the ledger as its flagship', asyn
   await expect(fork.locator('a[href="/lab/fork/"]')).toHaveText('open fork');
 
   const sectionIds = await page.locator('main section').evaluateAll((sections) => sections.map((section) => section.id));
-  expect(sectionIds.indexOf('past-the-pilot')).toBeLessThan(sectionIds.indexOf('fork'));
+  expect(sectionIds[0]).toBe('fork');
   expect(sectionIds.indexOf('fork')).toBeLessThan(sectionIds.indexOf('ink-field'));
 
   // one short section per tool, no "also built" list, no toy cards
@@ -41,8 +39,8 @@ test('lab page has correct title, heading, and the ledger as its flagship', asyn
   // mono, labels in italic
   await expect(page.locator('#feedback-gate')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('send the sentence');
-  await expect(pastThePilot.locator('.label')).toHaveText('flagship');
-  await expect(pastThePilot.locator('.label')).toHaveCSS('font-style', 'italic');
+  await expect(page.locator('#fork .label')).toHaveText('tool');
+  await expect(page.locator('#fork .label')).toHaveCSS('font-style', 'italic');
 });
 
 // every toy is its own world, but none is a dead end: each carries a visible

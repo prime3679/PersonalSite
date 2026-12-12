@@ -79,7 +79,7 @@ Legacy/support routes may exist for compatibility or toys, but they must not re-
 - no active public Operator Stack, FamilyOS, bishop-bench, or retired Mission Control cards/routes/stat tiles
 - Rogue is retired; no public Rogue references or running-agent claims
 - no public Bishop or Mission Control references; the Signal Room serial that carried them is retired
-- no paid offer, checkout link, or advisory pitch: the Past the Pilot offer pages are retired (the lab's past the pilot ledger is a separate thing; it stays on /lab/ only, and Adrian pulled it from the homepage, About, and /llms.txt on 2026-12-12)
+- no paid offer, checkout link, or advisory pitch: the Past the Pilot offer pages are retired (past the pilot, including the lab's ledger, is off the site entirely as of 2026-12-12; the pastthepilot subdomain is separate and untouched)
 - Hyperscience is not listed in the career record
 - the Trust Layer series is retired: no Claude connector teardown essays (Gmail, Drive, Slack, Calendar) and no Trust Layer references
 - keep public family details generic if encountered
@@ -87,10 +87,9 @@ Legacy/support routes may exist for compatibility or toys, but they must not re-
 
 ## Lab Rules
 The Lab page (`src/pages/lab.astro`) is intentionally lean, in this order:
-- one flagship section: past the pilot
 - one short section per surviving tool: fork, meeting price tag (with a link to its essay), ink field
 - no toy cards, no stat tiles, no Operator Stack, no "also built" list
-- the homepage lab rows link to these three tools; keep their hrefs pointing at live `public/lab/` pages. past the pilot is off the homepage (Adrian, 2026-12-12)
+- the homepage lab rows link to these three tools; keep their hrefs pointing at live `public/lab/` pages. past the pilot is off the site entirely (Adrian, 2026-12-12)
 - every page under `public/lab/` carries a visible `back to lab` link in its own type and ink
 - the site is for people evaluating Adrian's work: add a tool only if it says something about how he builds or thinks
 

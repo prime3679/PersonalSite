@@ -35,9 +35,7 @@ describe('public surface scan', () => {
     expect(failures.some((failure) => failure.includes("marker 'rogue'"))).toBe(true);
   });
 
-  it('keeps the lab ledger and rejects the paid checkout host', () => {
-    const ledger = '<h2>past the pilot</h2><a href="https://pastthepilot.adrianlumley.co">open the ledger</a>';
-    expect(surfaceFailures([{ rel: 'dist/lab/index.html', text: ledger }])).toEqual([]);
+  it('rejects the paid checkout host', () => {
     const checkout = '<a href="https://buy.stripe.com/test">pay</a>';
     expect(surfaceFailures([{ rel: 'dist/about/index.html', text: checkout }]).join('\n')).toContain('buy.stripe.com');
   });
@@ -63,10 +61,10 @@ describe('public surface scan', () => {
     expect(result.stderr).toContain("dist/lab/index.html: retired primary-surface marker 'rogue'");
   });
 
-  it('exits 0 when the lab page only names the ledger', () => {
-    const ledger = '<h2>past the pilot</h2><a href="https://pastthepilot.adrianlumley.co">open the ledger</a>';
+  it('exits 0 when the lab page names only the surviving tools', () => {
+    const tools = '<h2>fork</h2><a href="/lab/fork/">open fork</a>';
     const result = withDist((dist) => {
-      writeFileSync(join(dist, 'lab', 'index.html'), ledger);
+      writeFileSync(join(dist, 'lab', 'index.html'), tools);
     });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('public surface scan passed');

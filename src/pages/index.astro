@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import HoldingLine from '../components/HoldingLine.astro';
 import { currentRole, pastRoles } from '../data/career';
+import { pastThePilot } from '../data/ledger';
 import { getPublishedPosts, postHref } from '../lib/content';
 import { formatMonthYear } from '../lib/format';
 
@@ -25,7 +26,17 @@ const archive = earlier.slice(0, 2);
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const displayTitle = (post: (typeof posts)[number]) => post.data.shortTitle ?? post.data.title;
 
-const lab = [
+// the lab rows lead with the ledger, the one row that carries a sentence:
+// its finding is worth reading before the click. the tools are bare links.
+interface LabRow {
+  title: string;
+  href: string;
+  external?: boolean;
+  note?: string;
+}
+
+const lab: LabRow[] = [
+  { title: pastThePilot.title, href: pastThePilot.href, external: true, note: pastThePilot.finding },
   { title: 'Meeting price tag', href: '/lab/meeting-cost/' },
   { title: 'Fork', href: '/lab/fork/' },
   { title: 'Ink field', href: '/lab/ink-field/' },
@@ -45,7 +56,7 @@ const footerLinks = [
   chrome={false}
 >
   <div class="record" data-record>
-    <h1 class="record__lede">Adrian Lumley is a product director in New York City.</h1>
+    <h1 class="record__lede">Adrian Lumley is a product director in New York City working on enterprise AI adoption: what people still use six months after the rollout.</h1>
 
     {latest && (
       <article class="record__feature" data-record-feature>
@@ -79,7 +90,12 @@ const footerLinks = [
       <ul class="record__rows">
         {lab.map((item) => (
           <li class="record__row">
-            <a href={item.href}>{item.title}</a>
+            <a
+              href={item.href}
+              target={item.external ? '_blank' : undefined}
+              rel={item.external ? 'noopener noreferrer' : undefined}
+            >{item.title}</a>
+            {item.note && <p class="record__row-note">{item.note}</p>}
           </li>
         ))}
       </ul>
@@ -163,6 +179,7 @@ const footerLinks = [
     .record__ledger dd { grid-column: 2; margin: 0; }
     .record__row > time { grid-column: 1; }
     .record__row > a { grid-column: 2; }
+    .record__row-note { grid-column: 2; margin: 0; max-width: 46ch; }
 
     /* every link keeps a 44px tap target without changing the row rhythm or
        the inline spacing: the padding is paid back with a matching negative

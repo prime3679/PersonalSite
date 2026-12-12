@@ -124,7 +124,7 @@ try {
 
     if (closed.scrollWidth > width) failures.push(`${width}: horizontal scroll ${closed.scrollWidth}`);
     if (closed.chrome.length) failures.push(`${width}: homepage carries site chrome ${closed.chrome.join(',')}`);
-    if (closed.firstLine !== 'Adrian Lumley is a product director in New York City.') failures.push(`${width}: first line is "${closed.firstLine}", expected the lede`);
+    if (closed.firstLine !== 'Adrian Lumley is a product director in New York City working on enterprise AI adoption: what people still use six months after the rollout.') failures.push(`${width}: first line is "${closed.firstLine}", expected the lede`);
     if (closed.rogueOnPage) failures.push(`${width}: rogue appears on the homepage`);
     if (!closed.heroPresent) failures.push(`${width}: featured essay title missing`);
     if (closed.scaffoldLabels.length) failures.push(`${width}: scaffold labels ${closed.scaffoldLabels.join(',')}`);

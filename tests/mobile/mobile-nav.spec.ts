@@ -33,7 +33,7 @@ test.describe('mobile homepage record', () => {
         await expectTapTarget(recordLinks.nth(i));
       }
       await expectTapTarget(page.locator('main a[href="/writing/the-honest-record/"]'));
-      await expectTapTarget(page.locator('main a[href="/about/"]'));
+      await expectTapTarget(page.locator('main h1 a[href="/about/"]'));
       await expectTapTarget(page.locator('main a[href="/contact/"]'));
       await expectTapTarget(page.locator('main a[href="https://www.linkedin.com/in/adrianlumley/"]'));
       await expectTapTarget(page.locator('main a[href="https://github.com/prime3679"]'));
@@ -99,5 +99,19 @@ test.describe('mobile navigation', () => {
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(scrollWidth).toBeLessThanOrEqual(width);
     });
+  }
+});
+
+test('the work record gives each role a full line on narrow screens', async ({ page }) => {
+  await page.goto('/about/');
+  for (const width of targetWidths) {
+    await page.setViewportSize({ width, height: 800 });
+    const rows = await page.locator('#work .row').evaluateAll(nodes => nodes.map(node => {
+      const key = node.querySelector('dt')!.getBoundingClientRect();
+      const value = node.querySelector('dd')!.getBoundingClientRect();
+      return value.top >= key.bottom && value.left === key.left && value.right <= innerWidth;
+    }));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every(Boolean)).toBe(true);
   }
 });

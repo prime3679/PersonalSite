@@ -46,7 +46,11 @@
     text-decoration-thickness: var(--link-rule);
     text-underline-offset: var(--link-offset);
   }
-  a:hover { color: var(--link-ink); text-decoration-color: currentColor; }
+  /* Let the underline settle a little lower, without moving the type. */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    a { transition: text-underline-offset 150ms ease-out; }
+    a:hover, a:focus-visible { text-underline-offset: calc(var(--link-offset) + .1em); }
+  }
   a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);

@@ -7,24 +7,24 @@ export interface Role {
 export const currentRole: Role = {
   id: 'salesforce',
   company: 'Salesforce',
-  summary: 'director of product, emerging technology. 2025 to present. enterprise ai adoption, 0 to 1: how large organizations actually absorb ai, and what makes it stick after the first rollout.',
+  summary: 'director of product management, emerging technology. since 2025, i’ve worked on how teams adopt AI and what makes it stick after the first rollout.',
 };
 
 export const pastRoles: readonly Role[] = [
   {
     id: 'siriusxm',
     company: 'SiriusXM',
-    summary: 'cross-platform listening growth for 34M subscribers across mobile, web, and in-car. 18% more daily sessions, 12% less voluntary churn in the first 90 days, and 3x the shipping cadence.',
+    summary: 'my team worked on how 34 million subscribers listened across phones, browsers, and cars. we shipped three times as often and saw 18% more daily sessions. voluntary churn fell 12% in the first 90 days.',
   },
   {
     id: 'disney-plus',
     company: 'Disney/ESPN',
-    summary: 'global launch operations: the orchestration layer that let teams localize and certify content, payments, and ux strings. 60+ markets live with feature parity on day one, 35% faster localization.',
+    summary: 'i helped teams adapt content, payments, and app copy for 60+ markets. localization ran 35% faster and we launched with the same features in every market.',
   },
   {
     id: 'ea-sports',
     company: 'EA Sports',
-    summary: 'built the EA Sports companion app from zero: hired a 40-person team, ran two betas at 90% csat and 86% weekly retention, and handed off what became the EA Sports App.',
+    summary: 'i hired a team of 40 and led two betas of what became the EA Sports App. the betas had 90% customer satisfaction and 86% weekly retention.',
   },
 ];
 

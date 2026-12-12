@@ -1,20 +1,29 @@
 ---
 import Base from '../layouts/Base.astro';
+import { pastThePilot } from '../data/ledger';
+import { siteMetadata } from '../data/siteMetadata';
 import PageIntro from '../components/PageIntro.astro';
-import { currentRole, pastEmployers, pastRoles } from '../data/career';
+import { currentRole, pastRoles } from '../data/career';
 
 const goodreads = 'https://www.goodreads.com/user/show/149439647-adrian-lumley';
 
 const work = [currentRole, ...pastRoles];
 ---
 
-<Base title="About" description={`about adrian lumley: product leader, fourteen years in, director of product at salesforce on emerging technology. previously ${pastEmployers.toLowerCase()}.`}>
-  <PageIntro title="about" standfirst="product leader, builder, and new yorker working on enterprise ai adoption." />
+<Base title="About" description={siteMetadata.personDescription}>
+  <PageIntro title="about" standfirst={`i’m Adrian Lumley, a product director at ${currentRole.company} in ${siteMetadata.city}.`} />
 
   <div class="content-stack">
-    <p>i'm a product leader, fourteen years in, currently director of product management at salesforce on the emerging technology team. my work is enterprise ai adoption: the gap between what a model can do and what a large organization will actually absorb. that gap is where the hard, interesting problems live.</p>
-    <p>what's different now is that i build, not just spec. i've run my own agents, eval harnesses, and model routing, and kept what held up: a public evidence ledger for enterprise ai and a few small tools, all in the <a href="/lab/">lab</a>. some of it ships. some of it doesn't survive contact with reality. i write about both.</p>
+    <p>at SiriusXM, i cared about the moment you parked the car. would you pick up the show on your phone, or was that it for the day?</p>
+    <p>now i work on enterprise AI adoption. when the pilot ends and the reminders stop, who keeps using the tool? i built a <a href={pastThePilot.href}>public evidence ledger</a> to see how often we can answer that from outside the company.</p>
+    <p>sometimes i just want to know <a href="/lab/meeting-cost/">how much this meeting costs</a>.</p>
   </div>
+
+  <section class="mt-12" aria-labelledby="conversation-h">
+    <h2 id="conversation-h" class="label">compare notes</h2>
+    <p class="measure mt-2">{siteMetadata.conversation}</p>
+    <p class="links mt-2"><a href="/contact/">email me</a> · <a href={siteMetadata.social[0]}>LinkedIn</a> · <a href={siteMetadata.social[1]}>GitHub</a></p>
+  </section>
 
   <section id="work" class="mt-12 scroll-mt-8" aria-labelledby="work-h">
     <h2 id="work-h" class="label">work</h2>
@@ -28,24 +37,21 @@ const work = [currentRole, ...pastRoles];
     </dl>
   </section>
 
-  <section class="mt-12" aria-labelledby="conversation-h">
-    <h2 id="conversation-h" class="label">conversation</h2>
-    <ul class="list-plain mt-2">
-      <li>conversations about ai, enterprise product, and how organizations actually change</li>
-    </ul>
-  </section>
-
   <section class="mt-12" aria-labelledby="off-clock-h">
     <h2 id="off-clock-h" class="label">off the clock</h2>
     <ul class="list-plain links mt-2">
-      <li>muay thai and jiu jitsu. still getting hit. still showing up.</li>
-      <li>reading brandon sanderson, viet thanh nguyen, patty wipfler. <a href={goodreads} target="_blank" rel="noopener noreferrer">goodreads</a></li>
-      <li>building small things for my kid, and the occasional toy that exists only to be strange.</li>
+      <li>Muay Thai and jiu-jitsu. still getting hit. still showing up.</li>
+      <li>reading Brandon Sanderson, Viet Thanh Nguyen, and Patty Wipfler. <a href={goodreads} target="_blank" rel="noopener noreferrer">Goodreads</a></li>
+      <li>building small things for my family. i also like to <a href="/lab/ink-field/">spill ink</a>.</li>
     </ul>
   </section>
 
-  <section class="mt-12" aria-labelledby="find-me-h">
-    <h2 id="find-me-h" class="label">find me</h2>
-    <p class="links mt-2"><a href="/contact/">email</a> · <a href="https://www.linkedin.com/in/adrianlumley/" target="_blank" rel="noopener noreferrer">linkedin</a> · <a href="https://github.com/prime3679" target="_blank" rel="noopener noreferrer">github</a></p>
-  </section>
+  <style>
+    /* Give the longer work entries the full line on a phone. */
+    @media (max-width: 32rem) {
+      #work .row { grid-template-columns: minmax(0, 1fr); }
+      #work .row__value { grid-column: 1; }
+      #work .row__key { font-style: var(--label-style); }
+    }
+  </style>
 </Base>

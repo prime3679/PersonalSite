@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
-const LEDE = 'Adrian Lumley is a product director in New York City working on enterprise AI adoption: what people still use six months after the rollout.';
+const LEDE = 'I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?';
 const DEK = 'People lie in journals. They perform in therapy. Nobody performs for a coding agent.';
 
 async function linkStyle(link: Locator) {
@@ -119,6 +119,7 @@ test('homepage first screen sells the latest essay under the lede', async ({ pag
 
   const record = page.locator('main .record');
   await expect(page.locator('main h1')).toHaveText(LEDE);
+  await expect(page.getByRole('link', { name: 'Adrian Lumley' })).toHaveAttribute('href', '/about/');
 
   const feature = page.locator('[data-record-feature]');
   const featureLink = feature.getByRole('link', { name: 'The honest record' });
@@ -242,7 +243,7 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   await expect(lab.locator('.record__row a')).toHaveText(['Past the pilot', 'Meeting price tag', 'Fork', 'Ink field']);
   await expect(lab.getByRole('link', { name: 'Past the pilot' })).toHaveAttribute('href', 'https://pastthepilot.adrianlumley.co');
   await expect(lab.locator('.record__row-note')).toHaveText([
-    '25 named enterprise AI deployments, checked against public sources. 13 show evidence of use. None has a corroborated outcome.',
+    'In December 2026, I found public evidence of use for 13 of 25 enterprise AI deployments. I couldn’t corroborate any reported outcomes.',
   ]);
   await expect(lab.locator('.record__row-note')).toHaveCSS('text-decoration-line', 'none');
   const ledgerX = (await lab.getByRole('link', { name: 'Past the pilot' }).boundingBox())!.x;

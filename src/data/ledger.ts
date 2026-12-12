@@ -10,5 +10,5 @@ export const pastThePilot = {
   title: 'Past the pilot',
   href: 'https://pastthepilot.adrianlumley.co',
   finding:
-    '25 named enterprise AI deployments, checked against public sources. 13 show evidence of use. None has a corroborated outcome.',
+    'In December 2026, I found public evidence of use for 13 of 25 enterprise AI deployments. I couldn’t corroborate any reported outcomes.',
 } as const;

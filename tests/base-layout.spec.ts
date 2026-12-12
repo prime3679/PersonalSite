@@ -19,10 +19,10 @@ test.describe('base layout seo', () => {
     await page.goto('/');
 
     await expect(page).toHaveTitle('Adrian Lumley');
-    await expect(page.locator('main h1')).toHaveText('Adrian Lumley is a product director in New York City working on enterprise AI adoption: what people still use six months after the rollout.');
+    await expect(page.locator('main h1')).toHaveText('I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?');
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       'content',
-      'Adrian Lumley is a product leader working where AI meets enterprise adoption.',
+      'Adrian Lumley is a product director in New York City. His writing and projects explore what people keep using after an enterprise AI rollout.',
     );
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
       'content',
@@ -54,6 +54,8 @@ test.describe('base layout seo', () => {
       url: 'https://adrianlumley.co',
       image: 'https://adrianlumley.co/images/adrian-lumley.jpg',
       jobTitle: 'Director of Product Management',
+      homeLocation: { '@type': 'City', name: 'New York City' },
+      contactPoint: { '@type': 'ContactPoint', url: 'https://adrianlumley.co/contact/' },
       description: 'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, and EA Sports.',
       knowsAbout: [
         'Product management',
@@ -115,4 +117,38 @@ test.describe('base layout seo', () => {
     expect(JSON.stringify(postStructuredData)).not.toContain('worksFor');
 
   });
+});
+
+test('the public profile and text guide agree without JavaScript', async ({ browser, request, baseURL }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
+  try {
+    await page.goto('/about/');
+    const graph = (await readStructuredData(page))['@graph'];
+    const profile = graph.find((item: { '@type': string }) => item['@type'] === 'ProfilePage');
+    const person = graph.find((item: { '@type': string }) => item['@type'] === 'Person');
+    expect(profile.url).toBe('https://adrianlumley.co/about/');
+    expect(profile.mainEntity['@id']).toBe(person['@id']);
+    const invitation = page.getByRole('region', { name: 'compare notes' });
+    await expect(invitation.getByRole('link', { name: 'email me' })).toHaveAttribute('href', '/contact/');
+    const guide = page.locator('link[type="text/plain"]');
+    await expect(guide).toHaveAttribute('href', '/llms.txt');
+    const response = await request.get('/llms.txt');
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toContain('text/plain');
+    const text = await response.text();
+    expect(text).toContain(person.description);
+    expect(text).toContain(person.contactPoint.url);
+    expect(text).toContain(await invitation.locator('p').first().innerText());
+    for (const id of await page.locator('#work .row').evaluateAll(rows => rows.map(row => row.id))) {
+      expect(text).toContain(profile.url + '#' + id);
+    }
+    await page.goto('/');
+    expect(text).toContain(await page.locator('.record__row-note').innerText());
+    await page.goto('/writing/');
+    for (const href of await page.locator('main a[href^="/writing/"]').evaluateAll(links => links.map(a => a.getAttribute('href')))) {
+      if (href && !href.includes('?')) expect(text).toContain(person.url + href);
+    }
+  } finally {
+    await page.close();
+  }
 });

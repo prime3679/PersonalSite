@@ -21,7 +21,7 @@ test('about page carries the work record, one row per role', async ({ page }) =>
   expect(await work.locator('dd').evaluateAll((cells) => cells.every((cell) => cell.textContent!.trim().length > 0))).toBe(true);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
-    'about adrian lumley: product leader, fourteen years in, director of product at salesforce on emerging technology. previously siriusxm, disney/espn, and ea sports.',
+    'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, and EA Sports.',
   );
   await expect(work.getByText(/18% more daily sessions/)).toBeVisible();
   await expect(work.getByText(/what makes it stick after the first rollout/)).toBeVisible();

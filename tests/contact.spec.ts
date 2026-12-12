@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('contact page does not invite advisory work', async ({ page }) => {
   await page.goto('/contact/');
-  await expect(page.locator('.page-standfirst')).toHaveText('product challenges or just good conversation. it lands in my inbox.');
+  await expect(page.locator('.page-standfirst')).toHaveText('what are you working on, and where are you stuck? a few lines are plenty. this goes straight to my inbox.');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /product leader and builder/);
   const description = await page.locator('meta[name="description"]').getAttribute('content');
   expect(description?.toLowerCase()).not.toMatch(/advis|consult/);

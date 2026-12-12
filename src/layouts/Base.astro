@@ -62,6 +62,8 @@ const structuredData: Record<string, unknown> = {
       url: siteMetadata.url,
       image: absoluteUrl(siteMetadata.image),
       jobTitle: siteMetadata.jobTitle,
+      homeLocation: { '@type': 'City', name: siteMetadata.city },
+      contactPoint: { '@type': 'ContactPoint', url: absoluteUrl('/contact/') },
       sameAs: siteMetadata.social,
       description: siteMetadata.personDescription,
       alumniOf: siteMetadata.alumniOf.map((name) => ({
@@ -77,6 +79,11 @@ const structuredData: Record<string, unknown> = {
       name: siteMetadata.siteName,
       publisher: { '@id': `${siteMetadata.url}/#person` },
     },
+    ...(canonicalPageUrl === absoluteUrl('/about/') ? [{
+      '@type': 'ProfilePage',
+      url: canonicalPageUrl,
+      mainEntity: { '@id': `${siteMetadata.url}/#person` },
+    }] : []),
     ...(article ? [{
       '@type': 'Article',
       headline: article.headline,
@@ -112,6 +119,7 @@ const structuredData: Record<string, unknown> = {
   <meta name="twitter:description" content={description} />
   <meta name="twitter:image" content={ogImageUrl} />
   {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalPageUrl} />}
+  <link rel="help" type="text/plain" title="Adrian Lumley · site guide" href="/llms.txt" />
   <link rel="alternate" type="application/rss+xml" title={`${siteMetadata.siteName} · writing`} href="/rss.xml" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href={geistWoff2} />
   {serif && <link rel="preload" as="font" type="font/woff2" crossorigin href={newsreaderWoff2} />}

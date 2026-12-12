@@ -21,7 +21,7 @@ writing · lab · about
 Three items fit on one row at 320px, so there is no hamburger or mobile menu. The `adrian lumley` wordmark must not wrap. Contact is the `email` link in the footer and on about.
 
 ## homepage
-The homepage is the record, not an app shell. It renders through `Base` with `chrome={false}`: no header, wordmark, or site footer. The record is dark ink on light paper from the first paint with no fade-in; dark mode follows the system setting, remaps paper and ink together, and must never leave light ink on light ground. There is no theme toggle and no easter-egg script. Keep the featured essay under the lede. Do not restore a name-hero or add a contact pitch.
+The homepage is the record, not an app shell. It renders through `Base` with `chrome={false}`: no header, wordmark, or site footer. The record is dark ink on light paper from the first paint with no fade-in; dark mode follows the system setting, remaps paper and ink together, and must never leave light ink on light ground. There is no theme toggle and no easter-egg script. Keep the featured essay under the lede, and keep the lede naming the work, not only the title. The lab rows lead with past the pilot and its one-sentence finding; the counts live in `src/data/ledger.ts` and are recounted against the live ledger before the sentence changes. Do not restore a name-hero or add a contact pitch.
 
 ## record type on every page
 Inner pages share the homepage's type system: one sans at body size and weight 400 in one ink on flat paper, the page title as the only size jump, italic `.label`s for section names and keys, `.rows` tables for anything keyed, no uppercase or mono display text, no fade-in.

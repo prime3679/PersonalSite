@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
-const LEDE = 'Adrian Lumley is a product director in New York City.';
+const LEDE = 'Adrian Lumley is a product director working on enterprise AI adoption: what is still in use six months after the rollout.';
 const DEK = 'People lie in journals. They perform in therapy. Nobody performs for a coding agent.';
 
 async function linkStyle(link: Locator) {
@@ -235,9 +235,20 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   await expect(writing.getByRole('link', { name: 'Your meetings are a budget line' })).toHaveAttribute('href', '/writing/meeting-cost/');
   await expect(writing.getByRole('link', { name: 'Second-order effects in product organizations' })).toHaveAttribute('href', '/writing/second-order-effects/');
 
-  // lab: sentence case, existing hrefs, no dates, same two-column rhythm
+  // lab: sentence case, existing hrefs, no dates, same two-column rhythm.
+  // the ledger leads and is the one row that carries a sentence
   const lab = page.getByRole('region', { name: 'lab' });
   await expect(lab.locator('time')).toHaveCount(0);
+  await expect(lab.locator('.record__row a')).toHaveText(['Past the pilot', 'Meeting price tag', 'Fork', 'Ink field']);
+  await expect(lab.getByRole('link', { name: 'Past the pilot' })).toHaveAttribute('href', 'https://pastthepilot.adrianlumley.co');
+  await expect(lab.locator('.record__row-note')).toHaveText([
+    '25 named enterprise AI deployments, checked against public sources. 13 show evidence of use. None has a corroborated outcome.',
+  ]);
+  await expect(lab.locator('.record__row-note')).toHaveCSS('text-decoration-line', 'none');
+  const ledgerX = (await lab.getByRole('link', { name: 'Past the pilot' }).boundingBox())!.x;
+  const noteX = (await lab.locator('.record__row-note').boundingBox())!.x;
+  expect(noteX).toBeGreaterThan(ledgerX);
+  expect(noteX - ledgerX).toBeLessThan(8);
   await expect(lab.getByRole('link', { name: 'Meeting price tag' })).toHaveAttribute('href', '/lab/meeting-cost/');
   await expect(lab.getByRole('link', { name: 'Fork' })).toHaveAttribute('href', '/lab/fork/');
   await expect(lab.getByRole('link', { name: 'Ink field' })).toHaveAttribute('href', '/lab/ink-field/');

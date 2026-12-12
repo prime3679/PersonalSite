@@ -57,7 +57,7 @@ The homepage is the record, not an app shell:
 - no site header, wordmark, or site footer on `/`
 - dark ink on light paper from the first paint; no fade-in or reveal animation on the record
 - dark mode follows the visitor's system setting (`prefers-color-scheme` in `tokens.css`) and remaps paper and ink together; never light ink on light ground. there is no toggle and no easter-egg script
-- one lede line, the featured essay with date and dek, currently/past, writing, lab, then the four footer links
+- one lede line that names the work (enterprise ai adoption), the featured essay with date and dek, currently/past, writing, lab, then the four footer links
 - no name-hero, no contact pitch
 
 ## Live Routes That Matter
@@ -90,7 +90,8 @@ The Lab page (`src/pages/lab.astro`) is intentionally lean, in this order:
 - one flagship section: past the pilot
 - one short section per surviving tool: fork, meeting price tag (with a link to its essay), ink field
 - no toy cards, no stat tiles, no Operator Stack, no "also built" list
-- the homepage lab rows link to these three tools; keep their hrefs pointing at live `public/lab/` pages
+- the homepage lab rows lead with past the pilot and its one-sentence finding, then link to these three tools; keep their hrefs pointing at live `public/lab/` pages
+- the finding's counts live in `src/data/ledger.ts` with the day they were counted; recount against the live ledger before changing the sentence
 - every page under `public/lab/` carries a visible `back to lab` link in its own type and ink
 - the site is for people evaluating Adrian's work: add a tool only if it says something about how he builds or thinks
 

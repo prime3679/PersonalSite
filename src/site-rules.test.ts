@@ -38,7 +38,7 @@ const edit = (file: string, change: (text: string) => string): Mutation => (dist
   writeFileSync(path, after);
 };
 
-const rules = ['writing', 'past-the-pilot', 'x-handle', 'hyperscience', 'apple', 'em-dash', 'links'];
+const rules = ['writing', 'past-the-pilot', 'x-handle', 'hyperscience', 'apple', 'em-dash', 'links', 'field-contrast'];
 
 beforeAll(() => {
   // Always rebuild: CI runs unit tests before the Build step, so an existing
@@ -138,6 +138,10 @@ const cases: Record<string, Case[]> = {
       t.replaceAll('/about/#work', '/about-me/#work')), /\/about-me\/.*not in dist/],
     ['llms.txt links a missing page', edit('llms.txt', (t) =>
       t.replace('https://adrianlumley.co/contact/', 'https://adrianlumley.co/contacts/')), /llms\.txt.*\/contacts\/.*not in dist/],
+  ],
+  'field-contrast': [
+    ['the contact field border goes back to --line-strong', edit('contact/index.html', (t) =>
+      t.replace('border:1px solid var(--field-line)', 'border:1px solid var(--line-strong)')), /contact\/index\.html: contact field border var\(--line-strong\) is 1\.46:1 against --paper in light mode/],
   ],
 };
 

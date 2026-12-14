@@ -88,6 +88,7 @@ Site rules checked over `dist/` by `scripts/site-rules/check.mjs`:
 - Apple appears only as a SiriusXM partner
 - zero em dashes in rendered copy
 - no broken internal links, missing fragments, or links that pay a 308
+- contact field borders stay at least 3:1 against the paper in both modes
 
 When you add or change a check, break the thing it guards on purpose and watch the check fail before you trust it.
 

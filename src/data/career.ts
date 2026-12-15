@@ -22,6 +22,11 @@ export const pastRoles: readonly Role[] = [
     summary: 'i helped teams adapt content, payments, and app copy for 60+ markets. localization ran 35% faster and we launched with the same features in every market.',
   },
   {
+    id: 'hyperscience',
+    company: 'Hyperscience',
+    summary: 'i led an ML deduplication product for document processing. we won a $1.2M contract with the U.S. Social Security Administration, and the product cut their fund distribution process by 50%.',
+  },
+  {
     id: 'ea-sports',
     company: 'EA Sports',
     summary: 'i led two betas of what became the EA Sports App. the betas had 90% customer satisfaction and 86% weekly retention.',

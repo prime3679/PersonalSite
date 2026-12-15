@@ -37,7 +37,7 @@ One other language sits beside it, whole on its own pages: essays (`/writing/<sl
 - Rogue is retired; no public Rogue references or running-agent claims
 - no public Bishop or Mission Control references; the Signal Room serial that carried them is retired
 - no paid offer, checkout link, or advisory pitch: the Past the Pilot offer pages are retired (past the pilot, including the lab's ledger, is off the site entirely as of 2026-12-12; the pastthepilot subdomain is separate and untouched)
-- Hyperscience is not listed in the career record
+- Hyperscience is listed in the career record again, between Disney/ESPN and EA Sports (Adrian, 2026-12-15: "We should put Hyperscience back"). It was taken off on 2026-11-10.
 - the Trust Layer series is retired: no Claude connector teardown essays (Gmail, Drive, Slack, Calendar) and no Trust Layer references
 
 ## routes that matter

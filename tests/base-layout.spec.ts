@@ -56,7 +56,7 @@ test.describe('base layout seo', () => {
       jobTitle: 'Director of Product Management',
       homeLocation: { '@type': 'City', name: 'New York City' },
       contactPoint: { '@type': 'ContactPoint', url: 'https://adrianlumley.co/contact/' },
-      description: 'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, and EA Sports.',
+      description: 'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, Hyperscience, and EA Sports.',
       knowsAbout: [
         'Product management',
         'Enterprise AI adoption',

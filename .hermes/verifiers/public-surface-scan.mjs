@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scaffoldMarkers = ['homepage / hero', 'lab / flagship card', 'signal room / episode log', 'OpenClaw'];
-const retiredNames = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'hyperscience', 'trust layer'];
+const retiredNames = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'trust layer'];
 const retiredCheckoutHosts = ['buy.stripe.com'];
 const retiredSlugFragments = ['-connector'];
 const emDash = '—';

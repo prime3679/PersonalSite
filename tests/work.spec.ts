@@ -25,7 +25,7 @@ test('about page carries the work record, one row per role', async ({ page }) =>
     'content',
     'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, Hyperscience, and EA Sports.',
   );
-  await expect(work.getByText(/18% more daily sessions/)).toBeVisible();
+  await expect(work.getByText(/daily sessions rose 18%/)).toBeVisible();
   await expect(work.getByText(/what makes it stick after the first rollout/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'open to' })).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(/advisory|consulting|past the pilot/i);

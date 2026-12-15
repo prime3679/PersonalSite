@@ -14,17 +14,19 @@ test('about page carries the work record, one row per role', async ({ page }) =>
     'Salesforce',
     'SiriusXM',
     'Disney/ESPN',
+    'Hyperscience',
     'EA Sports',
   ]);
-  await expect(page.locator('#hyperscience')).toHaveCount(0);
+  // Hyperscience is back between Disney/ESPN and EA Sports (Adrian, 2026-12-15)
+  await expect(page.locator('#hyperscience')).toHaveCount(1);
   // every listed role says something; no empty rows
   expect(await work.locator('dd').evaluateAll((cells) => cells.every((cell) => cell.textContent!.trim().length > 0))).toBe(true);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
-    'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, and EA Sports.',
+    'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, Hyperscience, and EA Sports.',
   );
-  await expect(work.getByText(/18% more daily sessions/)).toBeVisible();
-  await expect(work.getByText(/what makes it stick after the first rollout/)).toBeVisible();
+  await expect(work.getByText(/partnerships with Apple, Google, Tesla, ESPN, and Fox/)).toBeVisible();
+  await expect(work.getByText(/what makes AI adoption stick after the first rollout/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'open to' })).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(/advisory|consulting|past the pilot/i);
 });

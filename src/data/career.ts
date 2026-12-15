@@ -14,7 +14,7 @@ export const pastRoles: readonly Role[] = [
   {
     id: 'siriusxm',
     company: 'SiriusXM',
-    summary: 'my team worked on how subscribers listened across phones, browsers, and cars. we saw 18% more daily sessions, and voluntary churn fell 12% in the first 90 days.',
+    summary: 'my team worked on how subscribers listened across phones, browsers, and cars. we did partnerships with Apple, Google, Tesla, ESPN, and Fox. we saw 18% more daily sessions, and voluntary churn fell 12% in the first 90 days.',
   },
   {
     id: 'disney-plus',
@@ -24,7 +24,7 @@ export const pastRoles: readonly Role[] = [
   {
     id: 'hyperscience',
     company: 'Hyperscience',
-    summary: 'i led an ML deduplication product for document processing. we won a $1.2M contract with the U.S. Social Security Administration, and the product cut their fund distribution process by 50%.',
+    summary: 'i led an ML deduplication product for document processing, including a multimillion-dollar project with the U.S. government that cut their fund distribution process by 50%.',
   },
   {
     id: 'ea-sports',

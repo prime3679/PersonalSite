@@ -90,7 +90,7 @@
       "dist/**",
       "node_modules/**"
     ],
-    "digest": "6e60079c2a3b99af9fd4cfae963e4db47b50d663d143998d2488a9d5b51f1efd"
+    "digest": "260a10d04697d80d9b10d75b21f6abf91741d6f081cda779a8b62e37db418eb9"
   },
   "components": [
     {

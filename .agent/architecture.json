@@ -90,7 +90,7 @@
       "dist/**",
       "node_modules/**"
     ],
-    "digest": "260a10d04697d80d9b10d75b21f6abf91741d6f081cda779a8b62e37db418eb9"
+    "digest": "37f19cc8ac4592d9297ef189c92c397081c1b75c0b13f0e895b0ade6cd641fbc"
   },
   "components": [
     {
@@ -168,6 +168,7 @@
     "routes": [
       {"id": "home", "path": "/", "core": true, "kind": "page", "source": "src/pages/index.astro"},
       {"id": "about", "path": "/about/", "core": true, "kind": "page, including the work record", "source": "src/pages/about.astro"},
+      {"id": "sidequests", "path": "/sidequests/", "core": false, "kind": "noindex course note linked from about", "source": "src/pages/sidequests.astro"},
       {"id": "writing", "path": "/writing/", "core": true, "kind": "collection index", "source": "src/pages/writing.astro"},
       {"id": "lab", "path": "/lab/", "core": true, "kind": "page and static artifact index", "source": "src/pages/lab.astro"},
       {"id": "contact", "path": "/contact/", "core": true, "kind": "page and external form boundary", "source": "src/pages/contact.astro"},

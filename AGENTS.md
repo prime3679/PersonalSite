@@ -64,6 +64,33 @@ node .hermes/verifiers/canonical-links.mjs
 node .hermes/verifiers/mobile-homepage.mjs
 ```
 
+## test commands for agents
+One command runs every check, in order, and stops at the first failure without deploying anything:
+
+```bash
+npm run deploy:gate
+```
+
+It runs, in order: `npm run check` (types), `npx vitest run src` (unit tests, including the site-rules mutation tests), `npm run build`, the public surface scan, canonical links, `npm run site-rules`, Playwright on chromium and mobile-chrome (including the visitor journey), and the mobile homepage verifier. `npm run deploy:cloudflare` runs the same gate and deploys only if every step passes. Never deploy around a failed or skipped check.
+
+Faster single checks while working:
+
+```bash
+npm run site-rules      # built-output site rules, needs a fresh npm run build
+npm run test:journey    # mobile journey: home -> work record -> writing -> essay -> contact
+```
+
+Site rules checked over `dist/` by `scripts/site-rules/check.mjs`:
+- writing carries only the three essays: the-honest-record, meeting-cost, second-order-effects
+- Past the Pilot never appears, including llms.txt
+- @0h_adrian and x.com/0h_adrian are never linked or named
+- Hyperscience appears only as a U.S. government project, with no agency named
+- Apple appears only as a SiriusXM partner
+- zero em dashes in rendered copy
+- no broken internal links, missing fragments, or links that pay a 308
+
+When you add or change a check, break the thing it guards on purpose and watch the check fail before you trust it.
+
 ## visual quality gates
 For homepage/header/mobile changes verify 320, 375, 390, and 414px widths:
 - no horizontal scroll

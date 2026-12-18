@@ -15,7 +15,8 @@
     "test:ui": "npx playwright test --ui",
     "deploy:cloudflare": "npm run build && npx wrangler deploy",
     "deploy:cloudflare:www": "npx wrangler deploy -c wrangler.www.toml",
-    "deploy:cloudflare:all": "npm run deploy:cloudflare && npm run deploy:cloudflare:www"
+    "deploy:cloudflare:all": "npm run deploy:cloudflare && npm run deploy:cloudflare:www",
+    "site-rules": "node scripts/site-rules/check.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.2.1",

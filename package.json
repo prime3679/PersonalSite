@@ -17,7 +17,8 @@
     "deploy:cloudflare:www": "npx wrangler deploy -c wrangler.www.toml",
     "deploy:cloudflare:all": "npm run deploy:cloudflare && npm run deploy:cloudflare:www",
     "site-rules": "node scripts/site-rules/check.mjs",
-    "deploy:gate": "node scripts/deploy-gate.mjs --dry-run"
+    "deploy:gate": "node scripts/deploy-gate.mjs --dry-run",
+    "test:journey": "playwright test tests/journey --project=chromium"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.2.1",

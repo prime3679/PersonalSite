@@ -12,7 +12,7 @@ import { join, posix, relative, resolve, sep } from 'node:path';
 
 export const ESSAYS = ['meeting-cost', 'second-order-effects', 'the-honest-record'];
 
-const TEXT_FILE = /\.(html|txt|xml|json|webmanifest|js|svg)$/;
+const TEXT_FILE = /\.(html|txt|xml|json|webmanifest|js|css|svg)$/;
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -250,7 +250,7 @@ export function appleFailures(files) {
 // ----------------------------------------------------------------- em dash
 export function emDashFailures(files) {
   return scanAll(files, 'em-dash', (rel, text) => {
-    if (/\.(js|svg)$/.test(rel)) return [];
+    if (rel.endsWith('.svg')) return [];
     const hits = [];
     const decoded = decodeEntities(text.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' '));
     const m = decoded.search(/\u2014|&mdash;|&#8212;|&#x2014;/i);

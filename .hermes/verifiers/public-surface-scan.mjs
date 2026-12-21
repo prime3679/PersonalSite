@@ -6,7 +6,6 @@ const scaffoldMarkers = ['homepage / hero', 'lab / flagship card', 'signal room 
 const retiredNames = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'trust layer'];
 const retiredCheckoutHosts = ['buy.stripe.com'];
 const retiredSlugFragments = ['-connector'];
-const emDash = '—';
 
 export function surfaceFailures(entries) {
   const failures = [];
@@ -17,7 +16,6 @@ export function surfaceFailures(entries) {
       const needle = term === 'OpenClaw' ? term : term.toLowerCase();
       if (haystack.includes(needle)) failures.push(`${rel}: forbidden marker '${term}'`);
     }
-    if (text.includes(emDash)) failures.push(`${rel}: forbidden marker '${emDash}'`);
     for (const term of [...retiredNames, ...retiredCheckoutHosts, ...retiredSlugFragments]) {
       if (lower.includes(term)) failures.push(`${rel}: retired primary-surface marker '${term}'`);
     }

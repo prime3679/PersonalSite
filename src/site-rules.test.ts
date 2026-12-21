@@ -124,6 +124,12 @@ const cases: Record<string, Case[]> = {
     ['an em dash entity', edit('writing/index.html', (t) =>
       t.replace('not on a schedule.', 'not on a schedule&mdash;ever.')), /writing\/index\.html: em dash/],
     ['a numeric em dash entity in llms.txt', edit('llms.txt', (t) => t + '\nnote &#8212; here\n'), /llms\.txt: em dash/],
+    ['an em dash in a stylesheet', (dist) => {
+      writeFileSync(join(dist, 'emdash.css'), 'a{content:"\u2014"}\n');
+    }, /emdash\.css: em dash/],
+    ['an em dash in a script', (dist) => {
+      writeFileSync(join(dist, 'emdash.js'), 'console.log("\u2014")\n');
+    }, /emdash\.js: em dash/],
   ],
   links: [
     ['a link to a page that does not exist', edit('index.html', (t) =>

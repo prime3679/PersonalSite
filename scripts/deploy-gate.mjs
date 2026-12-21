@@ -66,7 +66,7 @@ export async function runGate({
     console.log('deploy gate: dry run, would run: npx wrangler deploy');
     return 0;
   }
-  return deploy();
+  return await deploy();
 }
 
 function executedDirectly() {

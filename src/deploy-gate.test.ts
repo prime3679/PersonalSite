@@ -12,7 +12,7 @@ describe('deploy gate', () => {
     let deployed = false;
     const code = await runGate({
       gateSteps: [['unit tests', 'node -e "process.exit(7)"']],
-      deploy: () => {
+      deploy: async () => {
         deployed = true;
         return 0;
       },
@@ -26,7 +26,7 @@ describe('deploy gate', () => {
     const code = await runGate({
       dryRun: true,
       gateSteps: [['unit tests', 'node -e "process.exit(0)"']],
-      deploy: () => {
+      deploy: async () => {
         deployed = true;
         return 0;
       },

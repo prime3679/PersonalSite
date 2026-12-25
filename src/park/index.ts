@@ -67,7 +67,11 @@ export async function mountPark(root: HTMLElement) {
   let watched = false; // enough of it on screen to start the year
   let frame = 0;
   let quality = 1;
-  let slow = 0;
+  // frames timed at this size, after a first stretch that does not count
+  let timed = -45;
+  let spent = 0;
+  let before = 0;
+  let settled = false;
   let fade = 0;
   const all = () => [...plan.trees, ...own];
 
@@ -146,6 +150,29 @@ export async function mountPark(root: HTMLElement) {
     play.dataset.state = running ? 'moving' : 'still';
   };
 
+  // draw fewer pixels if this machine cannot keep up, never fewer than one to
+  // a css pixel. if that buys no speed, take it back: a phone saving its
+  // battery draws thirty frames a second at any size
+  const pace = (gap: number) => {
+    timed++;
+    if (timed > 0) spent += gap;
+    if (timed < 45) return;
+    const each = spent / timed;
+    timed = spent = 0;
+    const size = (to: number) => {
+      quality = to;
+      measure();
+      scene.arrange(plan, view);
+    };
+    if (before && each > before * 0.88) {
+      settled = true;
+      size(quality / 0.75);
+    } else if (each > 0.026 && Math.min(devicePixelRatio || 1, DPR) * quality * 0.75 >= 1) {
+      before = each;
+      size(quality * 0.75);
+    } else before = 0;
+  };
+
   const tick = (now: number) => {
     frame = 0;
     const gap = last ? (now - last) / 1000 : 0.016;
@@ -175,16 +202,7 @@ export async function mountPark(root: HTMLElement) {
     scene.mix = fade * fade * (3 - 2 * fade);
     scene.draw(week, clock, crowd);
 
-    // step down once or twice if this machine cannot keep up
-    if (running && gap < 0.5) {
-      slow = gap > 0.026 ? slow + 1 : Math.max(0, slow - 0.5);
-      if (slow > 50 && quality > 0.5) {
-        quality *= 0.75;
-        slow = 0;
-        measure();
-        scene.arrange(plan, view);
-      }
-    }
+    if (running && !settled && last && gap < 0.5) pace(gap);
     if (visible && (running || week !== aim || fade > 0 || own.some((t) => t.grown! < 1))) wake();
     else last = 0;
   };

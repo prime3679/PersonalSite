@@ -113,7 +113,8 @@ const footerLinks = [
   }
   .home__lede { max-width: 25em; }
   /* the question takes its own line when there is room for it */
-  @media (min-width: 48rem) { .home__lede span { display: block; } }
+  /* the question starts its own line at every width */
+  .home__lede span { display: block; }
   .home__latest { display: grid; gap: var(--s1); align-content: start; max-width: 24rem; }
 
   /* every link keeps a 44px tap target without changing the row rhythm: the

@@ -147,12 +147,21 @@ def build(species, seed):
     limb([np.array([0, 0, 0]), trunk_top * [1, 1, .6], trunk_top], [.055 * s['R'], .045 * s['R'], .04 * s['R']])
     joints = [trunk_top + np.array([math.cos(a), math.sin(a), 0]) * s['R'] * .33 + np.array([0, 0, s['H'] * rng.uniform(.12, .32)]) for a in np.linspace(0, 2 * math.pi, 7)[:-1] + rng.uniform(0, 1)]
     for j in joints: limb([trunk_top, (trunk_top + j) / 2 + rng.normal(0, .12, 3), j], [.026 * s['R'], .02 * s['R'], .015 * s['R']])
-    for c, r in zip(C, CR):
+    # every bough has a stem running out through it, away from its joint
+    axis = np.empty_like(C)
+    for i, (c, r) in enumerate(zip(C, CR)):
         j = min(joints, key=lambda q: np.linalg.norm(q - c))
-        limb([j, (j + c) / 2 + rng.normal(0, .18, 3), c - np.array([0, 0, r * .2]), c + rng.normal(0, .3, 3) * r], [.011 * s['R'], .007 * s['R'], .004 * s['R'], .001 * s['R']])
-    # a twig to every spray that reaches past its bough, so nothing floats
+        ax = (c - j) / (np.linalg.norm(c - j) + 1e-6) + rng.normal(0, .15, 3); axis[i] = ax / np.linalg.norm(ax)
+        limb([j, (j + c) / 2 + rng.normal(0, .18, 3), c - axis[i] * r * .7 - [0, 0, r * .1], c + axis[i] * r * .8], [.011 * s['R'], .007 * s['R'], .0045 * s['R'], .0012 * s['R']])
+    # a twig to every spray that reaches past its bough, so nothing floats. twigs
+    # leave the stem one after another, leaning forward, never all from one point
     for i in np.flatnonzero(reach > .92):
-        c = C[bough[i]]; limb([c, (c + SP[i]) / 2 + rng.normal(0, .05, 3) - [0, 0, .06], SP[i] - SN[i] * .05], [.0028 * s['R'], .002 * s['R'], .0008 * s['R']])
+        c, ax, r = C[bough[i]], axis[bough[i]], CR[bough[i]]
+        to = SP[i] - SN[i] * .05 - c
+        along = to @ ax; aside = np.linalg.norm(to - ax * along)
+        start = c + ax * np.clip(along - aside * rng.uniform(.6, 1.3), -.75 * r, .7 * r)
+        end = c + to
+        limb([start, start + (end - start) * .5 + ax * aside * .12 + rng.normal(0, .035, 3), end], [.0024 * s['R'], .0016 * s['R'], .0007 * s['R']])
     limbs = bpy.data.objects.new('limbs', cu); bpy.context.collection.objects.link(limbs)
     return leaves, limbs, s
 

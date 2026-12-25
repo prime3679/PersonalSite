@@ -109,7 +109,9 @@ try {
       return {
         scrollWidth: document.documentElement.scrollWidth,
         chrome: Array.from(document.querySelectorAll('header.site-header, #menu-toggle, #mobile-nav, [data-theme-toggle], footer')).map((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '')),
-        firstLine: document.querySelector('main')?.innerText.trim().split('\n')[0],
+        // the lede may break into lines; what counts is that it comes first, whole
+        opening: document.querySelector('main')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+        heading: document.querySelector('main h1')?.textContent.replace(/\s+/g, ' ').trim(),
         heroPresent: !!hero,
         heroFont: hero ? parseFloat(getComputedStyle(hero).fontSize) : 0,
         heroBottom: hero ? hero.getBoundingClientRect().bottom : 0,
@@ -126,7 +128,8 @@ try {
 
     if (closed.scrollWidth > width) failures.push(`${width}: horizontal scroll ${closed.scrollWidth}`);
     if (closed.chrome.length) failures.push(`${width}: homepage carries site chrome ${closed.chrome.join(',')}`);
-    if (closed.firstLine !== 'I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?') failures.push(`${width}: first line is "${closed.firstLine}", expected the lede`);
+    const lede = 'I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?';
+    if (closed.heading !== lede || !closed.opening.startsWith(lede)) failures.push(`${width}: opens with "${closed.opening.slice(0, 160)}", expected the lede`);
     if (closed.rogueOnPage) failures.push(`${width}: rogue appears on the homepage`);
     if (!closed.heroPresent) failures.push(`${width}: featured essay title missing`);
     if (closed.scaffoldLabels.length) failures.push(`${width}: scaffold labels ${closed.scaffoldLabels.join(',')}`);

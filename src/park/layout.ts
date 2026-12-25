@@ -31,7 +31,6 @@ export interface Plan {
   trees: Tree[];
   /** a: which way the arm reaches */
   lamps: { x: number; y: number; a: number }[];
-  benches: { x: number; y: number; a: number }[];
   flows: Flow[];
   /** how many people are out at once */
   crowd: number;
@@ -106,11 +105,11 @@ export function plan(w: number, h: number, mx: number, my: number): Plan {
     for (let i = 0; i < n; i++) {
       const t = n === 1 ? 0.5 : i / (n - 1);
       const off = 0.5 * Math.sin(i * 2.4 + a); // set out by eye, not by ruler
-      lamps.push({
-        x: from[0] + (to[0] - from[0]) * t + (from[0] === to[0] ? 0 : off),
-        y: from[1] + (to[1] - from[1]) * t + (from[0] === to[0] ? off : 0),
-        a,
-      });
+      const x = from[0] + (to[0] - from[0]) * t + (from[0] === to[0] ? 0 : off);
+      const y = from[1] + (to[1] - from[1]) * t + (from[0] === to[0] ? off : 0);
+      // nobody puts a lamp up inside a tree
+      if (trees.some((tree) => Math.hypot(tree.x - x, tree.y - y) < atlas.trees[tree.name].R * tree.k * 1.2)) continue;
+      lamps.push({ x, y, a });
     }
   };
   const run = wide ? 12 : 9;
@@ -138,7 +137,7 @@ export function plan(w: number, h: number, mx: number, my: number): Plan {
     { from: RB, to: LB, share: 0.025 },
   ];
   return {
-    w, h, lawn, radius: 0.6, trees, lamps, benches: [], flows,
+    w, h, lawn, radius: 0.6, trees, lamps, flows,
     crowd: Math.round(Math.max(9, Math.min(22, (w * h) / 68))),
   };
 }

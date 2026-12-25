@@ -6,7 +6,8 @@ This repo is Adrian Lumley's public personal site. Treat it as a premium editori
 - Astro + TypeScript
 - source pages: `src/pages/`
 - content: `src/content/`
-- global styles: `src/styles/global.css`
+- global styles: `src/styles/tokens.css`, `src/styles/global.css`
+- the lawn on the homepage: `src/park/` (tests: `src/park/sim.test.ts`, `tests/e2e/park.spec.ts`)
 - tests: Vitest and Playwright
 
 For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill at `.agents/skills/modern-web-guidance` and prefer accessible, Baseline-supported platform features.
@@ -21,12 +22,12 @@ writing · lab · about
 Three items fit on one row at 320px, so there is no hamburger or mobile menu. The `adrian lumley` wordmark must not wrap. Contact is the `email` link in the footer and on about.
 
 ## homepage
-The homepage is the record, not an app shell. It renders through `Base` with `chrome={false}`: no header, wordmark, or site footer. The record is dark ink on light paper from the first paint with no fade-in; dark mode follows the system setting, remaps paper and ink together, and must never leave light ink on light ground. There is no theme toggle and no easter-egg script. Keep the featured essay under the lede, and keep the lede naming the work, not only the title. The lab rows link to the three tools: meeting price tag, fork, and ink field. Adrian took past the pilot off the whole site on 2026-12-12; do not add it back. Do not restore a name-hero or add a contact pitch.
+One line, one lawn, then the record; not an app shell. It renders through `Base` with `chrome={false}`: no header, wordmark, or site footer. Text is there from the first paint with no fade-in. Dark mode follows the system setting, shows the same park at night, and must never leave light ink on light ground. There is no theme toggle and no easter-egg script. Keep the featured essay beside or under the lede, and keep the lede naming the work, not only the title. The lab rows link to the three tools: meeting price tag, fork, and ink field. Adrian took past the pilot off the whole site on 2026-12-12; do not add it back. Do not restore a name-hero or add a contact pitch.
 
-## record type on every page
-Inner pages share the homepage's type system: one sans at body size and weight 400 in one ink on flat paper, the page title as the only size jump, italic `.label`s for section names and keys, `.rows` tables for anything keyed, no uppercase or mono display text, no fade-in.
+The lawn (`src/components/Park.astro`, `src/park/`) is a small simulation of a desire path: the planned way goes around, people cut across, the grass wears, others follow. The path is computed, never drawn. It falls back to a still without WebGL2 or script and holds still under reduced motion. Keep trees and lamps off the caption and controls. After changing how it looks, re-export the stills with `scripts/park/stills.mjs`.
 
-One other language sits beside it, whole on its own pages: essays (`/writing/<slug>/`) read in Newsreader while the writing index stays a record table with its tag filter. Never mix the two on one page.
+## type and layout on every page
+One sans (Schibsted Grotesk) at weight 400 in three sizes, one ink on one flat ground, italic `.label`s for section names and keys, one twelve column grid, one link style. No uppercase or mono display text, no fade-in. Essays (`/writing/<slug>/`) read in Literata, title and prose; the writing index stays in the sans with its tag filter. Never mix the two in one text.
 
 ## public-surface rules
 - all UI copy should be lowercase unless proper nouns require otherwise

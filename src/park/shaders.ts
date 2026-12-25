@@ -187,7 +187,7 @@ void main(){
       soil*=1.-.30*smoothstep(.0,.5,max(stones(p-D*.02,.105,.16).x,0.))*(1.-a1.x);
       soil=mix(soil, mix(hex(0xc3b79f),hex(0x8c8272),st.z)*(1.+.30*clamp(st.y,-1.,1.)), st.x*.85);
     }
-    soil=mix(soil, vec3(dot(soil,vec3(.25,.62,.13)))*vec3(1.04,1.,.70), .85*uNight); // dry earth is only grey by moonlight
+    soil=mix(soil, vec3(dot(soil,vec3(.25,.62,.13)))*vec3(1.10,1.04,.50), .9*uNight); // moonlight greys dry earth, and a little warmth keeps it from reading violet beside the grass
     col=mix(grass*body, soil, bare);
     // a trodden line sits a little lower than the lawn around it
     vec2 e=D*.27; float up=texture(uWear,at-vec3(e/uGrid,0.)).r-texture(uWear,at+vec3(e/uGrid,0.)).r;

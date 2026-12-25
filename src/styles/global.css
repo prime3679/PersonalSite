@@ -158,8 +158,9 @@
   .chip {
     min-width: 2.75rem;
     min-height: 2.75rem;
-    padding: 0 .8rem;
-    margin: 0 -.8rem;
+    /* half the gap on each side: neighbours meet and never overlap */
+    padding: 0 calc(var(--chip-gap, 1.5rem) / 2);
+    margin: 0 calc(var(--chip-gap, 1.5rem) / -2);
     border: 0;
     background: transparent;
     color: var(--ink);

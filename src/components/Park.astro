@@ -8,9 +8,9 @@
   <div class="park__stage" data-stage>
     <picture class="park__still">
       <source srcset="/park/still-narrow-night.avif" media="(max-width: 48rem) and (prefers-color-scheme: dark)" width="780" height="1386" />
-      <source srcset="/park/still-night.avif" media="(prefers-color-scheme: dark)" width="1800" height="1139" />
+      <source srcset="/park/still-night.avif" media="(prefers-color-scheme: dark)" width="1800" height="1131" />
       <source srcset="/park/still-narrow.avif" media="(max-width: 48rem)" width="780" height="1386" />
-      <img src="/park/still.avif" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1139" />
+      <img src="/park/still.avif" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1131" />
     </picture>
     <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above. Over six months, people crossing it wear a path into the grass from corner to corner."></canvas>
   </div>
@@ -28,7 +28,7 @@
       <output class="park__week">launch</output>
       <span class="park__trees">
         <button type="button" class="park__link" data-plant>plant a tree</button>
-        <button type="button" class="park__link" data-clear hidden>clear</button>
+        <button type="button" class="park__link" data-clear data-idle>clear</button>
       </span>
     </div>
   </figcaption>
@@ -101,7 +101,8 @@
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    margin-inline-start: -.875rem;
+    /* the glyph, not the box, lines up with the caption */
+    margin-inline-start: -1.125rem;
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -126,6 +127,8 @@
     white-space: nowrap;
   }
   .park__link:disabled { opacity: .55; cursor: default; text-decoration-color: transparent; }
+  /* keeps its place, so nothing shifts when it is needed */
+  .park__link[data-idle] { visibility: hidden; }
   .park__week { flex: none; width: 5.6em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .park__trees { display: flex; gap: var(--s4); }
 
@@ -168,6 +171,10 @@
   .park__range input:focus-visible::-webkit-slider-thumb { outline: var(--focus-ring); outline-offset: 3px; }
   .park__range input:focus-visible::-moz-range-thumb { outline: var(--focus-ring); outline-offset: 3px; }
 
+  /* the space kept for clear sits inside, so the row still ends on the margin */
+  @media (min-width: 40.01rem) { .park__link[data-clear] { order: -1; } }
+  /* on a wide screen the words above and the controls below both stay in view */
+  @media (min-width: 60rem) { .park__stage { height: clamp(24rem, 100svh - 19.5rem, 45rem); } }
   @media (max-width: 40rem) {
     .park__controls { flex-wrap: wrap; column-gap: var(--s3); row-gap: 0; }
     .park__range { flex-basis: 50%; }

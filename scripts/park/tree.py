@@ -20,15 +20,25 @@ PX_PER_M = 48            # 2x density at the 24 css px per metre the page uses
 SUN_ELEV = math.radians(36)
 SUN_AZIM = math.radians(128)   # where the light comes from: up and to the left
 
+# half outlines, stalk to tip: along the midrib, out from it. the other half is
+# the mirror image, and both are folded up a little along the midrib
+OUTLINE = {
+    'plane':  [(.10, .30), (.02, .46), (.30, .36), (.44, .60), (.56, .27), (.80, .17)],
+    'maple':  [(.08, .26), (.04, .44), (.28, .26), (.46, .56), (.52, .20), (.78, .16)],
+    'locust': [(.12, .13), (.40, .19), (.75, .14)],
+    'cherry': [(.12, .13), (.38, .25), (.72, .17)],
+    'ginkgo': [(.45, .22), (.80, .55), (.98, .30)],
+}
+
 SPECIES = {
     # R crown radius, base height of the crown, H its depth, clumps boughs,
     # cr bough radius, sprays per bough, sr spray radius, leaf length,
     # lobes/lob how uneven the outline is, open how much sky shows through
-    'plane':  dict(R=5.8, base=3.2, H=6.4, clumps=74, cr=(.7, 1.5),  sprays=26, sr=(.22, .5), leaves=110000, leaf=.17, lobes=6, lob=.20, open=.30, rag=.42),
-    'maple':  dict(R=4.5, base=2.4, H=5.8, clumps=64, cr=(.6, 1.2),  sprays=24, sr=(.18, .4), leaves=90000,  leaf=.13, lobes=5, lob=.14, open=.16, rag=.34),
-    'locust': dict(R=5.2, base=3.0, H=4.6, clumps=70, cr=(.5, 1.1),  sprays=26, sr=(.16, .42), leaves=80000, leaf=.085, lobes=8, lob=.26, open=.62, rag=.6),
-    'cherry': dict(R=3.3, base=1.6, H=3.2, clumps=48, cr=(.4, .85),  sprays=22, sr=(.13, .3), leaves=60000, leaf=.085, lobes=6, lob=.22, open=.34, rag=.45),
-    'ginkgo': dict(R=3.1, base=2.6, H=7.2, clumps=46, cr=(.4, .85),  sprays=22, sr=(.12, .3), leaves=52000, leaf=.09, lobes=7, lob=.34, open=.42, rag=.55),
+    'plane':  dict(R=5.8, base=3.2, H=6.4, clumps=74, cr=(.7, 1.5),  sprays=26, sr=(.22, .5), leaves=122000, leaf=.185, lobes=6, lob=.20, open=.30, rag=.42),
+    'maple':  dict(R=4.5, base=2.4, H=5.8, clumps=64, cr=(.6, 1.2),  sprays=24, sr=(.18, .4), leaves=112000, leaf=.135, lobes=5, lob=.14, open=.16, rag=.34),
+    'locust': dict(R=5.2, base=3.0, H=4.6, clumps=70, cr=(.5, 1.1),  sprays=26, sr=(.16, .42), leaves=120000, leaf=.10, lobes=8, lob=.26, open=.62, rag=.6),
+    'cherry': dict(R=3.3, base=1.6, H=3.2, clumps=48, cr=(.4, .85),  sprays=22, sr=(.13, .3), leaves=72000, leaf=.105, lobes=6, lob=.22, open=.34, rag=.45),
+    'ginkgo': dict(R=3.1, base=2.6, H=7.2, clumps=46, cr=(.4, .85),  sprays=22, sr=(.12, .3), leaves=60000, leaf=.095, lobes=7, lob=.34, open=.42, rag=.55),
 }
 
 
@@ -77,7 +87,7 @@ def build(species, seed):
     d[:, 2] = np.where(d[:, 2] < -.2, -d[:, 2], d[:, 2])
     out = C[bough].copy(); out[:, 2] = 0; out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-6
     d = d + out * .35; d /= np.linalg.norm(d, axis=1, keepdims=True)
-    reach = rng.uniform(.55, 1.0, ns) + rag * np.abs(rng.normal(size=ns)) * (rng.random(ns) < .5)
+    reach = rng.uniform(.55, 1.0, ns) + rag * np.minimum(np.abs(rng.normal(size=ns)), 1.35) * (rng.random(ns) < .5)
     squash = np.array([1.12, 1.12, .62])
     stretch = 1 + .35 * rng.normal(size=(len(C), 3)).clip(-1, 1)
     SP = C[bough] + d * (CR[bough] * reach)[:, None] * squash * stretch[bough]
@@ -97,24 +107,34 @@ def build(species, seed):
     nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
     t = np.cross(nrm, rng.normal(size=(n, 3))); t /= np.linalg.norm(t, axis=1, keepdims=True)
     b = np.cross(nrm, t)
-    L = s['leaf'] * rng.uniform(.65, 1.25, n)[:, None]
-    W = L * rng.uniform(.62, .85, n)[:, None]
-    fold = nrm * L * .12
-    v = np.stack([P - t * L * .5, P + b * W * .5 + fold + t * L * .05, P + t * L * .5, P - b * W * .5 + fold + t * L * .05], 1).reshape(-1, 3)
+    L = s['leaf'] * rng.uniform(.6, 1.25, n)
+    half = np.array(OUTLINE[species]); k = len(half)
+    # stalk end, one side, tip, the other side back
+    ox = np.concatenate([[0], half[:, 0], [1], half[::-1, 0]]) - .5
+    oy = np.concatenate([[0], half[:, 1], [0], -half[::-1, 1]])
+    m = len(ox)
+    wide_ = rng.uniform(.8, 1.12, n); fold = rng.uniform(.10, .55, n); curl = rng.uniform(-.1, .45, n)
+    up = np.abs(oy)[None, :] * fold[:, None] - (ox[None, :] + .1) ** 2 * curl[:, None]
+    v = (P[:, None, :] + (L[:, None] * ox[None, :])[..., None] * t[:, None, :]
+         + (L[:, None] * oy[None, :] * wide_[:, None])[..., None] * b[:, None, :] + (L[:, None] * up)[..., None] * nrm[:, None, :]).reshape(-1, 3)
+    # a fan of triangles each side of the midrib, meeting along it
+    tip = k + 1
+    left = [(0, i, i + 1) for i in range(1, k + 1)]; right = [(0, i, (i + 1) % m) for i in range(tip, m - 1)] + [(0, m - 1, 0)]
+    tris = np.array([t_ for t_ in left + right if len(set(t_)) == 3]); f = len(tris)
 
     mesh = bpy.data.meshes.new('leaves')
-    mesh.vertices.add(n * 4); mesh.vertices.foreach_set('co', v.astype(np.float32).ravel())
-    tri = (np.arange(n)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]])).reshape(-1)
-    mesh.loops.add(n * 6); mesh.loops.foreach_set('vertex_index', tri.astype(np.int32))
-    mesh.polygons.add(n * 2)
-    mesh.polygons.foreach_set('loop_start', (np.arange(n * 2) * 3).astype(np.int32))
+    mesh.vertices.add(n * m); mesh.vertices.foreach_set('co', v.astype(np.float32).ravel())
+    tri = (np.arange(n)[:, None, None] * m + tris).reshape(-1)
+    mesh.loops.add(n * f * 3); mesh.loops.foreach_set('vertex_index', tri.astype(np.int32))
+    mesh.polygons.add(n * f)
+    mesh.polygons.foreach_set('loop_start', (np.arange(n * f) * 3).astype(np.int32))
     mesh.update(calc_edges=True)
     # neighbouring leaves share part of their number, so colour turns in patches
     patch = .6 * rng.random(len(C))[which] + .4 * rng.random(ns)[which_s]
     ident = np.clip(.45 * rng.random(n) + .55 * patch, 0, 1)
     tone = np.clip(1 + rng.normal(0, .13, n), .6, 1.4)
     for name, val in (('ident', ident), ('tone', tone)):
-        a = mesh.attributes.new(name, 'FLOAT', 'FACE'); a.data.foreach_set('value', np.repeat(val, 2).astype(np.float32))
+        a = mesh.attributes.new(name, 'FLOAT', 'FACE'); a.data.foreach_set('value', np.repeat(val, f).astype(np.float32))
     leaves = bpy.data.objects.new('leaves', mesh); bpy.context.collection.objects.link(leaves)
 
     # limbs: trunk to every clump through one joint, tapered
@@ -130,6 +150,9 @@ def build(species, seed):
     for c, r in zip(C, CR):
         j = min(joints, key=lambda q: np.linalg.norm(q - c))
         limb([j, (j + c) / 2 + rng.normal(0, .18, 3), c - np.array([0, 0, r * .2]), c + rng.normal(0, .3, 3) * r], [.011 * s['R'], .007 * s['R'], .004 * s['R'], .001 * s['R']])
+    # a twig to every spray that reaches past its bough, so nothing floats
+    for i in np.flatnonzero(reach > .92):
+        c = C[bough[i]]; limb([c, (c + SP[i]) / 2 + rng.normal(0, .05, 3) - [0, 0, .06], SP[i] - SN[i] * .05], [.0028 * s['R'], .002 * s['R'], .0008 * s['R']])
     limbs = bpy.data.objects.new('limbs', cu); bpy.context.collection.objects.link(limbs)
     return leaves, limbs, s
 
@@ -146,10 +169,10 @@ def leaf_material():
     def scaled(v):
         mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = v
         nt.links.new(tone.outputs['Fac'], mul.inputs[0]); return mul.outputs[0]
-    diff = nt.nodes.new('ShaderNodeBsdfDiffuse'); nt.links.new(scaled(.44), diff.inputs['Color'])
-    tran = nt.nodes.new('ShaderNodeBsdfTranslucent'); nt.links.new(scaled(.40), tran.inputs['Color'])
+    diff = nt.nodes.new('ShaderNodeBsdfDiffuse'); nt.links.new(scaled(.46), diff.inputs['Color'])
+    tran = nt.nodes.new('ShaderNodeBsdfTranslucent'); nt.links.new(scaled(.48), tran.inputs['Color'])
     gls = nt.nodes.new('ShaderNodeBsdfGlossy'); gls.inputs['Roughness'].default_value = .42
-    a = nt.nodes.new('ShaderNodeMixShader'); a.inputs[0].default_value = .36
+    a = nt.nodes.new('ShaderNodeMixShader'); a.inputs[0].default_value = .48
     nt.links.new(diff.outputs[0], a.inputs[1]); nt.links.new(tran.outputs[0], a.inputs[2])
     b = nt.nodes.new('ShaderNodeMixShader'); b.inputs[0].default_value = .05
     nt.links.new(a.outputs[0], b.inputs[1]); nt.links.new(gls.outputs[0], b.inputs[2])
@@ -210,7 +233,7 @@ def main():
     name = f'{species}-{seed}'
     os.makedirs(out, exist_ok=True)
     frame = 2 * (s['R'] * (1 + s['lob'] * 1.6) + .7)
-    sc, cam = scene(frame, int(round(frame * PX_PER_M * q)), sky=.34)
+    sc, cam = scene(frame, int(round(frame * PX_PER_M * q)), sky=.46)
     s1 = sun()
     leaves.data.materials.append(leaf_material()); limbs.data.materials.append(diffuse_material('bark', .16))
     # a dim lawn below, so light bounces up into the crown the way it does

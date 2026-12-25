@@ -50,3 +50,5 @@
 .essay .case h3 { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 0; font-size: 1em; font-weight: 600; letter-spacing: 0; line-height: 1.62; }
 .essay .case h3 span { font-weight: 400; color: var(--worn-ink); }
 .essay .case p { grid-column: 2; margin: 0; }
+/* a list is still reading: full ink, whatever the markup asks for */
+.essay .prose li { color: inherit; }

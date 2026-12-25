@@ -6,8 +6,9 @@
 // a step has as many in-betweens as the screen has frames.
 import type { Walker } from './crowd';
 
-/** floats per part: end, radius, end, radius, colour, spare, head, chest */
+/** floats per part: end, radius, end, radius, colour, what it is made of, head, chest */
 export const PART = 20;
+const enum Of { Cloth, Hair, Fur, Metal, Back }
 
 type RGB = readonly [number, number, number];
 const linear = (hex: string): RGB => {
@@ -23,6 +24,9 @@ const BAGS = set('#2b2f33', '#8f4a33', '#3f5a52', '#b0823c', '#4a5a78', '#6d6659
 const FUR = set('#1f1b19', '#b98f58', '#ddd2bf', '#6f4a2d', '#9c7d5c', '#48433d');
 const SHOE = set('#26241f', '#d6d3c9', '#3b2f27');
 const LEAD = linear('#3a3029');
+const SCARF = set('#b9432f', '#d9b44a', '#e3ddd0', '#3f6577', '#6f7f56', '#2c2e33', '#a8a29a');
+const CAPS = set('#23303f', '#d8d3c6', '#7a2f2a', '#3d4b3a', '#24262a');
+const IRON = linear('#3b4442');
 const pick = (list: RGB[], r: number) => list[Math.floor((((r % 1) + 1) % 1) * list.length)]!;
 const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -54,11 +58,11 @@ class Pen {
   under(head: [number, number, number], r: number, chest: [number, number, number], q: number) {
     this.occluders = [...this.at(...head), r * this.k, ...this.at(...chest), q * this.k];
   }
-  cone(ax: number, ay: number, az: number, r0: number, bx: number, by: number, bz: number, r1: number, c: RGB) {
-    this.out.push(...this.at(ax, ay, az), r0 * this.k, ...this.at(bx, by, bz), r1 * this.k, ...c, 0, ...this.occluders);
+  cone(ax: number, ay: number, az: number, r0: number, bx: number, by: number, bz: number, r1: number, c: RGB, of: Of = Of.Cloth) {
+    this.out.push(...this.at(ax, ay, az), r0 * this.k, ...this.at(bx, by, bz), r1 * this.k, ...c, of, ...this.occluders);
   }
-  line(a: [number, number, number], b: [number, number, number], r: number, c: RGB) {
-    this.out.push(...a, r, ...b, r, ...c, 0, 0, 0, -9, 0.01, 0, 0, -9, 0.01);
+  line(a: [number, number, number], b: [number, number, number], r: number, c: RGB, of: Of = Of.Cloth, r1 = r) {
+    this.out.push(...a, r, ...b, r1, ...c, of, 0, 0, -9, 0.01, 0, 0, -9, 0.01);
   }
 }
 
@@ -144,37 +148,66 @@ function person(p: Pen, w: Walker, walker: { hand?: [number, number, number] }) 
     }
   }
   p.cone(0, hy, 1.46, 0.052, 0.03, hy, 1.54, 0.05, skin);
-  if (coat) p.cone(-0.07, hy - 0.025, 1.5, 0.066, -0.06, hy + 0.025, 1.52, 0.066, dim(hair, 0.9));
+  // what is worn at the neck, and on the head
+  const neck = (r * 17.9) % 1;
+  if (w.kind === 0 && neck < 0.45) p.cone(-0.085, hy - 0.055, 1.46, 0.056, -0.085, hy + 0.055, 1.46, 0.056, dim(top, 0.8)); // a hood, down
+  else if (neck > 0.72) p.cone(-0.01, hy - 0.042, 1.49, 0.062, 0.0, hy + 0.042, 1.49, 0.062, pick(SCARF, r * 29.3));
+  const crown = (r * 41.7) % 1;
+  if (crown > 0.55 && crown < 0.72) p.cone(-0.07, hy, 1.6, 0.05, -0.135, hy - sway, 1.46, 0.03, hair, Of.Hair); // tied back
   p.cone(hx + 0.012, hy, 1.6, 0.081, hx + 0.034, hy, 1.6, 0.074, skin);
-  p.cone(hx - 0.045, hy, 1.655, 0.089, hx + 0.004, hy, 1.67, 0.084, hair);
+  if (crown < 0.13) {
+    const cap = pick(CAPS, r * 53.1);
+    p.cone(hx + 0.075, hy - 0.022, 1.645, 0.05, hx + 0.075, hy + 0.022, 1.645, 0.05, dim(cap, 0.75));
+    p.cone(hx - 0.04, hy, 1.655, 0.091, hx + 0.012, hy, 1.67, 0.088, cap);
+  } else if (crown < 0.22) {
+    p.cone(hx - 0.05, hy, 1.67, 0.096, hx + 0.004, hy, 1.67, 0.092, pick(SCARF, r * 61.7)); // wool hat
+  } else {
+    p.cone(hx - 0.045, hy, 1.655, 0.089, hx + 0.004, hy, 1.67, 0.084, hair, Of.Hair);
+    if (crown < 0.29) p.cone(hx - 0.03, hy, 1.70, 0.056, hx + 0.03, hy, 1.695, 0.062, skin, Of.Hair); // thin on top
+    else if (crown > 0.72 && crown < 0.8) p.cone(-0.055, hy, 1.7, 0.045, -0.07, hy, 1.71, 0.045, dim(hair, 1.15), Of.Hair); // a bun
+  }
 }
 
+// tail to neck: how far along, how high, how wide
+const SPINE = [
+  [-0.31, 0.47, 0.07], [-0.26, 0.475, 0.092], [-0.19, 0.478, 0.098], [-0.11, 0.468, 0.09], [-0.03, 0.458, 0.086],
+  [0.05, 0.457, 0.094], [0.12, 0.465, 0.105], [0.19, 0.485, 0.104], [0.25, 0.52, 0.086], [0.3, 0.56, 0.072], [0.345, 0.6, 0.064],
+] as const;
+
 function dog(p: Pen, w: Walker) {
-  const fur = pick(FUR, w.look);
-  const dark = dim(fur, 0.5);
+  const r = w.look;
+  const fur = pick(FUR, r);
+  const dark = dim(fur, 0.55);
   const phase = (w.walked / (TROT * w.size)) * 2 * PI;
   const s = sin(phase);
-  const sway = 0.012 * cos(phase);
-  p.under([0.41, 0, 0.62], 0.075, [0, 0, 0.44], 0.11);
-  for (const [x, side, k] of [[0.16, 1, s], [-0.2, -1, s], [0.16, -1, -s], [-0.2, 1, -s]] as const) {
-    const a = 0.44 * k;
-    const kx = x + 0.19 * sin(a);
-    const kz = 0.38 - 0.19 * cos(a);
-    const fx = kx + 0.17 * sin(a - 0.25);
-    const fz = max(0.03, kz - 0.17 * cos(a - 0.25));
-    p.cone(fx, 0.07 * side, fz, 0.027, kx, 0.075 * side, kz, 0.033, dark);
-    p.cone(kx, 0.075 * side, kz, 0.034, x, 0.07 * side, 0.4, 0.048, fur);
+  // a trot runs through the whole back, tail last
+  const bend = (x: number) => 0.016 * sin(phase - x * 5);
+  p.under([0.42, 0, 0.64], 0.07, [0, 0, -9], 0.01);
+  for (const [x, side, k] of [[0.2, 1, s], [-0.24, -1, s], [0.2, -1, -s], [-0.24, 1, -s]] as const) {
+    const a = 0.62 * k + (x > 0 ? 0.12 : -0.1);
+    const kx = x + 0.2 * sin(a);
+    const kz = 0.4 - 0.2 * cos(a);
+    const fx = kx + 0.19 * sin(a - 0.1);
+    const fz = max(0.03, kz - 0.19 * cos(a - 0.1));
+    p.cone(fx - 0.01, 0.088 * side, fz, 0.026, fx + 0.035, 0.09 * side, fz, 0.026, dim(fur, 0.8));
+    p.cone(fx, 0.088 * side, fz, 0.024, kx, 0.085 * side, kz, 0.03, fur);
+    p.cone(kx, 0.085 * side, kz, 0.03, x, 0.066 * side, 0.42, 0.05, fur);
   }
-  const wag = sin(phase * 1.7) * 0.1;
-  p.cone(-0.42, wag, 0.6, 0.014, -0.27, 0, 0.49, 0.03, fur);
-  p.cone(-0.2, -sway, 0.44, 0.102, 0.02, 0, 0.44, 0.098, fur);
-  p.cone(0.02, 0, 0.45, 0.1, 0.17, sway, 0.46, 0.116, fur);
-  p.cone(0.2, sway, 0.5, 0.082, 0.33, 0, 0.6, 0.066, fur);
-  p.cone(0.262, -0.03, 0.58, 0.056, 0.262, 0.03, 0.58, 0.056, pick(BAGS, w.look * 3.1));
-  p.cone(0.44, 0, 0.6, 0.044, 0.54, 0, 0.585, 0.032, fur);
-  p.cone(0.37, 0, 0.63, 0.075, 0.42, 0, 0.63, 0.068, fur);
-  p.cone(0.556, 0, 0.59, 0.018, 0.562, 0, 0.59, 0.018, linear('#191614'));
-  for (const side of [1, -1]) p.cone(0.365, 0.05 * side, 0.68, 0.022, 0.32, 0.082 * side, 0.64, 0.026, dark);
+  const wag = sin(phase * 1.7);
+  p.cone(-0.44, bend(-0.44) + 0.075 * wag, 0.63, 0.013, -0.38, bend(-0.38) + 0.03 * wag, 0.56, 0.022, fur);
+  p.cone(-0.38, bend(-0.38) + 0.03 * wag, 0.56, 0.022, -0.31, bend(-0.31), 0.49, 0.032, fur);
+  p.cone(-0.31, bend(-0.31), 0.47, 0.07, -0.309, bend(-0.31), 0.47, 0.07, fur);
+  for (let i = 1; i < SPINE.length; i++) {
+    const [ax, az, ar] = SPINE[i - 1]!;
+    const [bx, bz, br] = SPINE[i]!;
+    p.cone(ax, bend(ax), az, ar, bx, bend(bx), bz, br, fur, Of.Back);
+  }
+  const y = bend(0.4) * 0.5 + 0.02 * sin(w.walked * 0.9 + r * 9);
+  p.cone(0.3, bend(0.3) - 0.018, 0.565, 0.071, 0.3, bend(0.3) + 0.018, 0.565, 0.071, pick(SCARF, r * 3.1));
+  p.cone(0.46, y, 0.622, 0.046, 0.555, y, 0.607, 0.031, fur);
+  p.cone(0.375, y * 0.6, 0.64, 0.068, 0.445, y, 0.638, 0.056, fur);
+  p.cone(0.575, y, 0.615, 0.016, 0.58, y, 0.615, 0.016, linear('#191614'));
+  for (const side of [1, -1]) p.cone(0.4, y + 0.05 * side, 0.69, 0.02, 0.365, y + 0.083 * side, 0.65, 0.027, dark);
 }
 
 /** every part of everyone, lowest first within each body */
@@ -193,10 +226,28 @@ export function pose(walkers: Walker[], out: number[]) {
     person(pen, d ? { ...w, side: d.side } : w, held);
     if (d && held.hand) {
       const neck: [number, number, number] = [d.x + cos(d.a) * 0.26 * d.size, d.y + sin(d.a) * 0.26 * d.size, 0.63 * d.size];
-      const mid: [number, number, number] = [(held.hand[0] + neck[0]) / 2, (held.hand[1] + neck[1]) / 2, min(held.hand[2], neck[2]) - 0.12];
-      pen.line(held.hand, mid, 0.009, LEAD);
-      pen.line(mid, neck, 0.009, LEAD);
+      // a slack lead hangs in one curve, and so does its shadow
+      const sag = min(held.hand[2], neck[2]) - 0.2;
+      const hang = (t: number): [number, number, number] => [
+        held.hand![0] + (neck[0] - held.hand![0]) * t,
+        held.hand![1] + (neck[1] - held.hand![1]) * t,
+        held.hand![2] * (1 - t) ** 2 + 2 * sag * t * (1 - t) + neck[2] * t * t,
+      ];
+      for (let i = 0; i < 8; i++) pen.line(hang(i / 8), hang((i + 1) / 8), 0.009, LEAD);
     }
+  }
+  return out.length / PART;
+}
+
+/** street lamps: a post, an arm reaching in, a hood over the light */
+export function fixtures(lamps: { x: number; y: number; a: number }[], out: number[]) {
+  const pen = new Pen(out);
+  for (const { x, y, a } of lamps) {
+    const at = (along: number, z: number): [number, number, number] => [x + cos(a) * along, y + sin(a) * along, z];
+    pen.line(at(0, 0), at(0, 0.14), 0.135, dim(IRON, 0.8), Of.Metal, 0.12);
+    pen.line(at(0, 0.14), at(0, 3.8), 0.062, IRON, Of.Metal, 0.042);
+    pen.line(at(0, 3.8), at(0.52, 4.02), 0.03, IRON, Of.Metal, 0.026);
+    pen.line(at(0.46, 4.02), at(0.92, 4.02), 0.105, IRON, Of.Metal, 0.07);
   }
   return out.length / PART;
 }

@@ -2,7 +2,7 @@
 import { Crowd } from './crowd';
 import { plan as lay, planted, type Plan, type Tree } from './layout';
 import { Scene, type ImageSource, type Sheets, type View } from './scene';
-import { WEEKS, type History } from './sim';
+import { inTheWay, room, WEEKS, type History } from './sim';
 import SimWorker from './sim.worker?worker';
 
 const SECONDS = 26; // launch to six months, a week a second
@@ -23,8 +23,11 @@ async function sheet(name: string): Promise<ImageSource> {
   }
 }
 
-/** metres on the ground per css pixel, inverted: how close we stand */
-const scaleFor = (width: number) => 15.6 + Math.max(0, Math.min(1, (width - 390) / 1050)) * 8.4;
+/** css pixels per metre: how close we stand. a shallow window stands further back, so the lawn keeps its depth */
+const scaleFor = (width: number, lawn: number) => {
+  const wide = 15.6 + Math.max(0, Math.min(1, (width - 390) / 1050)) * 8.4 + Math.max(0, Math.min(1, (width - 1920) / 640)) * 6;
+  return Math.max(15.6, Math.min(wide, lawn / 17.5));
+};
 
 export async function mountPark(root: HTMLElement) {
   const stage = root.querySelector<HTMLElement>('[data-stage]')!;
@@ -86,9 +89,9 @@ export async function mountPark(root: HTMLElement) {
   const measure = () => {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
-    scale = scaleFor(width);
     // the placeholder already sits where the lawn goes, so ask it
     const hold = getComputedStyle(stage, '::before');
+    scale = scaleFor(width, height - 2 * parseFloat(hold.top));
     const over = canvas.offsetHeight;
     plan = lay(width / scale, height / scale, parseFloat(hold.left) / scale, parseFloat(hold.top) / scale);
     const up = -canvas.offsetTop;
@@ -120,7 +123,7 @@ export async function mountPark(root: HTMLElement) {
 
   const replant = async () => {
     scene.plant(all());
-    clear.hidden = own.length === 0;
+    clear.toggleAttribute('data-idle', own.length === 0);
     plant.disabled = own.length >= MOST_TREES;
     wake();
     const h = await ask();
@@ -163,6 +166,11 @@ export async function mountPark(root: HTMLElement) {
     week += (aim - week) * (1 - Math.exp(-dt * 9));
     if (Math.abs(aim - week) < 0.004) week = aim;
     if (!running && was !== week) crowd?.refresh(week, week === aim);
+    if (own.some((t) => t.grown! < 1)) {
+      // a sapling, then a tree: quick at first, slowing as it fills out
+      for (const t of own) t.grown = t.grown! > 0.995 ? 1 : 1 - (1 - t.grown!) * Math.exp(-dt * 4.5);
+      scene.plant(all());
+    }
     if (fade > 0) fade = Math.max(0, fade - dt / 3);
     scene.mix = fade * fade * (3 - 2 * fade);
     scene.draw(week, clock, crowd);
@@ -177,7 +185,7 @@ export async function mountPark(root: HTMLElement) {
         scene.arrange(plan, view);
       }
     }
-    if (visible && (running || week !== aim || fade > 0)) wake();
+    if (visible && (running || week !== aim || fade > 0 || own.some((t) => t.grown! < 1))) wake();
     else last = 0;
   };
   const wake = () => {
@@ -203,14 +211,9 @@ export async function mountPark(root: HTMLElement) {
     wake();
   });
 
-  const room = (x: number, y: number) => {
-    const { lawn } = plan;
-    const inset = 1.6;
-    return x > lawn.x + inset && x < lawn.x + lawn.w - inset && y > lawn.y + inset && y < lawn.y + lawn.h - inset;
-  };
   const put = (x: number, y: number) => {
     if (own.length >= MOST_TREES) own.shift();
-    own.push(planted(x, y));
+    own.push({ ...planted(x, y, all()), grown: still.matches ? 1 : 0.25 });
     void replant();
   };
   stage.addEventListener('click', (e) => {
@@ -221,27 +224,10 @@ export async function mountPark(root: HTMLElement) {
     if (hit >= 0) {
       own.splice(hit, 1);
       void replant();
-    } else if (room(x, y)) put(x, y);
+    } else if (room(plan, x, y)) put(x, y);
   });
   plant.addEventListener('click', () => {
-    // in the way: the most worn open ground nearest the middle
-    if (!history) return;
-    const { nx, ny, data } = history;
-    const cell = nx * ny;
-    let best = -1;
-    let at: [number, number] = [plan.lawn.x + plan.lawn.w / 2, plan.lawn.y + plan.lawn.h / 2];
-    for (let j = 0; j < ny; j += 2) {
-      for (let i = 0; i < nx; i += 2) {
-        const x = i * 0.2;
-        const y = j * 0.2;
-        if (!room(x, y)) continue;
-        if (all().some((t) => Math.hypot(t.x - x, t.y - y) < 4.2)) continue;
-        const mid = Math.hypot((x - plan.w / 2) / plan.w, (y - plan.h / 2) / plan.h);
-        const v = data[WEEKS * cell + j * nx + i]! * (1.1 - mid);
-        if (v > best) { best = v; at = [x, y]; }
-      }
-    }
-    put(...at);
+    if (history) put(...inTheWay(plan, history, all()));
   });
   clear.addEventListener('click', () => {
     own = [];

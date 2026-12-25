@@ -118,6 +118,7 @@ const footerLinks = [
 
   /* every link keeps a 44px tap target without changing the row rhythm: the
      padding is paid back with a matching negative margin. */
+  .home__lede a { padding-block: .5rem; }
   .home__latest a, .home__index a, .home__links a {
     display: inline-block;
     min-width: 44px;
@@ -143,8 +144,11 @@ const footerLinks = [
 
   @media (min-width: 60rem) {
     .home__top, .home__index, .home__foot { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
-    .home__lede { grid-column: 1 / 10; }
-    .home__latest { grid-column: 10 / 13; padding-top: .3rem; }
+    /* the question fits its line at every width up here */
+    .home__lede { grid-column: 1 / 10; font-size: min(var(--text-display), 3.1vw); }
+    .home__latest { grid-column: 10 / 13; }
+    /* one baseline runs across the top of the page */
+    .home__lede, .home__latest { align-self: first baseline; }
     .home__index { padding-top: var(--s8); }
     .home__writing { grid-column: 1 / 7; }
     .home__lab { grid-column: 7 / 10; }

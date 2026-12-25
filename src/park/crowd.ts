@@ -121,7 +121,8 @@ export class Crowd {
     const alone = rnd();
     if (alone > 0.36) return;
     const side = rnd() < 0.5 ? 1 : -1;
-    const with_ = { ...w, walked: rnd() * STRIDE, beside: w, look: rnd() };
+    // in step, but never quite: marching looks wrong
+    const with_ = { ...w, walked: w.walked + STRIDE * (0.15 + rnd() * 0.2), beside: w, look: rnd() };
     if (alone < 0.1) {
       this.walkers.push({ ...with_, y: w.y + side * 0.8, side, kind: 3, size: 0.85 + rnd() * 0.3 });
     } else {

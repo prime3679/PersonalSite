@@ -16,6 +16,10 @@ export interface Tree {
   /** 0..1, shifts when this tree turns */
   turn: number;
   planted?: boolean;
+  /** mirrored across the line to the sun, so one render makes two trees */
+  flip?: boolean;
+  /** 0..1 while it comes up */
+  grown?: number;
 }
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Flow { from: Rect; to: Rect; share: number }
@@ -25,7 +29,8 @@ export interface Plan {
   lawn: Rect;
   radius: number;
   trees: Tree[];
-  lamps: { x: number; y: number }[];
+  /** a: which way the arm reaches */
+  lamps: { x: number; y: number; a: number }[];
   benches: { x: number; y: number; a: number }[];
   flows: Flow[];
   /** how many people are out at once */
@@ -34,10 +39,28 @@ export interface Plan {
 
 export const speciesOf = (t: Tree) => t.name.split('-')[0] as Species;
 
-/** A tree someone plants: low branches, so nobody walks under it. */
-export const planted = (x: number, y: number): Tree => ({
-  name: 'cherry-1', x, y, k: 1.06, keep: 3, turn: (x * 7.3 + y * 3.1) % 1, planted: true,
-});
+const YOUNG = [
+  ['cherry-1', 1.06], ['cherry-2', 1.06], ['ginkgo-2', 0.98], ['maple-3', 0.72], ['ginkgo-1', 0.98], ['maple-1', 0.7],
+] as const;
+
+/** A tree someone plants: low branches, so nobody walks under it, and no twin of its neighbours. */
+export function planted(x: number, y: number, others: Tree[] = []): Tree {
+  let best: Tree | null = null;
+  let far = -1;
+  YOUNG.forEach(([name, k], i) => {
+    for (const flip of [false, true]) {
+      const same = others.filter((t) => t.name === name && !!t.flip === flip);
+      const kin = others.filter((t) => t.name.split('-')[0] === name.split('-')[0]);
+      const near = (list: Tree[]) => Math.min(60, ...list.map((t) => Math.hypot(t.x - x, t.y - y)));
+      const score = near(same) + near(kin) * 0.6 - i * 0.5;
+      if (score > far) {
+        far = score;
+        best = { name, x, y, k, flip, keep: 2, turn: (x * 7.3 + y * 3.1) % 1, planted: true };
+      }
+    }
+  });
+  return best!;
+}
 
 /**
  * w, h: the stage in metres. mx, my: pavement left on each side of the lawn.
@@ -47,39 +70,54 @@ export function plan(w: number, h: number, mx: number, my: number): Plan {
   const right = lawn.x + lawn.w;
   const bottom = lawn.y + lawn.h;
   const wide = lawn.w > lawn.h * 1.45;
-  const T = (name: Tree['name'], x: number, y: number, k: number, turn: number): Tree =>
-    ({ name, x, y, k, keep: 0.9, turn });
+  // a shallow lawn gets smaller trees, set closer to its edges
+  const snug = wide ? Math.max(0.84, Math.min(1, lawn.h / 20.5)) : 1;
+  const T = (name: Tree['name'], x: number, y: number, k: number, turn: number, flip = false): Tree =>
+    ({ name, x, y, k: k * snug, keep: 0.9, turn, flip });
 
-  // off the corners on the diagonal, crowded on the two that are not on it
+  // off the corners on the diagonal, crowded on the two that are not on it.
+  // nothing hangs over the lower right: that is where the words go
   const trees: Tree[] = wide
     ? [
-        T('plane-1', right - 6, lawn.y + 6.2, 1, 0.35),
-        T('locust-3', right - 18.4, lawn.y + 3.4, 1, 0.6),
-        T('maple-1', right - 13.4, lawn.y + 10.4, 0.9, 0.85),
-        T('locust-2', lawn.x + 4.2, bottom - 4.6, 1.02, 0.3),
-        T('plane-4', lawn.x + 15.6, bottom - 3.4, 0.98, 0.5),
-        T('ginkgo-1', lawn.x + 10.2, bottom - 11.4, 0.95, 0.1),
-        T('cherry-1', lawn.x + 24.6, bottom - 5.2, 1, 0.4),
+        T('plane-1', right - 6 * snug, lawn.y + 6.2 * snug, 1, 0.35),
+        T('locust-3', right - 18.4 * snug, lawn.y + 3.4 * snug, 1, 0.6),
+        T('maple-1', right - 13.2 * snug, lawn.y + 10.2 * snug, 0.88, 0.85),
+        T('locust-2', lawn.x + 4.2 * snug, bottom - 4.6 * snug, 1.02, 0.3, true),
+        T('plane-4', lawn.x + 15.6 * snug, bottom - 3.6 * snug, 0.96, 0.5),
+        T('ginkgo-1', lawn.x + 10.4 * snug, Math.max(lawn.y + 5.4 * snug, bottom - 11.6 * snug), 0.95, 0.1),
       ]
     : [
-        T('plane-1', right - 3.2, lawn.y + 4.8, 0.84, 0.35),
-        T('maple-3', right - 2, lawn.y + 13, 0.78, 0.8),
-        T('locust-2', lawn.x + 2.6, bottom - 3.2, 0.86, 0.3),
-        T('ginkgo-1', lawn.x + 2.4, bottom - 11.2, 0.86, 0.1),
+        T('plane-1', right - 3.4, lawn.y + 5, 0.84, 0.35),
+        T('maple-3', right - 2.2, lawn.y + 13.2, 0.78, 0.8),
+        T('locust-2', lawn.x + 2.8, bottom - 4.4, 0.86, 0.3, true),
+        T('ginkgo-1', lawn.x + 2.4, bottom - 12, 0.86, 0.1),
       ];
+  if (wide && lawn.w > 53) trees.push(T('cherry-1', lawn.x + 24.8 * snug, bottom - 5 * snug, 1, 0.4));
+  if (!wide && lawn.w > 30) {
+    trees.push(T('locust-3', right - 12.6, lawn.y + 3, 0.9, 0.6), T('cherry-1', lawn.x + 11.4, bottom - 4.4, 1, 0.4));
+  }
   if (lawn.w > 66) {
-    trees.push(T('ginkgo-1', lawn.x + lawn.w * 0.42, lawn.y + 2.2, 0.98, 0.45));
-    trees.push(T('locust-3', lawn.x + lawn.w * 0.72, bottom - 1.6, 0.94, 0.75));
+    trees.push(T('ginkgo-2', lawn.x + lawn.w * 0.42, lawn.y + 2.4, 0.98, 0.45), T('cherry-2', right - 27.4, lawn.y + 4.8, 1, 0.7));
   }
 
+  // lamps along the planned way round, clear of the words underneath
   const lamps: Plan['lamps'] = [];
-  const run = wide ? 11 : 8;
-  const across = Math.max(2, Math.round(lawn.w / run));
-  for (let i = 0; i <= across; i++) {
-    lamps.push({ x: lawn.x + (lawn.w * i) / across, y: bottom + my * 0.36 });
-  }
-  const down = Math.max(1, Math.round(lawn.h / run));
-  for (let i = 0; i < down; i++) lamps.push({ x: lawn.x - mx * 0.36, y: lawn.y + (lawn.h * (i + 0.15)) / down });
+  const row = (n: number, from: [number, number], to: [number, number], a: number) => {
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      const off = 0.5 * Math.sin(i * 2.4 + a); // set out by eye, not by ruler
+      lamps.push({
+        x: from[0] + (to[0] - from[0]) * t + (from[0] === to[0] ? 0 : off),
+        y: from[1] + (to[1] - from[1]) * t + (from[0] === to[0] ? off : 0),
+        a,
+      });
+    }
+  };
+  const run = wide ? 12 : 9;
+  const overhead = lawn.y - my * 0.2;
+  const beside = lawn.x - mx * 0.3;
+  row(Math.max(2, Math.round((lawn.w * 0.92) / run)), [lawn.x + lawn.w * 0.05, overhead], [right - lawn.w * 0.03, overhead], -Math.PI / 2);
+  row(Math.max(1, Math.round((lawn.h * 0.7) / run)), [beside, lawn.y + lawn.h * 0.42], [beside, bottom - lawn.h * 0.04], Math.PI);
 
   const top = { y: my * 0.18, h: my * 0.5 };
   const base = { y: h - my * 0.7, h: my * 0.5 };

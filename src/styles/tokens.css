@@ -46,7 +46,7 @@
   --link-ink: var(--ink);
   --link-rule: 1px;
   --link-rule-current: 2px;
-  --link-offset: .2em;
+  --link-offset: .27em;
 
   --focus-ring: 2px solid var(--ink);
   --focus-offset: 3px;

@@ -17,8 +17,9 @@ export const TEMPERS = [
 const COARSE = 0.6; // route grid, metres
 const FINE = 0.2; // wear grid, metres
 const PER_WEEK = 150; // crossings simulated each week
-const WEARING = 0.0021;
+const WEARING = 0.0012;
 const REGROWTH = 0.03;
+const FOLLOW = 1.25;
 
 export function random(seed: number) {
   let s = seed >>> 0;
@@ -64,7 +65,7 @@ export class Ground {
         for (const t of trees) {
           const d = Math.hypot(x - t.x, y - t.y);
           if (d < t.keep) this.block[k] = Math.max(this.block[k]!, 9);
-          else if (d < t.keep + 1.4) this.block[k] = Math.max(this.block[k]!, 0.9 * (1 - (d - t.keep) / 1.4));
+          else if (d < t.keep + 1) this.block[k] = Math.max(this.block[k]!, 0.7 * (1 - (d - t.keep)));
         }
       }
     }
@@ -94,8 +95,9 @@ export class Ground {
               if (x >= 0 && x < this.fx && y < this.fy) { w += wear[y * this.fx + x]!; n++; }
             }
           }
-          // once it looks like a path, people treat it as one
-          w = n ? Math.min(1, (w * scale * 1.5) / n) : 0;
+          // a faint line is already an invitation: people follow it long
+          // before it is bare
+          w = n ? Math.min(1, FOLLOW * Math.sqrt((w * scale) / n)) : 0;
           v += 0.02 + (1 - w) * (mind + this.bumps[k]!);
         }
         c[k] = v;
@@ -246,4 +248,28 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
     for (let k = 0; k < wear.length; k++) data[at + k] = Math.min(255, wear[k]! * 255 + 0.5);
   }
   return { nx: fx, ny: fy, weeks: WEEKS + 1, data };
+}
+
+/** is this spot well inside the lawn */
+export function room({ lawn }: Plan, x: number, y: number) {
+  const inset = 1.6;
+  return x > lawn.x + inset && x < lawn.x + lawn.w - inset && y > lawn.y + inset && y < lawn.y + lawn.h - inset;
+}
+
+/** where a tree would bother people most: the worn ground nearest the middle with space for one */
+export function inTheWay(plan: Plan, { nx, ny, data }: History, trees: Tree[]): [number, number] {
+  const last = WEEKS * nx * ny;
+  let best = -1;
+  let at: [number, number] = [plan.w / 2, plan.h / 2];
+  for (let j = 0; j < ny; j += 2) {
+    for (let i = 0; i < nx; i += 2) {
+      const x = i * FINE;
+      const y = j * FINE;
+      if (!room(plan, x, y) || trees.some((t) => Math.hypot(t.x - x, t.y - y) < 4.2)) continue;
+      const off = Math.hypot((x - plan.w / 2) / plan.w, (y - plan.h / 2) / plan.h);
+      const v = data[last + j * nx + i]! * (1.1 - off);
+      if (v > best) { best = v; at = [x, y]; }
+    }
+  }
+  return at;
 }

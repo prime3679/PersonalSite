@@ -19,8 +19,8 @@ from scipy import ndimage
 
 raw, pub, meta = sys.argv[1:4]
 PPM = float(sys.argv[4]) if len(sys.argv) > 4 else 48
-TREES = ['plane-1', 'plane-4', 'maple-1', 'maple-3', 'locust-2', 'locust-3', 'cherry-1', 'ginkgo-1']
-LIGHT_TOP = .80   # render value that maps to white
+TREES = ['plane-1', 'plane-4', 'maple-1', 'maple-3', 'locust-2', 'locust-3', 'cherry-1', 'cherry-2', 'ginkgo-1', 'ginkgo-2']
+LIGHT_TOP = .64   # render value that maps to white
 os.makedirs(pub, exist_ok=True)
 
 

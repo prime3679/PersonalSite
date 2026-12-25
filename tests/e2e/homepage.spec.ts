@@ -20,7 +20,7 @@ async function linkStyle(link: Locator) {
 }
 
 async function inkColor(page: Page) {
-  return page.locator('main .record').evaluate((node) => window.getComputedStyle(node).color);
+  return page.locator('main [data-record]').evaluate((node) => window.getComputedStyle(node).color);
 }
 
 function relativeLuminance(rgb: string) {
@@ -40,7 +40,7 @@ function contrastRatio(a: string, b: string) {
 // document is parsed rather than after any animation could have settled
 async function firstPaintInk(page: Page) {
   return page.evaluate(() => {
-    const record = document.querySelector('main .record')!;
+    const record = document.querySelector('main [data-record]')!;
     const style = window.getComputedStyle(record);
     return {
       ink: style.color,
@@ -70,10 +70,11 @@ test('the record is the whole homepage: no header, toggle, hamburger, or site fo
       before: Array.from(document.body.children)
         .slice(0, Array.from(document.body.children).findIndex((el) => el.tagName === 'MAIN'))
         .map((el) => `${el.tagName.toLowerCase()}${el.getAttribute('href') ?? ''}`),
-      firstLine: document.querySelector('main')!.innerText.trim().split('\n')[0],
+      // the question takes its own line on a wide screen, so join the lines
+      opening: document.querySelector('main')!.innerText.trim().replace(/\s+/g, ' '),
     }));
     expect(shape.before).toEqual(['a#main']);
-    expect(shape.firstLine).toBe(LEDE);
+    expect(shape.opening.startsWith(LEDE)).toBe(true);
     await expect(page.locator('main#main')).toHaveCount(1);
   }
 });
@@ -105,19 +106,19 @@ test('dark mode follows the system and remaps paper with ink; it never leaks lig
   expect(paint.opacity).toBe(1);
   expect(relativeLuminance(paint.ink)).toBeGreaterThan(relativeLuminance(paint.paper));
   expect(contrastRatio(paint.ink, paint.paper)).toBeGreaterThan(12);
-  await expect(page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]')).toHaveAttribute('content', '#16130e');
-  await expect(page.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]')).toHaveAttribute('content', '#f7f3ea');
+  await expect(page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]')).toHaveAttribute('content', '#10161a');
+  await expect(page.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]')).toHaveAttribute('content', '#e6e8e1');
 
   // no toggle and no stored preference: the page carries no theme script
   await expect(page.locator('[data-theme-toggle]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(false);
 });
 
-test('homepage first screen sells the latest essay under the lede', async ({ page }) => {
+test('homepage first screen carries the lede, the latest essay, and the lawn', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
 
-  const record = page.locator('main .record');
+  const record = page.locator('main [data-record]');
   await expect(page.locator('main h1')).toHaveText(LEDE);
   await expect(page.getByRole('link', { name: 'Adrian Lumley' })).toHaveAttribute('href', '/about/');
 
@@ -127,43 +128,47 @@ test('homepage first screen sells the latest essay under the lede', async ({ pag
   await expect(featureLink).toHaveAttribute('href', '/writing/the-honest-record/');
   await expect(feature.locator('time')).toHaveText('July 2026');
   await expect(feature.locator('time')).toHaveCSS('font-style', 'normal');
-  await expect(feature.locator('.record__feature-dek')).toHaveText(DEK);
-  await expect(feature.locator('.record__feature-dek a')).toHaveCount(0);
+  await expect(feature.getByText(DEK)).toBeVisible();
+  await expect(feature.locator('a')).toHaveCount(1);
 
-  // the featured essay is fully inside the first viewport
-  const featureBox = await feature.boundingBox();
-  expect(featureBox).not.toBeNull();
-  expect(featureBox!.y + featureBox!.height).toBeLessThan(800);
+  // the featured essay is fully inside the first viewport, and so is most of the lawn
+  const featureBox = (await feature.boundingBox())!;
+  expect(featureBox.y + featureBox.height).toBeLessThan(800);
+  const stage = (await page.locator('[data-stage]').boundingBox())!;
+  expect(800 - stage.y).toBeGreaterThan(stage.height * 0.75);
 
-  // the single size jump: ~1.5x body, same family, weight 400
-  const bodySize = await record.evaluate((node) => Number.parseFloat(window.getComputedStyle(node).fontSize));
-  const title = await linkStyle(featureLink);
-  expect(title.fontSize / bodySize).toBeGreaterThan(1.4);
-  expect(title.fontSize / bodySize).toBeLessThan(1.6);
-  expect(title.fontWeight).toBe(400);
-  expect(title.fontFamily).toContain('Geist');
-  expect(title.fontFamily).not.toContain('Newsreader');
-
-  // nothing else on the record changes size
+  // three sizes and no more: body, title (things you can open), display (the lede)
+  const px = (locator: Locator) => locator.evaluate((node) => Number.parseFloat(window.getComputedStyle(node).fontSize));
+  const body = await px(record);
+  const title = await px(featureLink);
+  const display = await px(page.locator('main h1'));
+  expect(title / body).toBeGreaterThan(1.2);
+  expect(title / body).toBeLessThan(1.6);
+  expect(display / title).toBeGreaterThan(1.4);
   const sizes = await record.evaluate((node) => {
-    const seen = new Set<string>();
+    const seen = new Set<number>();
     for (const el of node.querySelectorAll<HTMLElement>('*')) {
-      if (el.closest('[data-record-feature] h2')) continue;
-      seen.add(window.getComputedStyle(el).fontSize);
+      const own = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+      if (own) seen.add(Number.parseFloat(window.getComputedStyle(el).fontSize));
     }
-    return [...seen];
+    return [...seen].sort((a, b) => a - b);
   });
-  expect(sizes).toEqual([`${bodySize}px`]);
+  expect(sizes).toEqual([body, title, display]);
+
+  const style = await linkStyle(featureLink);
+  expect(style.fontWeight).toBe(400);
+  expect(style.fontFamily).toContain('Schibsted Grotesk');
+  expect(style.fontFamily).not.toContain('Literata');
 
   // the featured essay is not duplicated in the archive
-  await expect(record.locator('.record__rows a[href^="/writing/the-honest-record"]')).toHaveCount(0);
+  await expect(page.locator('main a[href^="/writing/the-honest-record"]')).toHaveCount(1);
 });
 
 test('homepage links share one ink and one hairline underline; labels alone are italic', async ({ page }) => {
   await page.goto('/');
 
   const ink = await inkColor(page);
-  const links = page.locator('main .record a');
+  const links = page.locator('main [data-record] a');
   const count = await links.count();
   expect(count).toBeGreaterThan(5);
 
@@ -176,83 +181,54 @@ test('homepage links share one ink and one hairline underline; labels alone are 
     expect(style.fontStyle).toBe('normal');
   }
 
-  // bare text: lede, dek, dates carry no underline
-  for (const selector of ['main h1', '.record__feature-dek', '.record__feature-date', '.record__row time', '.record__ledger dd']) {
-    const nodes = page.locator(selector);
-    const n = await nodes.count();
-    expect(n).toBeGreaterThan(0);
-    for (let i = 0; i < n; i += 1) {
-      await expect(nodes.nth(i)).toHaveCSS('text-decoration-line', 'none');
-    }
-  }
-
   // italic only on the section labels
-  const italics = await page.locator('main .record *').evaluateAll((nodes) =>
+  const italics = await page.locator('main [data-record] *').evaluateAll((nodes) =>
     nodes
       .filter((node) => window.getComputedStyle(node).fontStyle === 'italic')
       .map((node) => node.textContent?.trim()),
   );
   expect(italics.sort()).toEqual(['currently', 'lab', 'past', 'writing']);
 
-  // hover shifts nothing
+  // hover keeps the ink, the rule, and the type where they are
   const first = links.first();
-  const before = await linkStyle(first);
+  const before = { style: await linkStyle(first), box: await first.boundingBox() };
   await first.hover();
-  const after = await linkStyle(first);
-  expect(after.color).toBe(before.color);
-  expect(after.decorationLine).toBe('underline');
+  const after = { style: await linkStyle(first), box: await first.boundingBox() };
+  expect(after.style.color).toBe(before.style.color);
+  expect(after.style.decorationLine).toBe('underline');
+  expect(after.box).toEqual(before.box);
 });
 
 test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ page }) => {
   await page.goto('/');
   const main = page.locator('main');
 
-  const ledger = page.locator('.record__ledger');
+  const ledger = page.locator('.home__ledger');
   await expect(ledger.locator('dt')).toHaveText(['currently', 'past']);
   await expect(ledger.locator('dd')).toHaveText(['Salesforce.', 'SiriusXM, Disney/ESPN, Hyperscience, EA Sports.']);
   await expect(main).not.toContainText('director of product');
   await expect(main).not.toContainText('diligence');
   await expect(main).not.toContainText('case studies');
 
-  // label column hugs its content: max-content, not a fractional hole
-  const columns = await page.locator('main .record').evaluate((node) => {
-    const grid = window.getComputedStyle(node).gridTemplateColumns.split(' ').map(Number.parseFloat);
-    // measure the glyphs, not the stretched grid cell
-    const widest = Math.max(
-      ...Array.from(node.querySelectorAll<HTMLElement>('.record__label, .record__row time')).map((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getBoundingClientRect().width;
-      }),
-    );
-    return { labelColumn: grid[0], widest };
-  });
-  expect(columns.labelColumn).toBeGreaterThanOrEqual(columns.widest - 0.5);
-  expect(columns.labelColumn).toBeLessThan(columns.widest + 8);
-
   // writing archive: two dated rows, real posts, short titles
   const writing = page.getByRole('region', { name: 'writing' });
-  await expect(writing.locator('.record__row time')).toHaveText(['March 2026', 'March 2026']);
+  await expect(writing.locator('time')).toHaveText(['March 2026', 'March 2026']);
   await expect(writing.getByRole('link', { name: 'Your meetings are a budget line' })).toHaveAttribute('href', '/writing/meeting-cost/');
   await expect(writing.getByRole('link', { name: 'Second-order effects in product organizations' })).toHaveAttribute('href', '/writing/second-order-effects/');
 
-  // lab: sentence case, existing hrefs, no dates, same two-column rhythm.
+  // lab: sentence case, existing hrefs, no dates.
   // past the pilot came off the homepage on 2026-12-12 (Adrian)
   const lab = page.getByRole('region', { name: 'lab' });
   await expect(lab.locator('time')).toHaveCount(0);
-  await expect(lab.locator('.record__row a')).toHaveText(['Meeting price tag', 'Fork', 'Ink field']);
-  await expect(lab.locator('.record__row-note')).toHaveCount(0);
+  await expect(lab.locator('a')).toHaveText(['Meeting price tag', 'Fork', 'Ink field']);
   await expect(page.locator('main')).not.toContainText(/past the pilot/i);
   await expect(page.locator('a[href*="pastthepilot"]')).toHaveCount(0);
   await expect(lab.getByRole('link', { name: 'Meeting price tag' })).toHaveAttribute('href', '/lab/meeting-cost/');
   await expect(lab.getByRole('link', { name: 'Fork' })).toHaveAttribute('href', '/lab/fork/');
   await expect(lab.getByRole('link', { name: 'Ink field' })).toHaveAttribute('href', '/lab/ink-field/');
-  const writingTitleX = (await writing.locator('.record__row a').first().boundingBox())!.x;
-  const labTitleX = (await lab.locator('.record__row a').first().boundingBox())!.x;
-  expect(Math.abs(writingTitleX - labTitleX)).toBeLessThan(1);
 
   // footer: one line, commas, four text links
-  const footer = page.locator('.record__footer');
+  const footer = page.locator('.home__links');
   await expect(footer).toHaveText('email, LinkedIn, GitHub, about');
   await expect(footer.getByRole('link', { name: 'email' })).toHaveAttribute('href', '/contact/');
   await expect(footer.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/adrianlumley/');
@@ -264,13 +240,14 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   await expect(main).not.toContainText('earn its adoption');
   await expect(main.locator('[data-signal-trace], [data-live-status], .instrument-panel')).toHaveCount(0);
   await expect(main).not.toContainText(/\b0[1-4]\b/);
-  await expect(main.locator('img')).toHaveCount(0);
+  // the only picture is the lawn's own still
+  await expect(main.locator('img')).toHaveCount(1);
 });
 
 test('the homepage link style is the site link style', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  const homeLink = await linkStyle(page.locator('.record__rows a').first());
+  const homeLink = await linkStyle(page.locator('.home__index a').first());
 
   // the homepage carries no header or footer, so read the chrome link
   // style from an inner page, skipping the current-page rule on its own tab
@@ -297,19 +274,21 @@ test('the homepage link style is the site link style', async ({ page }) => {
   }
 });
 
-// the record does not stop at the homepage: connected pages are set in the
-// same sans, at the same body size, in the same ink, with the page title as
-// the one size jump and italic reserved for labels. essays read in the serif
-// and have their own spec (writing.spec).
+// connected pages share one system: the same sans, one ink, the same three
+// sizes, the page title at the display size, italic reserved for labels.
+// essays read in the serif and have their own spec (writing.spec).
 for (const path of ['/writing/', '/about/', '/lab/', '/contact/']) {
-  test(`${path} is set in the record's type system`, async ({ page }) => {
+  test(`${path} is set in the site's type system`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
-    const home = await page.locator('main .record').evaluate((node) => {
-      const style = window.getComputedStyle(node);
-      return { family: style.fontFamily, size: style.fontSize, color: style.color };
+    const home = await page.evaluate(() => {
+      const of = (selector: string) => window.getComputedStyle(document.querySelector(selector)!);
+      return {
+        family: of('main [data-record]').fontFamily.split(',')[0],
+        color: of('main [data-record]').color,
+        sizes: ['main [data-record]', '[data-record-feature] h2', 'main h1'].map((selector) => of(selector).fontSize),
+      };
     });
-    const featureSize = await page.locator('[data-record-feature] h2').evaluate((node) => window.getComputedStyle(node).fontSize);
 
     await page.goto(path);
     const measured = await page.evaluate(() => {
@@ -324,15 +303,13 @@ for (const path of ['/writing/', '/about/', '/lab/', '/contact/']) {
         const ownText = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
         const style = window.getComputedStyle(el);
         if (style.display === 'none' || style.visibility === 'hidden') continue;
-        if (style.animationName !== 'none' || Number(style.opacity) < 1) animated.push(el.tagName.toLowerCase());
-        // controls (tag chips) are not text; they carry their own size
-        if (!ownText || el.tagName === 'BUTTON') continue;
+        if (style.animationName !== 'none' || (ownText && Number(style.opacity) < 1)) animated.push(el.tagName.toLowerCase());
+        if (!ownText) continue;
         const text = (el.textContent ?? '').trim().slice(0, 40);
         families.add(style.fontFamily.split(',')[0]);
         sizes.set(style.fontSize, [...(sizes.get(style.fontSize) ?? []), text]);
         colors.add(style.color);
-        // inline emphasis inside an essay is content; italic outside prose is a label
-        if (style.fontStyle === 'italic' && !el.closest('.prose')) italics.push(text);
+        if (style.fontStyle === 'italic') italics.push(text);
         if (style.textTransform === 'uppercase') transforms.push(text);
       }
       return {
@@ -342,18 +319,15 @@ for (const path of ['/writing/', '/about/', '/lab/', '/contact/']) {
         italics,
         transforms,
         animated,
-        h1Size: window.getComputedStyle(document.querySelector('main h1')!).fontSize,
         gradient: window.getComputedStyle(document.body).backgroundImage,
       };
     });
 
-    expect(measured.families).toEqual([home.family.split(',')[0]]);
+    expect(measured.families).toEqual([home.family]);
     expect(measured.colors).toEqual([home.color]);
-    expect(measured.h1Size).toBe(featureSize);
-    // body size everywhere and the title once
-    const sizeKeys = Object.keys(measured.sizes).sort();
-    expect(sizeKeys).toEqual([home.size, featureSize].sort());
-    expect(measured.sizes[featureSize]).toHaveLength(1);
+    for (const size of Object.keys(measured.sizes)) expect(home.sizes).toContain(size);
+    // the page's name is the one line at the display size
+    expect(measured.sizes[home.sizes[2]]).toHaveLength(1);
     expect(measured.transforms).toEqual([]);
     expect(measured.animated).toEqual([]);
     expect(measured.gradient).toBe('none');

@@ -156,6 +156,7 @@
   /* tag filter on the writing index: words, not pills. the pressed one is
      underlined with the current-page rule. the padding is the tap target. */
   .chip {
+    min-width: 2.75rem;
     min-height: 2.75rem;
     padding: 0 .8rem;
     margin: 0 -.8rem;

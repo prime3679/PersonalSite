@@ -1,7 +1,7 @@
 // Draws the park. Knows nothing about the page around it.
 import atlas from './atlas.json';
 import type { Crowd } from './crowd';
-import { pose } from './figure';
+import { fixtures, pose } from './figure';
 import { speciesOf, type Plan, type Species, type Tree } from './layout';
 import type { History } from './sim';
 import * as S from './shaders';
@@ -32,7 +32,8 @@ export class Scene {
   private crowns!: WebGLVertexArrayObject;
   private shades!: WebGLVertexArrayObject;
   private bodies!: WebGLVertexArrayObject;
-  private things!: WebGLVertexArrayObject;
+  private posts!: WebGLVertexArrayObject;
+  private postParts = 0;
   private buf: Record<string, WebGLBuffer> = {};
   private empty!: WebGLVertexArrayObject;
   private view!: View;
@@ -59,16 +60,14 @@ export class Scene {
     this.program('tree', S.TREE_VS, S.TREE_FS);
     this.program('cast', S.CAST_VS, S.CAST_FS);
     this.program('body', S.BODY_VS, S.BODY_FS);
-    this.program('thing', S.THING_VS, S.THING_FS);
-    this.program('post', S.POST_VS, S.POST_FS);
     this.empty = gl.createVertexArray()!;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     this.load(sheets);
-    this.crowns = this.layout('crowns', [4, 4, 4]);
-    this.shades = this.layout('shades', [4, 4]);
+    this.crowns = this.layout('crowns', [4, 4, 4, 4]);
+    this.shades = this.layout('shades', [4, 4, 4]);
     this.bodies = this.layout('bodies', [4, 4, 4, 4, 4]);
-    this.things = this.layout('things', [4]);
+    this.posts = this.layout('posts', [4, 4, 4, 4, 4]);
   }
 
   // ---- plumbing
@@ -191,6 +190,7 @@ export class Scene {
     const scatter = (prog: string, n: number) => {
       const u = this.use(prog);
       this.bind(u, { uNoise: ['noise'] });
+      if (prog === 'litter') { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
       for (const [x, y] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
         gl.uniform2f(u.uWrap!, x, y);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
@@ -204,8 +204,9 @@ export class Scene {
     paint('litter', TILE, TILE, gl.REPEAT, () => {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      scatter('litter', 15000);
+      scatter('litter', 11000);
     });
+    gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
   }
 
@@ -220,7 +221,9 @@ export class Scene {
     const q = view.pw / view.w > 34 ? 2 : 1;
     this.texture('cast', gl.CLAMP_TO_EDGE, gl.LINEAR);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, Math.ceil(view.pw / q), Math.ceil(view.ph / q));
-    this.fill('things', plan.lamps.flatMap((l) => [l.x, l.y, 0, 0]));
+    const lamps: number[] = [];
+    this.postParts = fixtures(plan.lamps, lamps);
+    this.fill('posts', lamps);
   }
 
   plant(trees: Tree[]) {
@@ -230,9 +233,11 @@ export class Scene {
     const shades: number[] = [];
     for (const t of this.trees) {
       const m = atlas.trees[t.name];
-      const box = (b: number[]) => [t.x + b[0]! * t.k, t.y + b[1]! * t.k, b[2]! * t.k, b[3]! * t.k];
-      crowns.push(...box(m.crown), ...m.uv, SPECIES.indexOf(speciesOf(t)), t.turn, (t.x * 0.37 + t.y * 0.71) % 1, 1);
-      shades.push(...box(m.shade), ...m.shadeUv);
+      const k = t.k * (t.grown ?? 1);
+      const box = (b: number[]) => b.map((v) => v * k);
+      const at = [t.x, t.y, t.flip ? 1 : 0, m.R * k];
+      crowns.push(...box(m.crown), ...m.uv, SPECIES.indexOf(speciesOf(t)), t.turn, (t.x * 0.37 + t.y * 0.71) % 1, 1, ...at);
+      shades.push(...box(m.shade), ...m.shadeUv, ...at);
     }
     this.fill('crowns', crowns);
     this.fill('shades', shades);
@@ -264,7 +269,7 @@ export class Scene {
       if (u.uWeek) gl.uniform1f(u.uWeek, week);
       if (u.uTime) gl.uniform1f(u.uTime, time);
       if (u.uLamps) {
-        const l = this.plan.lamps.slice(0, 24).flatMap((p) => [p.x, p.y, 1, 0]);
+        const l = this.plan.lamps.slice(0, 24).flatMap((p) => [p.x + Math.cos(p.a) * 0.7, p.y + Math.sin(p.a) * 0.7, 1, 0]);
         gl.uniform4fv(u.uLamps, l);
         gl.uniform1i(u.uLampCount!, l.length / 4);
       }
@@ -282,8 +287,9 @@ export class Scene {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
-    gl.blendEquation(gl.MAX);
-    gl.blendFunc(gl.ONE, gl.ONE);
+    // two half shadows make three quarters of one
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     let u = this.use('shade');
     lit(u);
     this.bind(u, { uTex: ['shadeSheet'] });
@@ -291,26 +297,20 @@ export class Scene {
     gl.colorMask(true, false, false, false);
     gl.bindVertexArray(this.shades);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.trees.length);
-    if (this.plan.lamps.length && night < 0.5) {
-      const p = this.use('post');
-      lit(p);
-      gl.bindVertexArray(this.things);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.plan.lamps.length);
-    }
-    if (parts) {
-      gl.colorMask(false, true, false, false);
-      const c = this.use('cast');
-      lit(c);
-      gl.uniform1f(c.uPx!, px * q);
-      gl.bindVertexArray(this.bodies);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, parts);
+    gl.colorMask(false, true, false, false);
+    u = this.use('cast');
+    lit(u);
+    gl.uniform1f(u.uPx!, px * q);
+    for (const [vao, n] of [[this.posts, this.postParts], [this.bodies, parts]] as const) {
+      if (!n) continue;
+      gl.bindVertexArray(vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     }
     gl.colorMask(true, true, true, true);
 
     // ground
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, view.pw, view.ph);
-    gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.BLEND);
     u = this.use('ground');
     lit(u);
@@ -339,20 +339,15 @@ export class Scene {
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (this.plan.lamps.length) {
-      u = this.use('thing');
-      lit(u);
-      gl.uniform1f(u.uPx!, view.w / view.pw);
-      gl.bindVertexArray(this.things);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.plan.lamps.length);
-    }
-    if (parts) {
-      u = this.use('body');
-      lit(u);
-      gl.uniform1f(u.uPx!, px);
-      this.bind(u, { uShade: ['cast'] });
-      gl.bindVertexArray(this.bodies);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, parts);
+    u = this.use('body');
+    lit(u);
+    gl.uniform1f(u.uPx!, px);
+    this.bind(u, { uShade: ['cast'] });
+    // a lamp hangs over whoever walks under it
+    for (const [vao, n] of [[this.bodies, parts], [this.posts, this.postParts]] as const) {
+      if (!n) continue;
+      gl.bindVertexArray(vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     }
     u = this.use('tree');
     lit(u);

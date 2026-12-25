@@ -1,0 +1,248 @@
+// Six months of people crossing a lawn.
+//
+// After Helbing, Keltsch and Molnar's active walkers (Nature 388, 1997): people
+// weigh the length of a route against how bad the ground is, walking wears the
+// grass, and worn grass is easier to walk on. Nobody is told to take the
+// diagonal. The trail is what is left when enough of them do.
+import type { Plan, Rect, Tree } from './layout';
+
+export const WEEKS = 26;
+/** how much people mind grass, from "not at all" to "keeps to the path" */
+export const TEMPERS = [
+  { mind: 0.03, share: 0.3 },
+  { mind: 0.38, share: 0.42 },
+  { mind: 1.3, share: 0.28 },
+] as const;
+
+const COARSE = 0.6; // route grid, metres
+const FINE = 0.2; // wear grid, metres
+const PER_WEEK = 150; // crossings simulated each week
+const WEARING = 0.0021;
+const REGROWTH = 0.03;
+
+export function random(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class Ground {
+  readonly pad = 2.4; // people start and finish off the stage
+  readonly nx: number;
+  readonly ny: number;
+  readonly fx: number;
+  readonly fy: number;
+  /** 1 on grass */
+  readonly grass: Float32Array;
+  readonly bumps: Float32Array;
+  readonly block: Float32Array;
+  readonly goals: Rect[] = [];
+  /** how uneven the lawn is underfoot: enough to keep a trail from being a ruled line */
+  readonly roughness = 0.014;
+
+  constructor(readonly plan: Plan, readonly trees: Tree[]) {
+    this.nx = Math.ceil((plan.w + 2 * this.pad) / COARSE);
+    this.ny = Math.ceil(plan.h / COARSE);
+    this.fx = Math.ceil(plan.w / FINE);
+    this.fy = Math.ceil(plan.h / FINE);
+    const n = this.nx * this.ny;
+    this.grass = new Float32Array(n);
+    this.bumps = new Float32Array(n);
+    this.block = new Float32Array(n);
+    const { lawn } = plan;
+    for (let j = 0; j < this.ny; j++) {
+      for (let i = 0; i < this.nx; i++) {
+        const [x, y] = this.at(i, j);
+        const k = j * this.nx + i;
+        this.grass[k] = x > lawn.x && x < lawn.x + lawn.w && y > lawn.y && y < lawn.y + lawn.h ? 1 : 0;
+        const rough = Math.sin((x + 8) * 0.42 + 2.1 * Math.sin(y * 0.33 + 0.6)) + Math.sin(y * 0.61 + 1.9 * Math.sin(x * 0.27 + 2));
+        this.bumps[k] = this.roughness * Math.max(0, rough + 0.7);
+        for (const t of trees) {
+          const d = Math.hypot(x - t.x, y - t.y);
+          if (d < t.keep) this.block[k] = Math.max(this.block[k]!, 9);
+          else if (d < t.keep + 1.4) this.block[k] = Math.max(this.block[k]!, 0.9 * (1 - (d - t.keep) / 1.4));
+        }
+      }
+    }
+    for (const f of plan.flows) if (!this.goals.includes(f.to)) this.goals.push(f.to);
+  }
+
+  at(i: number, j: number): [number, number] {
+    return [(i + 0.5) * COARSE - this.pad, (j + 0.5) * COARSE];
+  }
+
+  /** what a step costs here, for someone who minds grass this much */
+  cost(wear: Float32Array | Uint8Array, mind: number, scale = 1): Float32Array {
+    const c = new Float32Array(this.nx * this.ny);
+    const r = Math.round(COARSE / FINE);
+    const off = Math.round(this.pad / FINE);
+    for (let j = 0; j < this.ny; j++) {
+      for (let i = 0; i < this.nx; i++) {
+        const k = j * this.nx + i;
+        let v = 1 + this.block[k]!;
+        if (this.grass[k]) {
+          let w = 0;
+          let n = 0;
+          for (let b = 0; b < r; b++) {
+            for (let a = 0; a < r; a++) {
+              const x = i * r + a - off;
+              const y = j * r + b;
+              if (x >= 0 && x < this.fx && y < this.fy) { w += wear[y * this.fx + x]!; n++; }
+            }
+          }
+          w = n ? Math.min(1, (w * scale) / n) : 0;
+          v += 0.02 + (1 - w) * (mind + this.bumps[k]!);
+        }
+        c[k] = v;
+      }
+    }
+    return c;
+  }
+
+  /** travel cost to a goal from everywhere: fast sweeping on the eikonal equation */
+  field(cost: Float32Array, goal: Rect): Float32Array {
+    const { nx, ny } = this;
+    const T = new Float32Array(nx * ny).fill(1e6);
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const [x, y] = this.at(i, j);
+        const dx = Math.max(goal.x - x, 0, x - goal.x - goal.w);
+        const dy = Math.max(goal.y - y, 0, y - goal.y - goal.h);
+        if (dx < COARSE && dy < COARSE) T[j * nx + i] = Math.hypot(dx, dy);
+      }
+    }
+    for (let s = 0; s < 8; s++) {
+      const di = s & 1 ? -1 : 1;
+      const dj = s & 2 ? -1 : 1;
+      for (let j = dj > 0 ? 0 : ny - 1; j >= 0 && j < ny; j += dj) {
+        for (let i = di > 0 ? 0 : nx - 1; i >= 0 && i < nx; i += di) {
+          const k = j * nx + i;
+          const a = Math.min(i ? T[k - 1]! : 1e6, i < nx - 1 ? T[k + 1]! : 1e6);
+          const b = Math.min(j ? T[k - nx]! : 1e6, j < ny - 1 ? T[k + nx]! : 1e6);
+          const f = cost[k]! * COARSE;
+          const d = Math.abs(a - b);
+          const t = d >= f ? Math.min(a, b) + f : (a + b + Math.sqrt(2 * f * f - d * d)) / 2;
+          if (t < T[k]!) T[k] = t;
+        }
+      }
+    }
+    return T;
+  }
+
+  /** downhill on a field: which way to walk from here */
+  heading(T: Float32Array, x: number, y: number, out: [number, number]): number {
+    const { nx, ny } = this;
+    const u = Math.max(1, Math.min(nx - 2.001, (x + this.pad) / COARSE - 0.5));
+    const v = Math.max(1, Math.min(ny - 2.001, y / COARSE - 0.5));
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const a = u - i;
+    const b = v - j;
+    let gx = 0;
+    let gy = 0;
+    let t = 0;
+    for (let q = 0; q < 4; q++) {
+      const ii = i + (q & 1);
+      const jj = j + (q >> 1);
+      const w = (q & 1 ? a : 1 - a) * (q >> 1 ? b : 1 - b);
+      const k = jj * nx + ii;
+      gx += w * (T[k + 1]! - T[k - 1]!);
+      gy += w * (T[k + nx]! - T[k - nx]!);
+      t += w * T[k]!;
+    }
+    const l = Math.hypot(gx, gy) || 1;
+    out[0] = -gx / l;
+    out[1] = -gy / l;
+    return t;
+  }
+}
+
+export interface History {
+  /** metres per texel, and texels across, down and through the weeks */
+  nx: number;
+  ny: number;
+  weeks: number;
+  /** wear, 0..255, week by week from launch */
+  data: Uint8Array;
+}
+
+const pick = (rnd: () => number, parts: readonly { share: number }[]) => {
+  let r = rnd() * parts.reduce((a, p) => a + p.share, 0);
+  for (let i = 0; i < parts.length; i++) if ((r -= parts[i]!.share) <= 0) return i;
+  return parts.length - 1;
+};
+export const choose = (rnd: () => number, plan: Plan) => ({
+  flow: pick(rnd, plan.flows),
+  temper: pick(rnd, TEMPERS),
+});
+
+export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
+  const g = new Ground(plan, trees);
+  const { fx, fy } = g;
+  const wear = new Float32Array(fx * fy);
+  const tread = new Float32Array(fx * fy);
+  const data = new Uint8Array(fx * fy * (WEEKS + 1));
+  const rnd = random(seed);
+  const { lawn } = plan;
+  // a long lawn spreads the same crowd thinner
+  const wearing = WEARING * Math.max(1, Math.min(1.6, lawn.w / 34));
+  const step = 0.2;
+
+  for (let week = 1; week <= WEEKS; week++) {
+    const fields = TEMPERS.map((t) => {
+      const c = g.cost(wear, t.mind);
+      return g.goals.map((goal) => g.field(c, goal));
+    });
+    tread.fill(0);
+    for (let p = 0; p < PER_WEEK; p++) {
+      const { flow, temper } = choose(rnd, plan);
+      const f = plan.flows[flow]!;
+      const T = fields[temper]![g.goals.indexOf(f.to)]!;
+      let x = f.from.x + rnd() * f.from.w;
+      let y = f.from.y + rnd() * f.from.h;
+      const dir: [number, number] = [0, 0];
+      let hx = 0;
+      let hy = 0;
+      let lane = (rnd() - 0.5) * 0.5;
+      for (let s = 0; s < 900; s++) {
+        const t = g.heading(T, x, y, dir);
+        if (t < 1) break;
+        hx = hx * 0.7 + dir[0] * 0.3;
+        hy = hy * 0.7 + dir[1] * 0.3;
+        const l = Math.hypot(hx, hy) || 1;
+        x += (hx / l) * step;
+        y += (hy / l) * step;
+        lane += (rnd() - 0.5) * 0.09 - lane * 0.012;
+        const px = x - (hy / l) * lane;
+        const py = y + (hx / l) * lane;
+        if (px < lawn.x || py < lawn.y || px > lawn.x + lawn.w || py > lawn.y + lawn.h) continue;
+        const cx = px / FINE - 0.5;
+        const cy = py / FINE - 0.5;
+        const i0 = Math.round(cx);
+        const j0 = Math.round(cy);
+        for (let j = -2; j <= 2; j++) {
+          for (let i = -2; i <= 2; i++) {
+            const a = i0 + i;
+            const b = j0 + j;
+            if (a < 0 || b < 0 || a >= fx || b >= fy) continue;
+            const d = (a - cx) ** 2 + (b - cy) ** 2;
+            tread[b * fx + a] = tread[b * fx + a]! + Math.exp(-d / 1.5);
+          }
+        }
+      }
+    }
+    for (let k = 0; k < wear.length; k++) {
+      const w = wear[k]!;
+      const fresh = tread[k]!;
+      if (!w && !fresh) continue;
+      wear[k] = Math.max(0, w + (1 - w) * (1 - Math.exp(-wearing * fresh)) - REGROWTH * w * (1 - 0.7 * w));
+    }
+    const at = week * fx * fy;
+    for (let k = 0; k < wear.length; k++) data[at + k] = Math.min(255, wear[k]! * 255 + 0.5);
+  }
+  return { nx: fx, ny: fy, weeks: WEEKS + 1, data };
+}

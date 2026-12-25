@@ -1,0 +1,221 @@
+// The people on the lawn right now. They read the same ground the simulation
+// does, at the week on screen, so scrubbing the year changes where they go.
+import type { Plan, Tree } from './layout';
+import { STRIDE } from './figure';
+import { choose, Ground, random, TEMPERS, WEEKS, type History } from './sim';
+
+export interface Walker {
+  x: number;
+  y: number;
+  /** heading, radians, y down */
+  a: number;
+  walked: number;
+  pace: number;
+  goal: number;
+  temper: number;
+  drift: number;
+  /** companion walks beside this one */
+  beside: Walker | null;
+  side: number;
+  look: number;
+  /** 0 jacket, 1 long coat, 2 backpack, 3 dog */
+  kind: number;
+  size: number;
+  gone: boolean;
+}
+
+const TAU = Math.PI * 2;
+const turnTo = (a: number, b: number) => {
+  let d = (b - a) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return d;
+};
+
+export class Crowd {
+  walkers: Walker[] = [];
+  private ground: Ground;
+  private fields: (Float32Array | null)[][] = [];
+  private stamp: number[][] = [];
+  private next = 0;
+  private rnd = random(41);
+  private dir: [number, number] = [0, 0];
+
+  constructor(readonly plan: Plan, trees: Tree[], private history: History | null) {
+    this.ground = new Ground(plan, trees);
+    this.reset();
+  }
+
+  /** new trees or a new past: everyone looks again */
+  retrain(trees: Tree[], history: History | null) {
+    this.ground = new Ground(this.plan, trees);
+    this.history = history;
+    this.stamp = this.stamp.map((r) => r.map(() => -1));
+  }
+
+  private reset() {
+    this.fields = TEMPERS.map(() => this.ground.goals.map(() => null));
+    this.stamp = TEMPERS.map(() => this.ground.goals.map(() => -1));
+  }
+
+  private wear(week: number): Uint8Array {
+    const h = this.history;
+    const cell = this.ground.fx * this.ground.fy;
+    if (!h) return new Uint8Array(cell);
+    return h.data.subarray(week * cell, (week + 1) * cell);
+  }
+
+  private learn(temper: number, goal: number, week: number) {
+    const cost = this.ground.cost(this.wear(week), TEMPERS[temper]!.mind, 1 / 255);
+    this.fields[temper]![goal] = this.ground.field(cost, this.ground.goals[goal]!);
+    this.stamp[temper]![goal] = week;
+  }
+
+  /** one stale route map per call, so no frame pays for all of them */
+  refresh(week: number, all = false) {
+    const w = Math.round(Math.max(0, Math.min(WEEKS, week)));
+    const n = TEMPERS.length * this.ground.goals.length;
+    for (let i = 0; i < n; i++) {
+      const k = (this.next + i) % n;
+      const t = k % TEMPERS.length;
+      const g = Math.floor(k / TEMPERS.length);
+      if (this.stamp[t]![g] === w) continue;
+      this.learn(t, g, w);
+      this.next = k + 1;
+      if (!all) return;
+    }
+  }
+
+  private arrive() {
+    const { rnd, plan } = this;
+    const { flow, temper } = choose(rnd, plan);
+    const f = plan.flows[flow]!;
+    const w: Walker = {
+      x: f.from.x + rnd() * f.from.w,
+      y: f.from.y + rnd() * f.from.h,
+      a: f.from.x < 0 ? 0 : Math.PI,
+      walked: rnd() * STRIDE,
+      pace: 1.12 + rnd() * 0.42,
+      goal: this.ground.goals.indexOf(f.to),
+      temper,
+      drift: 0,
+      beside: null,
+      side: 0,
+      look: rnd(),
+      kind: this.someone(),
+      size: 0.95 + rnd() * 0.11,
+      gone: false,
+    };
+    this.walkers.push(w);
+    const alone = rnd();
+    if (alone > 0.36) return;
+    const side = rnd() < 0.5 ? 1 : -1;
+    const with_ = { ...w, walked: rnd() * STRIDE, beside: w, look: rnd() };
+    if (alone < 0.1) {
+      this.walkers.push({ ...with_, y: w.y + side * 0.8, side, kind: 3, size: 0.85 + rnd() * 0.3 });
+    } else {
+      w.pace = 1.08 + rnd() * 0.12;
+      const child = alone < 0.17;
+      this.walkers.push({
+        ...with_, y: w.y + side * 0.7, side, kind: child ? 0 : this.someone(),
+        size: child ? 0.68 + rnd() * 0.08 : 0.95 + rnd() * 0.11,
+      });
+    }
+  }
+
+  private someone() {
+    const r = this.rnd();
+    return r < 0.44 ? 0 : r < 0.76 ? 1 : 2;
+  }
+
+  /** let the place fill up before anyone sees it */
+  settle(week: number) {
+    this.refresh(week, true);
+    for (let t = 0; t < 420; t++) this.step(0.2, week, true);
+  }
+
+  step(dt: number, week: number, rushed = false) {
+    const { rnd, ground, plan, walkers } = this;
+    if (!rushed) this.refresh(week);
+    if (walkers.length < plan.crowd && rnd() < dt * plan.crowd * 0.045) this.arrive();
+
+    for (const w of walkers) {
+      let want: number;
+      if (w.beside && !w.beside.gone) {
+        // keep level with the person you came with
+        const b = w.beside;
+        // a dog has its own ideas, within the length of a lead
+        const lead = w.kind === 3 ? 0.75 + 0.45 * Math.sin(w.walked * 0.31 + w.look * 9) : 0.12;
+        const out = w.kind === 3 ? 0.78 + 0.22 * Math.sin(w.walked * 0.47 + w.look * 5) : 0.72;
+        const tx = b.x + Math.cos(b.a) * lead - Math.sin(b.a) * w.side * out;
+        const ty = b.y + Math.sin(b.a) * lead + Math.cos(b.a) * w.side * out;
+        const ahead = (tx - w.x) * Math.cos(b.a) + (ty - w.y) * Math.sin(b.a);
+        const across = -(tx - w.x) * Math.sin(b.a) + (ty - w.y) * Math.cos(b.a);
+        want = b.a + Math.max(-0.5, Math.min(0.5, across * 0.9));
+        w.pace = b.pace * Math.max(0.75, Math.min(1.25, 1 + ahead * 0.7));
+      } else {
+        const T = this.fields[w.temper]![w.goal];
+        if (!T) continue;
+        const left = ground.heading(T, w.x, w.y, this.dir);
+        if (left < 1.2) w.gone = true;
+        want = Math.atan2(this.dir[1], this.dir[0]);
+        w.drift += (rnd() - 0.5) * dt * 1.1 - w.drift * dt * 0.8;
+        want += w.drift;
+      }
+      // step aside for whoever is coming
+      let push = 0;
+      for (const o of walkers) {
+        if (o === w || o.beside === w || w.beside === o) continue;
+        const dx = o.x - w.x;
+        const dy = o.y - w.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 2.6 || d < 1e-3) continue;
+        const front = (dx * Math.cos(w.a) + dy * Math.sin(w.a)) / d;
+        if (front < 0.2) continue;
+        const side = -dx * Math.sin(w.a) + dy * Math.cos(w.a);
+        // meeting head on, both go right
+        const s = Math.abs(side) < 0.25 && Math.cos(o.a - w.a) < 0 ? 1 : side > 0 ? -1 : 1;
+        push += s * (1 - d / 2.6) * front * 0.9;
+      }
+      want += Math.max(-0.7, Math.min(0.7, push));
+      const limit = 2.4 * dt;
+      w.a += Math.max(-limit, Math.min(limit, turnTo(w.a, want) * Math.min(1, dt * 5)));
+      w.x += Math.cos(w.a) * w.pace * dt;
+      w.y += Math.sin(w.a) * w.pace * dt;
+      w.y = Math.max(0.3, Math.min(plan.h - 0.3, w.y));
+      w.walked += w.pace * dt;
+      if (w.x < -2.3 || w.x > plan.w + 2.3) w.gone = true;
+    }
+    // nobody walks through anybody
+    for (let i = 0; i < walkers.length; i++) {
+      for (let j = i + 1; j < walkers.length; j++) {
+        const a = walkers[i]!;
+        const b = walkers[j]!;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy) || 0.01;
+        const apart = (a.size + b.size) * 0.4;
+        if (d >= apart) continue;
+        const nudge = ((apart - d) / d) * 0.5 * Math.min(1, dt * 5);
+        a.x -= dx * nudge;
+        a.y -= dy * nudge;
+        b.x += dx * nudge;
+        b.y += dy * nudge;
+      }
+      for (const l of plan.lamps) {
+        const w = walkers[i]!;
+        const dx = w.x - l.x;
+        const dy = w.y - l.y;
+        const d = Math.hypot(dx, dy) || 0.01;
+        if (d > 0.9) continue;
+        const nudge = ((0.9 - d) / d) * Math.min(1, dt * 4);
+        w.x += dx * nudge;
+        w.y += dy * nudge;
+      }
+    }
+    if (walkers.some((w) => w.gone)) {
+      this.walkers = walkers.filter((w) => !w.gone && !(w.beside?.gone && (w.x < -0.6 || w.x > plan.w + 0.6)));
+      for (const w of this.walkers) if (w.beside?.gone) w.beside = null;
+    }
+  }
+}

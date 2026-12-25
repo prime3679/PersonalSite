@@ -1,22 +1,20 @@
 ---
 import Base from '../layouts/Base.astro';
 import HoldingLine from '../components/HoldingLine.astro';
+import Park from '../components/Park.astro';
 import { currentRole, pastRoles } from '../data/career';
 import { getPublishedPosts, postHref } from '../lib/content';
 import { formatMonthYear } from '../lib/format';
 
-// homepage: the record. one sans at body size, italic reserved for the
-// section labels, and every link in the same ink with the same hairline
-// underline (all of that comes from tokens.css through global.css). the
-// one size jump on the page is the latest essay, which the first screen
-// exists to sell. the career rows, the archive, and the lab rows share a single
-// max-content label column so the whole page reads as one table.
+// homepage: one line, one lawn, then the record.
 //
-// the record is the whole page: no site header, no night shift pill, no
-// hamburger, no site footer (chrome={false}), and no fade-in. the ink is
-// at full contrast from the first paint; the site-wide reveal animation
-// used to hold this text at low opacity while the header sat fully inked
-// above it, which read as light ink on light ground.
+// the lede asks what people still use six months after launch. the lawn under
+// it is the answer: a planned way around, and the way people actually went.
+// the page is the pavement, so the park has no frame. below it the record is
+// typographic and needs no script.
+//
+// there is no site header or footer here (chrome={false}): everything the nav
+// would reach is already on the page.
 
 const posts = await getPublishedPosts();
 const [latest, ...earlier] = posts;
@@ -25,15 +23,7 @@ const archive = earlier.slice(0, 2);
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const displayTitle = (post: (typeof posts)[number]) => post.data.shortTitle ?? post.data.title;
 
-// the lab rows are bare links to the tools.
-interface LabRow {
-  title: string;
-  href: string;
-  external?: boolean;
-  note?: string;
-}
-
-const lab: LabRow[] = [
+const lab = [
   { title: 'Meeting price tag', href: '/lab/meeting-cost/' },
   { title: 'Fork', href: '/lab/fork/' },
   { title: 'Ink field', href: '/lab/ink-field/' },
@@ -51,151 +41,114 @@ const footerLinks = [
   description="Adrian Lumley is a product director in New York City. His writing and projects explore what people keep using after an enterprise AI rollout."
   ogImage="/og/home.png"
   chrome={false}
+  mainClass="home"
 >
-  <div class="record" data-record>
-    <h1 class="record__lede">I’m <a href="/about/">Adrian Lumley</a>, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?</h1>
+  <div data-record>
+    <div class="home__top">
+      <h1 class="home__lede display">I’m <a href="/about/">Adrian Lumley</a>, a product director in New York City working on enterprise AI adoption. <span>Six months after launch, what do people still use?</span></h1>
 
-    {latest && (
-      <article class="record__feature" data-record-feature>
-        <h2 class="record__feature-title"><a href={postHref(latest.id)}>{latest.data.title}</a></h2>
-        <p class="record__feature-date"><time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time></p>
-        <p class="record__feature-dek">{latest.data.description}</p>
-      </article>
-    )}
+      {latest && (
+        <article class="home__latest" data-record-feature>
+          <h2 class="title"><a href={postHref(latest.id)}>{latest.data.title}</a></h2>
+          <p><time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time></p>
+          <p>{latest.data.description}</p>
+        </article>
+      )}
+    </div>
 
-    <dl class="record__ledger">
-      <dt class="record__label">currently</dt>
-      <dd>{currentRole.company}.</dd>
-      <dt class="record__label">past</dt>
-      <dd>{pastRoles.map((role) => role.company).join(', ')}.</dd>
-    </dl>
+    <Park />
 
-    <section class="record__section" aria-labelledby="writing-h">
-      <h2 id="writing-h" class="record__label">writing</h2>
-      <ul class="record__rows">
-        {archive.map((post) => (
-          <li class="record__row">
-            <time datetime={isoDate(post.data.date)}>{formatMonthYear(post.data.date)}</time>
-            <a href={postHref(post.id)}>{displayTitle(post)}</a>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div class="home__index">
+      <section class="home__writing" aria-labelledby="writing-h">
+        <h2 id="writing-h" class="label">writing</h2>
+        <ul>
+          {archive.map((post) => (
+            <li>
+              <h3 class="title"><a href={postHref(post.id)}>{displayTitle(post)}</a></h3>
+              <time datetime={isoDate(post.data.date)}>{formatMonthYear(post.data.date)}</time>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-    <section class="record__section" aria-labelledby="lab-h">
-      <h2 id="lab-h" class="record__label">lab</h2>
-      <ul class="record__rows">
-        {lab.map((item) => (
-          <li class="record__row">
+      <section class="home__lab" aria-labelledby="lab-h">
+        <h2 id="lab-h" class="label">lab</h2>
+        <ul>
+          {lab.map((item) => <li><a href={item.href}>{item.title}</a></li>)}
+        </ul>
+      </section>
+
+      <dl class="home__ledger">
+        <dt class="label">currently</dt>
+        <dd>{currentRole.company}.</dd>
+        <dt class="label">past</dt>
+        <dd>{pastRoles.map((role) => role.company).join(', ')}.</dd>
+      </dl>
+    </div>
+
+    <div class="home__foot">
+      <p class="home__links">
+        {footerLinks.map((link, index) => (
+          <>
             <a
-              href={item.href}
-              target={item.external ? '_blank' : undefined}
-              rel={item.external ? 'noopener noreferrer' : undefined}
-            >{item.title}</a>
-            {item.note && <p class="record__row-note">{item.note}</p>}
-          </li>
+              href={link.href}
+              target={link.external ? '_blank' : undefined}
+              rel={link.external ? 'noopener noreferrer' : undefined}
+            >{link.label}</a>{index < footerLinks.length - 1 && ', '}
+          </>
         ))}
-      </ul>
-    </section>
-
-    <p class="record__footer">
-      {footerLinks.map((link, index) => (
-        <>
-          <a
-            href={link.href}
-            target={link.external ? '_blank' : undefined}
-            rel={link.external ? 'noopener noreferrer' : undefined}
-          >{link.label}</a>{index < footerLinks.length - 1 && ', '}
-        </>
-      ))}
-    </p>
+      </p>
+      <HoldingLine />
+    </div>
   </div>
-  <div class="record-holding">
-    <HoldingLine />
-  </div>
-
-  <style>
-    /* the whole record is one two-column grid: labels and dates in a
-       max-content column, everything else in the remainder. sections join
-       it through subgrid so the column stays exactly as wide as its widest
-       label plus a tight gutter, never a fractional hole. */
-    .record {
-      display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
-      column-gap: var(--s5);
-      max-width: 38rem;
-      color: var(--ink);
-      font-family: var(--font-body);
-      font-size: var(--text-body);
-      font-weight: var(--weight-body);
-      line-height: var(--leading-body);
-      font-variant-numeric: lining-nums proportional-nums;
-    }
-    .record > * { grid-column: 1 / -1; margin: 0; }
-    .record > * + * { margin-top: var(--s5); }
-    .record__footer { margin-top: var(--s6); }
-    /* outside the label grid so a long line wraps in the record measure
-       instead of widening the max-content column */
-    .record-holding { max-width: 38rem; margin-top: var(--s5); }
-
-    .record h1,
-    .record h2 {
-      margin: 0;
-      color: inherit;
-      font-family: inherit;
-      font-size: inherit;
-      font-weight: inherit;
-      line-height: inherit;
-      letter-spacing: 0;
-    }
-
-    /* the only size jump on the page */
-    .record .record__feature-title {
-      font-size: var(--text-feature);
-      line-height: var(--leading-feature);
-    }
-    .record__feature-date { margin-top: var(--s1); font-style: normal; }
-    .record__feature-dek { margin-top: var(--s2); max-width: 46ch; }
-
-    /* italic is for labels only */
-    .record__label { font-style: var(--label-style); }
-
-    .record__ledger,
-    .record__section,
-    .record__rows,
-    .record__row {
-      display: grid;
-      grid-template-columns: subgrid;
-      grid-column: 1 / -1;
-      row-gap: var(--s1);
-    }
-    .record__rows { margin: 0; padding: 0; list-style: none; }
-    .record__section > .record__label { grid-column: 1; }
-    .record__section > .record__rows { grid-column: 1 / -1; }
-    .record__ledger dt { grid-column: 1; }
-    .record__ledger dd { grid-column: 2; margin: 0; }
-    .record__row > time { grid-column: 1; }
-    .record__row > a { grid-column: 2; }
-    .record__row-note { grid-column: 2; margin: 0; max-width: 46ch; }
-
-    /* every link keeps a 44px tap target without changing the row rhythm or
-       the inline spacing: the padding is paid back with a matching negative
-       margin on both axes, so commas still sit tight against short words. */
-    .record a {
-      display: inline-block;
-      min-width: 44px;
-      padding: .75rem .3rem;
-      margin: -.75rem -.3rem;
-    }
-    .record__row > a { justify-self: start; }
-
-    @supports not (grid-template-columns: subgrid) {
-      .record__ledger,
-      .record__section,
-      .record__rows,
-      .record__row {
-        grid-template-columns: max-content minmax(0, 1fr);
-      }
-    }
-  </style>
 </Base>
+
+<style>
+  .home__top {
+    display: grid;
+    gap: var(--s5);
+    padding: clamp(var(--s5), 3.2vw, var(--s7)) var(--gutter) 0;
+  }
+  .home__lede { max-width: 25em; }
+  /* the question takes its own line when there is room for it */
+  @media (min-width: 48rem) { .home__lede span { display: block; } }
+  .home__latest { display: grid; gap: var(--s1); align-content: start; max-width: 24rem; }
+
+  /* every link keeps a 44px tap target without changing the row rhythm: the
+     padding is paid back with a matching negative margin. */
+  .home__latest a, .home__index a, .home__links a {
+    display: inline-block;
+    min-width: 44px;
+    padding: .75rem .3rem;
+    margin: -.75rem -.3rem;
+  }
+
+  .home__index {
+    display: grid;
+    gap: var(--s7) var(--gutter);
+    padding: var(--s7) var(--gutter) 0;
+  }
+  .home__index ul { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s3); }
+  .home__lab ul { gap: var(--s1); }
+  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s5); margin: 0; align-content: start; }
+  .home__ledger dd { margin: 0; }
+
+  .home__foot {
+    display: grid;
+    gap: var(--s4) var(--gutter);
+    padding: var(--s7) var(--gutter) var(--s7);
+  }
+
+  @media (min-width: 60rem) {
+    .home__top, .home__index, .home__foot { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
+    .home__lede { grid-column: 1 / 10; }
+    .home__latest { grid-column: 10 / 13; padding-top: .3rem; }
+    .home__index { padding-top: var(--s8); }
+    .home__writing { grid-column: 1 / 7; }
+    .home__lab { grid-column: 7 / 10; }
+    .home__ledger { grid-column: 10 / 13; grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+    .home__ledger dt:not(:first-child) { margin-top: var(--s4); }
+    .home__links { grid-column: 1 / 7; }
+    .home__foot > :global(.holding-line) { grid-column: 7 / 13; }
+  }
+</style>

@@ -1,57 +1,56 @@
 /* design tokens. one place for every value the site shares.
 
-   the record system: one ink on one paper, one sans at body size and
-   weight 400, italic reserved for labels, one size jump per page (the
-   feature title on the homepage, the page title everywhere else), and one
-   link style everywhere (same ink, hairline underline, modest offset, no
-   color shift, ink focus ring). pages consume these through global.css and
-   component styles; nothing should restate a color, rule, or offset that
-   lives here. */
+   the page is pavement and the ink is what is painted on it: one flat
+   ground, one ink, one sans at weight 400, italic for labels. three sizes:
+   body, title (things you can open), display (the one line that leads the
+   page). links are one style everywhere. */
 
 :root {
-  /* paper and ink */
-  --paper: #f7f3ea;
-  --paper-raised: #fbf8f1;
-  --ink: #1c1814;
-  --ink-rgb: 28 24 20;
-  --ink-soft: #574f44;
-  --line: #e4decf;
-  --line-strong: #d3cbb8;
-  /* the outline of a form field: the one rule that has to be seen, so it
-     holds 3:1 against the paper in both modes */
-  --field-line: #8a8273;
-  --accent: #a8472c;
-  --panel: #16130e;
-  --panel-text: #eae4d7;
+  /* ground and ink. the ground is also the pavement around the lawn on the
+     homepage, so the park draws straight onto it. */
+  --paper: #e6e8e1;
+  --paper-raised: #eef0ea;
+  --ink: #1a211c;
+  --ink-rgb: 26 33 28;
+  --ink-soft: #465048;
+  --line: #cdd1c8;
+  --line-strong: #b9beb4;
+  /* outlines that have to be seen (fields, the slider's track): 3:1 */
+  --field-line: #747c72;
+  /* bare earth: the trail, and anything on the page that has been worn */
+  --worn: #8b6a3f;
+  --worn-ink: #6f5230;
+  --lawn: #6b7c48;
+  --panel: #18201c;
+  --panel-text: #e3e7df;
 
-  /* type families: the record is set in one sans. the serif is the reading
-     face for essays only (essay.css); mono is for code, not a display
-     voice. */
-  --sans: 'Geist Variable', 'Geist', system-ui, -apple-system, sans-serif;
-  --serif: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
+  /* the site is set in one sans. the serif is the reading face for essays
+     only (essay.css); mono is for code. */
+  --sans: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --serif: 'Literata Variable', 'Literata', Georgia, 'Times New Roman', serif;
   --mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', monospace;
 
-  /* record type: one sans at body size; the feature size is the single jump */
   --font-body: var(--sans);
-  --text-body: 1rem;
-  --leading-body: 1.6;
+  --text-body: 1.0625rem;
+  --leading-body: 1.5;
   --weight-body: 400;
-  --text-feature: calc(var(--text-body) * 1.5);
-  --leading-feature: 1.3;
+  --text-title: clamp(1.3125rem, 1.2rem + .5vw, 1.5625rem);
+  --leading-title: 1.24;
+  --text-display: clamp(1.6875rem, 1.1rem + 1.55vw, 3rem);
+  --leading-display: 1.13;
+  --track-display: -.02em;
+  --track-title: -.011em;
   --label-style: italic;
 
-  /* links: same ink as the text, hairline underline, modest offset.
-     the current-page rule is the only sanctioned variation. */
+  /* links: same ink as the text, hairline underline, modest offset */
   --link-ink: var(--ink);
   --link-rule: 1px;
   --link-rule-current: 2px;
-  --link-offset: .18em;
+  --link-offset: .2em;
 
-  /* focus */
   --focus-ring: 2px solid var(--ink);
   --focus-offset: 3px;
 
-  /* spacing, measure, radius */
   --s1: .25rem;
   --s2: .5rem;
   --s3: .75rem;
@@ -62,25 +61,30 @@
   --s8: 4rem;
   --s9: 6rem;
   --s10: 8rem;
-  --measure: 38rem;
-  --radius: 3px;
+  /* the walk around everything: page edge to content, and lawn to page edge */
+  --gutter: clamp(1.25rem, 3.4vw, 3.5rem);
+  /* labels stand in the first three of twelve columns, content starts after */
+  --aside: 25%;
+  --measure: 36rem;
+  --radius: 4px;
   color-scheme: light;
 }
 
-/* dark mode follows the visitor's system setting: the paper tokens remap
-   onto the panel family. the panel tokens themselves stay put, so code
-   blocks remain the darkest surface and keep their own register. links
-   follow --ink, so they stay the text color in both modes. */
+/* the same park after dark. follows the system setting; there is no toggle. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #16130e;
-    --paper-raised: #1e1a13;
-    --ink: #eae4d7;
-    --ink-rgb: 234 228 215;
-    --ink-soft: #9c9384;
-    --line: #2b261d;
-    --line-strong: #3a3428;
-    --field-line: #756e5f;
+    --paper: #10161a;
+    --paper-raised: #182025;
+    --ink: #e3e7df;
+    --ink-rgb: 227 231 223;
+    --ink-soft: #a9b1aa;
+    --line: #263037;
+    --line-strong: #35414a;
+    --field-line: #6d7a7e;
+    --worn: #c79a63;
+    --worn-ink: #cda06a;
+    --lawn: #1f2b22;
+    --panel: #0a0f12;
     color-scheme: dark;
   }
 }

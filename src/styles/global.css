@@ -1,20 +1,23 @@
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource-variable/schibsted-grotesk/wght-italic.css';
 @import '@fontsource-variable/geist-mono';
 @import './tokens.css';
 @import 'tailwindcss';
 
 @config '../../tailwind.config.mjs';
 
-/* the whole site is the record: one sans at body size in one ink on flat
-   paper, italic for labels, one size jump per page, one link style. every
-   value below comes from tokens.css. */
+/* the shared system: one sans in one ink on flat ground, italic for labels,
+   three sizes, one link style. every value below comes from tokens.css. */
 
 @layer base {
   *, *::before, *::after { box-sizing: border-box; border-color: var(--line); }
-  html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+  html { background: var(--paper); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body {
     margin: 0;
     min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-body);
@@ -35,8 +38,9 @@
     font-weight: inherit;
     line-height: inherit;
     letter-spacing: 0;
+    text-wrap: balance;
   }
-  p { margin: 0; }
+  p { margin: 0; text-wrap: pretty; }
   /* one link style for the whole site: text ink, hairline underline in the
      same ink, modest offset. hover keeps the underline and shifts nothing. */
   a {
@@ -46,12 +50,12 @@
     text-decoration-thickness: var(--link-rule);
     text-underline-offset: var(--link-offset);
   }
-  /* Let the underline settle a little lower, without moving the type. */
+  /* the underline settles a little lower, without moving the type */
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     a { transition: text-underline-offset 150ms ease-out; }
     a:hover, a:focus-visible { text-underline-offset: calc(var(--link-offset) + .1em); }
   }
-  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
@@ -59,46 +63,79 @@
 }
 
 @layer components {
-  /* page column. the record sits left in a 52rem column; text measures at
-     --measure inside it. */
-  .site-main { width: min(100%, 52rem); margin: 0 auto; padding: clamp(var(--s7), 8vw, var(--s10)) clamp(var(--s5), 5vw, var(--s7)) clamp(var(--s9), 10vw, 9rem); }
-  .site-footer-inner { padding-left: clamp(var(--s5), 5vw, var(--s7)); padding-right: clamp(var(--s5), 5vw, var(--s7)); }
+  .site-main {
+    position: relative;
+    z-index: 0;
+    flex: 1 0 auto;
+    width: 100%;
+    overflow-x: clip;
+    padding: clamp(var(--s6), 5vw, var(--s8)) var(--gutter) clamp(var(--s8), 9vw, 8.5rem);
+  }
 
-  /* page opening: the title is the page's one size jump, the standfirst is
-     body text under it. */
-  .page-header { margin-bottom: var(--s7); max-width: var(--measure); }
-  .page-header .label { margin-bottom: var(--s1); }
-  .page-title { font-size: var(--text-feature); line-height: var(--leading-feature); }
-  .page-standfirst { margin-top: var(--s2); }
+  /* the line that leads the page */
+  .display {
+    font-size: var(--text-display);
+    line-height: var(--leading-display);
+    letter-spacing: var(--track-display);
+    text-wrap: pretty;
+  }
+  /* a thing you can open: an essay, a tool */
+  .title {
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    letter-spacing: var(--track-title);
+  }
+
+  /* the page's name on the left, what it is for on the right */
+  .page-header { display: grid; gap: var(--s3); }
+  .page-title { font-size: var(--text-display); line-height: var(--leading-display); letter-spacing: var(--track-display); }
+  .page-standfirst { max-width: 30em; font-size: var(--text-title); line-height: 1.36; letter-spacing: var(--track-title); text-wrap: balance; }
+  .page-body { margin-top: clamp(var(--s6), 4vw, var(--s8)); }
 
   /* italic is for labels only: section names, ledger keys, eyebrows */
   .label { font-style: var(--label-style); }
 
   .measure { max-width: var(--measure); }
 
-  /* paragraph groups and plain lists: body rhythm, no bullets, no rules */
-  .content-stack { display: grid; gap: var(--s4); max-width: var(--measure); }
-  .list-plain { display: grid; gap: var(--s1); margin: 0; padding: 0; list-style: none; max-width: var(--measure); }
+  /* names and labels hang in the first quarter, content starts after it.
+     header, bands, and footer all share the line. stacks on a phone. */
+  .band { margin-top: clamp(var(--s7), 5.4vw, 5rem); display: grid; gap: var(--s2); }
+  @media (min-width: 52rem) {
+    .page-header, .band, .page-body, .site-footer {
+      display: grid;
+      grid-template-columns: var(--aside) minmax(0, 1fr);
+      column-gap: 0;
+      align-items: baseline;
+    }
+    .page-header > *, .band > *, .page-body > *, .site-footer > * { grid-column: 2; }
+    .page-header > .page-head, .band > .label, .band > .band__name, .site-footer > .site-footer__name { grid-column: 1; }
+    .page-head { padding-inline-end: var(--s5); }
+    .page-standfirst { padding-block-start: 0; }
+  }
 
-  /* the record table: keys (dates, numbers, labels) in a max-content column,
-     everything else in the remainder. rows join through subgrid so the key
+  .content-stack { display: grid; gap: var(--s4); max-width: var(--measure); }
+  .list-plain { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; max-width: var(--measure); }
+
+  /* the table: keys (dates, numbers, labels) in a max-content column,
+     everything else in the remainder, joined through subgrid so the key
      column is exactly as wide as its widest key. */
   .rows {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: var(--s5);
+    column-gap: var(--s6);
     row-gap: var(--s1);
     margin: 0;
     padding: 0;
     list-style: none;
-    max-width: var(--measure);
+    max-width: 44rem;
   }
-  .rows--loose { row-gap: var(--s4); }
+  .rows--loose { row-gap: var(--s5); }
   .row {
     display: grid;
     grid-template-columns: subgrid;
     grid-column: 1 / -1;
     row-gap: var(--s1);
+    align-items: baseline;
     margin: 0;
   }
   .row__key { grid-column: 1; }
@@ -110,49 +147,49 @@
 
   /* inline link rows keep a 44px tap target without changing the line
      rhythm: the padding is paid back with a matching negative margin. */
-  .links a, .rows a, .site-footer-inner a {
+  .links a, .rows a, .site-footer a {
     display: inline-block;
     padding: .75rem .3rem;
     margin: -.75rem -.3rem;
   }
 
-  /* tag filter chips on the writing index. the pill stays small; an
-     invisible extension carries the tap target to 44px, and the filter
-     row's gap keeps neighbouring targets from overlapping. */
+  /* tag filter on the writing index: words, not pills. the pressed one is
+     underlined with the current-page rule. the padding is the tap target. */
   .chip {
-    position: relative;
-    min-width: 2.75rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
+    min-height: 2.75rem;
+    padding: 0 .8rem;
+    margin: 0 -.8rem;
+    border: 0;
     background: transparent;
-    color: var(--ink-soft);
+    color: var(--ink);
     cursor: pointer;
-    font-family: var(--sans);
-    font-size: .75rem;
-    padding: .25rem .75rem;
+    font: inherit;
+    text-align: start;
+    text-decoration: underline transparent;
+    text-underline-offset: var(--link-offset);
   }
-  .chip::after { content: ''; position: absolute; inset: -.5rem 0; }
-  .chip:hover, .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+  .chip:hover { text-decoration-color: currentColor; text-decoration-thickness: var(--link-rule); }
+  .chip[aria-pressed="true"] { text-decoration-color: currentColor; text-decoration-thickness: var(--link-rule-current); }
 
   /* forms: hairline fields, body type, ink focus */
-  .field-label { display: block; margin-bottom: var(--s1); }
+  .field-label { display: block; margin-bottom: var(--s1); font-style: var(--label-style); }
   .field-input {
     width: 100%;
-    padding: .625rem .75rem;
+    padding: .7rem .8rem;
     border: 1px solid var(--field-line);
     border-radius: var(--radius);
-    background: transparent;
+    background: var(--paper-raised);
     color: var(--ink);
     font: inherit;
   }
-  .field-input::placeholder { color: var(--ink); opacity: .55; }
+  textarea.field-input { field-sizing: content; min-height: 9rem; }
   .field-input:focus-visible { border-color: var(--ink); outline: var(--focus-ring); outline-offset: 2px; }
   .button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    padding: .5rem 1rem;
+    min-height: 2.75rem;
+    padding: .5rem 1.15rem;
     border: 1px solid var(--ink);
     border-radius: var(--radius);
     background: transparent;
@@ -173,8 +210,8 @@
   .prose li + li { margin-top: var(--s1); }
   .prose strong { font-weight: 500; }
   .prose blockquote { margin-left: 0; margin-right: 0; padding-left: var(--s4); border-left: 1px solid var(--line-strong); }
-  .prose hr { border: 0; border-top: 1px solid var(--line); margin: var(--s6) 0; }
-  .prose code { font-family: var(--mono); font-size: .9375em; }
+  .prose hr { border: 0; border-top: 1px solid var(--line-strong); margin: var(--s7) 0; }
+  .prose code { font-family: var(--mono); font-size: .9em; }
   /* long inline tokens (tool names, json) wrap instead of pushing the page
      sideways on a phone; code blocks keep their own horizontal scroll. */
   .prose :not(pre) > code { overflow-wrap: anywhere; }
@@ -189,13 +226,4 @@
      transition on discrete properties like visibility can leave links inside
      a freshly revealed panel unfocusable in Chromium. */
   *, *::before, *::after { animation: none !important; transition-property: none !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; transform: none !important; }
-}
-
-@media (max-width: 600px) {
-  .site-main { padding-top: clamp(2.5rem, 10vw, 4rem); }
-}
-
-@media (max-width: 32rem) {
-  .site-main { padding: clamp(2.25rem, 10vw, 3rem) clamp(1rem, 5vw, 1.5rem) clamp(4.5rem, 18vw, 5.5rem); }
-  .page-header { margin-bottom: clamp(2rem, 9vw, 2.5rem); }
 }

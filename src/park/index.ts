@@ -5,7 +5,7 @@ import { Scene, type ImageSource, type Sheets, type View } from './scene';
 import { WEEKS, type History } from './sim';
 import SimWorker from './sim.worker?worker';
 
-const SECONDS = 38; // launch to six months
+const SECONDS = 26; // launch to six months, a week a second
 const MOST_TREES = 5;
 const DPR = 2;
 const PIXELS = 6.5e6;
@@ -60,7 +60,8 @@ export async function mountPark(root: HTMLElement) {
   let hold = 1.4;
   let clock = 0;
   let last = 0;
-  let visible = false;
+  let visible = false; // near enough the screen to draw
+  let watched = false; // enough of it on screen to start the year
   let frame = 0;
   let quality = 1;
   let slow = 0;
@@ -137,7 +138,7 @@ export async function mountPark(root: HTMLElement) {
     const text = w === 0 ? 'launch' : w === WEEKS ? 'six months' : `week ${w}`;
     if (said.value !== text) said.value = text;
     range.setAttribute('aria-valuetext', text);
-    range.style.setProperty('--at', `${(aim / WEEKS) * 100}%`);
+    range.style.setProperty('--at', String(aim / WEEKS));
     playLabel.textContent = running ? 'pause' : 'play';
     play.dataset.state = running ? 'moving' : 'still';
   };
@@ -150,7 +151,7 @@ export async function mountPark(root: HTMLElement) {
     if (running) {
       clock += dt;
       crowd?.step(dt, week);
-      if (season) {
+      if (season && watched) {
         if (hold > 0) hold -= dt;
         else aim = Math.min(WEEKS, aim + (dt * WEEKS) / SECONDS);
         range.value = String(Math.round(aim));
@@ -162,7 +163,7 @@ export async function mountPark(root: HTMLElement) {
     week += (aim - week) * (1 - Math.exp(-dt * 9));
     if (Math.abs(aim - week) < 0.004) week = aim;
     if (!running && was !== week) crowd?.refresh(week, week === aim);
-    if (fade > 0) fade = Math.max(0, fade - dt / 1.6);
+    if (fade > 0) fade = Math.max(0, fade - dt / 3);
     scene.mix = fade * fade * (3 - 2 * fade);
     scene.draw(week, clock, crowd);
 
@@ -256,9 +257,12 @@ export async function mountPark(root: HTMLElement) {
   });
   canvas.addEventListener('webglcontextlost', () => root.setAttribute('data-park', 'still'));
   new IntersectionObserver((seen) => {
-    visible = seen.some((s) => s.isIntersecting);
+    visible = seen.at(-1)!.isIntersecting;
     if (visible) wake();
   }, { rootMargin: '80px' }).observe(stage);
+  new IntersectionObserver((seen) => {
+    watched ||= seen.at(-1)!.isIntersecting;
+  }, { threshold: 0.35 }).observe(stage);
   let width = stage.clientWidth;
   let wait = 0;
   new ResizeObserver(() => {

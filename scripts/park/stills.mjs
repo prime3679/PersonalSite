@@ -33,7 +33,18 @@ await Promise.all(['light', 'dark'].map(async (mode) => {
   };
   if (only !== 'trees') for (const [name, w, h, dpr] of [['still', 1440, 900, 1.25], ['still-narrow', 390, 844, 2]]) {
     const page = await open(w, h, dpr);
-    const url = await page.evaluate(() => { window.park.shot(26, 3, 300); return document.querySelector('.park canvas').toDataURL('image/png'); });
+    const url = await page.evaluate((night) => {
+      window.park.shot(26, 3, 660);
+      const canvas = document.querySelector('.park canvas');
+      if (!night) return canvas.toDataURL('image/png');
+      // lamplight adds to the page, which transparency cannot say: bake the page in
+      const flat = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+      const to = flat.getContext('2d');
+      to.fillStyle = getComputedStyle(document.body).backgroundColor;
+      to.fillRect(0, 0, flat.width, flat.height);
+      to.drawImage(canvas, 0, 0);
+      return flat.toDataURL('image/png');
+    }, mode === 'dark');
     await save(name + tag, png(url), 42);
     await page.close();
   }

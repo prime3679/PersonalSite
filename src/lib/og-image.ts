@@ -3,196 +3,70 @@ import sharp from 'sharp';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Self-hosted Newsreader + Geist Mono (the site's fonts), read at build time.
-// Using local woff files keeps the OG cards on-brand and removes the
-// build-time Google Fonts fetch. Satori needs TTF/OTF/WOFF, not the WOFF2
-// the browser uses.
-let serifFont: Buffer | null = null;
-let monoFont: Buffer | null = null;
+// The cards are built from the site's own parts: its two typefaces, its paper,
+// and stills from the park (scripts/park/stills.mjs). Everything is read from
+// source at build time, so cwd-relative paths are reliable; import.meta.url
+// would point into dist/, where these files are not copied. Satori needs
+// TTF/OTF/WOFF, not the WOFF2 the browser uses.
+const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file));
 
-function getFonts(): { serif: Buffer; mono: Buffer } {
-  if (!serifFont || !monoFont) {
-    // Read from source at build time. This is a static build (CWD = project
-    // root, src/ present, OG PNGs generated ahead of time), so cwd-relative is
-    // reliable here. `new URL(..., import.meta.url)` does NOT work: it resolves
-    // to the bundled dist/ location where the fonts aren't copied.
-    serifFont = fs.readFileSync(
-      path.join(process.cwd(), 'src/lib/fonts/newsreader-latin-500-normal.woff'),
-    );
-    monoFont = fs.readFileSync(
-      path.join(process.cwd(), 'src/lib/fonts/geist-mono-latin-400-normal.woff'),
-    );
-  }
-  return { serif: serifFont, mono: monoFont };
+const PAPER = '#e6e8e1';
+const INK = '#1a211c';
+const WIDTH = 1200;
+const HEIGHT = 630;
+
+type Node = { type: string; props: Record<string, unknown> };
+const box = (style: Record<string, unknown>, children: string | Node[]): Node => ({
+  type: 'div',
+  props: { style: { display: 'flex', ...style }, children },
+});
+
+async function text(root: Node): Promise<Buffer> {
+  const svg = await satori(root as unknown as Parameters<typeof satori>[0], {
+    width: WIDTH,
+    height: HEIGHT,
+    fonts: [
+      { name: 'Literata', data: read('src/lib/fonts/literata-latin-400-normal.woff'), weight: 400, style: 'normal' },
+      { name: 'Schibsted Grotesk', data: read('src/lib/fonts/schibsted-grotesk-latin-400-normal.woff'), weight: 400, style: 'normal' },
+    ],
+  });
+  return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
-const PAPER = '#f7f3ea';
-const INK = '#1c1814';
-const INK_SOFT = '#574f44';
-const ACCENT = '#a8472c';
+const card = () => sharp({ create: { width: WIDTH, height: HEIGHT, channels: 3, background: PAPER } });
 
-export async function generateOgImage(
-  title: string,
-  subtitle: string,
-  kicker = 'adrianlumley.co',
-): Promise<Buffer> {
-  const { serif, mono } = getFonts();
-  const titleSize = title.length > 40 ? 52 : 64;
-
-  const svg = await satori(
-    {
-      type: 'div',
-      props: {
-        style: {
-          display: 'flex',
-          flexDirection: 'column',
-          width: '100%',
-          height: '100%',
-          backgroundColor: PAPER,
-          fontFamily: 'Geist Mono',
-        },
-        children: [
-          // Masthead rule across the very top of the card.
-          {
-            type: 'div',
-            props: {
-              style: {
-                display: 'flex',
-                width: '100%',
-                height: '4px',
-                backgroundColor: ACCENT,
-              },
-            },
-          },
-          {
-            type: 'div',
-            props: {
-              style: {
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                flex: 1,
-                padding: '80px',
-              },
-              children: [
-                {
-                  type: 'div',
-                  props: {
-                    style: {
-                      display: 'flex',
-                      flexDirection: 'column',
-                    },
-                    children: [
-                      {
-                        type: 'div',
-                        props: {
-                          style: {
-                            display: 'flex',
-                            fontFamily: 'Geist Mono',
-                            fontSize: '20px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.08em',
-                            color: ACCENT,
-                            marginBottom: '28px',
-                          },
-                          children: kicker,
-                        },
-                      },
-                      {
-                        type: 'div',
-                        props: {
-                          style: {
-                            display: 'flex',
-                            fontFamily: 'Newsreader',
-                            fontWeight: 500,
-                            fontSize: `${titleSize}px`,
-                            color: INK,
-                            lineHeight: 1.1,
-                            marginBottom: '28px',
-                          },
-                          children: title,
-                        },
-                      },
-                      {
-                        type: 'div',
-                        props: {
-                          style: {
-                            display: 'flex',
-                            fontFamily: 'Geist Mono',
-                            fontSize: '22px',
-                            color: INK_SOFT,
-                            lineHeight: 1.5,
-                          },
-                          children: subtitle,
-                        },
-                      },
-                    ],
-                  },
-                },
-                {
-                  type: 'div',
-                  props: {
-                    style: {
-                      display: 'flex',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      width: '100%',
-                    },
-                    children: [
-                      {
-                        type: 'div',
-                        props: {
-                          style: {
-                            display: 'flex',
-                            fontFamily: 'Geist Mono',
-                            fontSize: '18px',
-                            color: INK_SOFT,
-                          },
-                          children: 'adrianlumley.co',
-                        },
-                      },
-                      {
-                        type: 'div',
-                        props: {
-                          style: {
-                            display: 'flex',
-                            width: '10px',
-                            height: '10px',
-                            backgroundColor: ACCENT,
-                          },
-                        },
-                      },
-                    ],
-                  },
-                },
-              ],
-            },
-          },
-        ],
-      },
-    },
-    {
-      width: 1200,
-      height: 630,
-      fonts: [
-        {
-          name: 'Newsreader',
-          data: serif,
-          weight: 500,
-          style: 'normal' as const,
-        },
-        {
-          name: 'Geist Mono',
-          data: mono,
-          weight: 400,
-          style: 'normal' as const,
-        },
-      ],
-    },
+/** The homepage: a line of type over the park, six months in. */
+export async function generateHomeOgImage(title: string, subtitle: string): Promise<Buffer> {
+  const park = await sharp(read('public/park/still.avif')).resize(WIDTH + 40).extract({ left: 20, top: 40, width: WIDTH, height: 470 }).toBuffer();
+  const words = await text(
+    box({ width: '100%', height: '100%', flexDirection: 'column', padding: '46px 56px', fontFamily: 'Schibsted Grotesk', color: INK }, [
+      box({ fontSize: '50px', letterSpacing: '-0.02em', lineHeight: 1.15 }, title),
+      box({ fontSize: '27px', lineHeight: 1.4, marginTop: '6px' }, subtitle),
+    ]),
   );
+  return card()
+    .composite([{ input: park, left: 0, top: HEIGHT - 470 }, { input: words, left: 0, top: 0 }])
+    .png()
+    .toBuffer();
+}
 
-  return await sharp(Buffer.from(svg)).png().toBuffer();
+/** An essay: its title in the reading face, with one of the trees beside it. */
+export async function generateOgImage(title: string, subtitle: string, kicker = 'adrianlumley.co'): Promise<Buffer> {
+  const tree = await sharp(read('public/park/maple.avif')).resize(700).extract({ left: 0, top: 0, width: 420, height: HEIGHT }).toBuffer();
+  const words = await text(
+    box({ width: '100%', height: '100%', flexDirection: 'column', justifyContent: 'space-between', padding: '56px', fontFamily: 'Schibsted Grotesk', fontSize: '25px', color: INK }, [
+      box({}, kicker),
+      box({ flexDirection: 'column', width: '760px' }, [
+        box({ fontFamily: 'Literata', fontSize: title.length > 40 ? '58px' : '70px', letterSpacing: '-0.02em', lineHeight: 1.1 }, title),
+        box({ lineHeight: 1.45, marginTop: '24px', width: '680px' }, subtitle),
+      ]),
+      box({}, 'adrianlumley.co'),
+    ]),
+  );
+  return card()
+    .composite([{ input: tree, left: WIDTH - 400, top: 0 }, { input: words, left: 0, top: 0 }])
+    .png()
+    .toBuffer();
 }
 
 /** The response shape shared by every OG endpoint under src/pages/og/. */

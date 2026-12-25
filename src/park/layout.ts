@@ -90,17 +90,17 @@ export function plan(w: number, h: number, mx: number, my: number): Plan {
   const RT = { ...R, ...top };
   const RB = { ...R, ...base };
   const flows: Flow[] = [
-    { from: LT, to: RB, share: 0.36 },
-    { from: RB, to: LT, share: 0.34 },
-    { from: LB, to: RT, share: 0.05 },
-    { from: RT, to: LB, share: 0.05 },
-    { from: LT, to: RT, share: 0.07 },
-    { from: RT, to: LT, share: 0.05 },
-    { from: LB, to: RB, share: 0.04 },
-    { from: RB, to: LB, share: 0.04 },
+    { from: LT, to: RB, share: 0.42 },
+    { from: RB, to: LT, share: 0.40 },
+    { from: LB, to: RT, share: 0.04 },
+    { from: RT, to: LB, share: 0.04 },
+    { from: LT, to: RT, share: 0.03 },
+    { from: RT, to: LT, share: 0.02 },
+    { from: LB, to: RB, share: 0.025 },
+    { from: RB, to: LB, share: 0.025 },
   ];
   return {
     w, h, lawn, radius: 0.6, trees, lamps, benches: [], flows,
-    crowd: Math.round(Math.max(9, Math.min(18, (w * h) / 80))),
+    crowd: Math.round(Math.max(9, Math.min(22, (w * h) / 68))),
   };
 }

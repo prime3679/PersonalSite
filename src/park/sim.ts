@@ -94,7 +94,8 @@ export class Ground {
               if (x >= 0 && x < this.fx && y < this.fy) { w += wear[y * this.fx + x]!; n++; }
             }
           }
-          w = n ? Math.min(1, (w * scale) / n) : 0;
+          // once it looks like a path, people treat it as one
+          w = n ? Math.min(1, (w * scale * 1.5) / n) : 0;
           v += 0.02 + (1 - w) * (mind + this.bumps[k]!);
         }
         c[k] = v;

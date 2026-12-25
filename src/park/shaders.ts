@@ -145,7 +145,8 @@ void main(){
   if(lawn>0.){
     vec4 g=texture(uGrass,p/uTile+(n1.rg-.5)*.012);
     vec3 at=vec3((p+(n1.rg-.5)*vec2(.9,1.1))/uGrid, (uWeek+.5)/27.);
-    float w=mix(texture(uWear,at).r, texture(uWearB,at).r, uMix);
+    // after a change the new way opens first, then the old one heals
+    float w=max(texture(uWear,at).r*min(1.,2.-2.*uMix), texture(uWearB,at).r*min(1.,2.*uMix));
     vec4 n3=texture(uNoise,p/3.1+.17);
     // feet do not wear evenly: the edge wanders and clumps hold out in the middle
     float rag=(n2.b-.5)*.55+(n3.b-.5)*.62;
@@ -225,7 +226,7 @@ vec3 leafColour(int s, float t, float turned, float id, float bough){
   float out_=smoothstep(id*.5, id*.5+.35, t*(s==3?6.2:3.4)+(s==3?-.55:.1));
   vec3 k=mix(a,b,out_);
   k=mix(k,c,smoothstep(0.,.5,turned)); k=mix(k,d,smoothstep(.45,1.,turned));
-  return mix(k,e,smoothstep(.50,.74,bough+(fract(id*7.3)-.5)*.35)*.75*smoothstep(.2,.8,turned));
+  return mix(k,e,smoothstep(.50,.74,bough+(abs(fract(id*2.65)*2.-1.)-.5)*.35)*.75*smoothstep(.2,.8,turned));
 }
 void main(){
   float gust=texture(uNoise, vAt/38.-vec2(uTime*.021,uTime*.013)).g;
@@ -241,7 +242,7 @@ void main(){
   float turned=smoothstep(id*.62-.05, id*.62+.42, prog)*.97;
   vec3 alb=leafColour(int(vTree.x), t, turned, id, bough);
   alb*=mix(.78,1.20,id)*mix(.88,1.10,bough);
-  L*=1.+.16*(gust-.45)*sin(uTime*3.1+id*70.)*smoothstep(.10,.3,L);
+  L*=1.+.16*(gust-.45)*sin(uTime*2.3+id*19.)*smoothstep(.10,.3,L);
   // dim light is sky, bright light is sun, and thin leaves glow
   float lit=smoothstep(.07,.34,L);
   vec3 pale=moonlit(alb);

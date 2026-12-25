@@ -7,8 +7,10 @@
 <figure class="park" data-park="wait">
   <div class="park__stage" data-stage>
     <picture class="park__still">
-      <source srcset="/park/still-night.avif" media="(prefers-color-scheme: dark)" />
-      <img src="/park/still.avif" alt="" loading="lazy" decoding="async" width="1440" height="720" />
+      <source srcset="/park/still-narrow-night.avif" media="(max-width: 48rem) and (prefers-color-scheme: dark)" width="780" height="1386" />
+      <source srcset="/park/still-night.avif" media="(prefers-color-scheme: dark)" width="1800" height="1139" />
+      <source srcset="/park/still-narrow.avif" media="(max-width: 48rem)" width="780" height="1386" />
+      <img src="/park/still.avif" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1139" />
     </picture>
     <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above. Over six months, people crossing it wear a path into the grass from corner to corner."></canvas>
   </div>
@@ -62,10 +64,19 @@
     background: var(--lawn);
   }
   [data-park='live'] .park__stage::before { visibility: hidden; }
-  .park__still { position: absolute; inset: var(--park-verge) var(--park-side); display: none; }
-  .park__still img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+  .park__still { display: none; }
+  .park__still img { display: block; width: 100%; height: auto; }
+  /* the still covers what the canvas covers, trees and shadows included */
+  [data-park='still'] .park__stage { height: auto; margin-block: calc(-1 * var(--park-over)) -5vw; }
+  [data-park='still'] .park__stage::before,
+  [data-park='still'] .park__bar,
+  [data-park='still'] .park__canvas { display: none; }
   [data-park='still'] .park__still { display: block; }
-  [data-park='still'] .park__bar, [data-park='still'] .park__canvas { display: none; }
+  @media (scripting: none) {
+    .park .park__stage { height: auto; margin-block: calc(-1 * var(--park-over)) -5vw; }
+    .park .park__stage::before, .park .park__bar, .park .park__canvas { display: none; }
+    .park .park__still { display: block; }
+  }
   .park__canvas {
     position: absolute;
     inset-inline: 0;
@@ -121,7 +132,8 @@
   /* the track is a path: the part behind the thumb is worn */
   .park__range { flex: 1 1 8rem; min-width: 5rem; display: block; }
   .park__range input {
-    --at: 0%;
+    --at: 0;
+    --thumb: 1.125rem;
     appearance: none;
     display: block;
     width: 100%;
@@ -137,22 +149,24 @@
     height: 4px;
     border-radius: 2px;
     background:
-      linear-gradient(var(--worn), var(--worn)) 0 50% / var(--at) 4px no-repeat,
+      linear-gradient(var(--worn), var(--worn)) 0 50% / calc(var(--at) * (100% - var(--thumb)) + var(--thumb) / 2) 4px no-repeat,
       linear-gradient(var(--field-line), var(--field-line)) 0 50% / 100% 1px no-repeat;
   }
   .park__range input::-webkit-slider-thumb {
     appearance: none;
-    width: 1.125rem;
-    height: 1.125rem;
-    margin-top: calc((4px - 1.125rem) / 2);
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((4px - var(--thumb)) / 2);
     border: 0;
     border-radius: 50%;
     background: var(--ink);
   }
   .park__range input::-moz-range-track { height: 1px; background: var(--field-line); }
   .park__range input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--worn); }
-  .park__range input::-moz-range-thumb { width: 1.125rem; height: 1.125rem; border: 0; border-radius: 50%; background: var(--ink); }
-  .park__range input:focus-visible { outline: var(--focus-ring); outline-offset: 0; border-radius: var(--radius); }
+  .park__range input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: var(--ink); }
+  .park__range input:focus-visible { outline: none; }
+  .park__range input:focus-visible::-webkit-slider-thumb { outline: var(--focus-ring); outline-offset: 3px; }
+  .park__range input:focus-visible::-moz-range-thumb { outline: var(--focus-ring); outline-offset: 3px; }
 
   @media (max-width: 40rem) {
     .park__controls { flex-wrap: wrap; column-gap: var(--s3); row-gap: 0; }

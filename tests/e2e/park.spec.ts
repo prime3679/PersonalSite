@@ -55,12 +55,15 @@ test.describe('the lawn, live', () => {
   test('a path and its trees come back the same from a link', async ({ page, context }) => {
     await live(page);
     await drag(page, [[0, 0.05], [0.35, 0.3], [0.6, 0.55], [1, 0.95]]);
-    let mine = await settled(page);
+    await settled(page);
+    // one tree may not change the figure, but it always changes the weeks behind it
+    const weeks = () => page.locator('[data-use]').getAttribute('d');
     for (let i = 0; i < 2; i += 1) {
+      const before = await weeks();
       await page.getByRole('button', { name: 'plant a tree' }).click();
-      await expect(answer(page)).not.toHaveText(mine.replace('this path', 'your path'), { timeout: 20_000 });
-      mine = await settled(page);
+      await expect.poll(weeks, { timeout: 20_000 }).not.toBe(before);
     }
+    const mine = await settled(page);
     await page.getByRole('button', { name: 'copy link' }).click();
     await expect(page).toHaveURL(/#path=[-\d,]+&trees=\d+,\d+,\d+,\d+$/);
     const theirs = await context.newPage();

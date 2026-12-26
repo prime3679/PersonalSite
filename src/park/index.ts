@@ -53,7 +53,6 @@ export async function mountPark(root: HTMLElement) {
   const walked = root.querySelector<HTMLButtonElement>('[data-walked]')!;
   const draw = root.querySelector<HTMLButtonElement>('[data-draw]')!;
   const pen = root.querySelector<HTMLButtonElement>('[data-pen]')!;
-  const easel = root.querySelector<HTMLElement>('[data-easel]')!;
   const send = root.querySelector<HTMLButtonElement>('[data-send]')!;
   const note = root.querySelector<HTMLElement>('[data-note]')!;
   const told = root.querySelector<HTMLElement>('[data-told]')!;
@@ -159,7 +158,7 @@ export async function mountPark(root: HTMLElement) {
         anchor = end!;
         scene.pave([anchor, anchor], true);
       }
-      if (!easel.hidden) point();
+      if (!pen.hidden) point();
     }
     // everyone is standing where the last lawn was
     crowd = null;
@@ -296,7 +295,7 @@ export async function mountPark(root: HTMLElement) {
     tell('');
     draw.textContent = 'draw a path';
     if (document.activeElement === pen) draw.focus();
-    easel.hidden = true;
+    pen.hidden = true;
   };
   /** changed their mind: the path that was there is still there */
   const give = () => {
@@ -521,7 +520,9 @@ export async function mountPark(root: HTMLElement) {
     pen.style.translate = `${spot[0] * scale}px ${spot[1] * scale}px`;
     const { lawn } = plan;
     const part = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
-    tell(`${part((spot[0] - lawn.x) / lawn.w)} across, ${part((spot[1] - lawn.y) / lawn.h)} down`);
+    const across = Math.round(((spot[0] - lawn.x) / lawn.w) * 100);
+    pen.setAttribute('aria-valuenow', `${across}`);
+    pen.setAttribute('aria-valuetext', `${across}% across, ${part((spot[1] - lawn.y) / lawn.h)} down`);
     if (anchor) scene.pave([anchor, spot]);
     wake();
   };
@@ -538,7 +539,7 @@ export async function mountPark(root: HTMLElement) {
     // no pointer: the arrow keys move a pen, and enter puts down each end
     const { lawn } = plan;
     spot = [lawn.x, lawn.y + lawn.h / 2];
-    easel.hidden = false;
+    pen.hidden = false;
     pen.focus({ preventScroll: true });
     point();
   });
@@ -559,6 +560,7 @@ export async function mountPark(root: HTMLElement) {
     const first = !anchor;
     end(spot);
     if (!first) return;
+    tell('now the other end.');
     spot = [plan.lawn.x + plan.lawn.w, spot[1]];
     point();
   });

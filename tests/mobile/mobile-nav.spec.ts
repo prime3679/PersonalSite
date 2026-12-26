@@ -60,15 +60,16 @@ test('mobile: tag filters are 44px tap targets that never overlap', async ({ pag
   }
 });
 
-test('mobile: the lawn has its controls within reach, all of them tappable', async ({ page }) => {
-  for (const width of targetWidths) {
+// one test a width: leaving a lawn that is drawn in software takes a while
+for (const width of targetWidths) {
+  test(`mobile: the lawn has its controls within reach at ${width}px, all of them tappable`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
     for (const control of await page.locator('.park__controls button:not([hidden]), .park__controls input').all()) await expectTapTarget(control);
     const range = (await page.locator('.park__controls input').boundingBox())!;
-    expect(range.width, `slider at ${width}`).toBeGreaterThan(110);
-  }
-});
+    expect(range.width).toBeGreaterThan(110);
+  });
+}
 
 test.describe('mobile navigation', () => {
   for (const width of targetWidths) {

@@ -47,32 +47,40 @@ test.describe('the lawn, live', () => {
   });
 
   // what someone sent, and what they get back after a refresh, is what was on their screen
-  test('a path and its trees come back the same from a link, and from a refresh', async ({ page, context }) => {
+  const settled = async (page: Page) => {
+    await expect(answer(page)).toHaveText(/still take your path|(take|takes|took) your path/, { timeout: 20_000 });
+    return (await answer(page).textContent())!.replace('your path', 'this path');
+  };
+
+  test('a path and its trees come back the same from a link', async ({ page, context }) => {
     await live(page);
-    const said = () => answer(page).textContent();
     await drag(page, [[0, 0.05], [0.35, 0.3], [0.6, 0.55], [1, 0.95]]);
-    await expect(answer(page)).toHaveText(/still take your path/, { timeout: 20_000 });
-    for (let i = 1; i <= 2; i += 1) {
-      const before = await said();
+    await settled(page);
+    // one tree may not change the figure, but it always changes the weeks behind it
+    const weeks = () => page.locator('[data-use]').getAttribute('d');
+    for (let i = 0; i < 2; i += 1) {
+      const before = await weeks();
       await page.getByRole('button', { name: 'plant a tree' }).click();
-      if (i > 1) await expect(answer(page)).not.toHaveText(before!, { timeout: 20_000 });
+      await expect.poll(weeks, { timeout: 20_000 }).not.toBe(before);
     }
-    await page.waitForTimeout(1000);
-    const mine = (await said())!.replace('your path', 'this path');
+    const mine = await settled(page);
     await page.getByRole('button', { name: 'copy link' }).click();
     await expect(page).toHaveURL(/#path=[-\d,]+&trees=\d+,\d+,\d+,\d+$/);
     const theirs = await context.newPage();
     await theirs.goto(page.url());
     await expect(answer(theirs)).toHaveText(mine, { timeout: 20_000 });
-    await theirs.close();
+  });
 
-    // the address keeps up with the lawn once it holds a path
+  test('an address that holds a path keeps up with the lawn, so a refresh brings back the last one', async ({ page }) => {
+    await page.goto('/#path=0,50,1000,950');
+    await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+    test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+    await expect(answer(page)).toHaveText(/this path/, { timeout: 20_000 });
     await drag(page, [[0, 0.95], [0.5, 0.6], [1, 0.05]]);
-    await expect(answer(page)).toHaveText(/(take|takes|took) your path/, { timeout: 20_000 });
-    await page.waitForTimeout(1000);
-    const second = (await said())!.replace('your path', 'this path');
+    const mine = await settled(page);
+    await expect(page).not.toHaveURL(/#path=0,50,1000,950$/);
     await page.reload();
-    await expect(answer(page)).toHaveText(second, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(mine, { timeout: 20_000 });
     await page.getByRole('button', { name: 'clear', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
   });
@@ -139,7 +147,7 @@ test.describe('the lawn, live', () => {
     const [first, ...rest] = points.map(([a, b]) => [x + w * (0.02 + a * 0.96), y + h * (0.02 + b * 0.96)] as const);
     await page.mouse.move(...first!);
     await page.mouse.down();
-    for (const to of rest) await page.mouse.move(...to, { steps: 14 });
+    for (const to of rest) await page.mouse.move(...to, { steps: 5 });
     await page.mouse.up();
   };
   const lawn = async (page: Page) => {
@@ -219,19 +227,19 @@ test.describe('the lawn, live', () => {
     await live(page);
     const draw = page.locator('[data-draw]');
     await draw.press('Enter');
-    const pen = page.getByRole('button', { name: /one end of the path/ });
+    const pen = page.getByRole('slider', { name: /one end of the path/ });
     await expect(pen).toBeFocused();
-    // or a screen reader keeps the arrow keys for itself
-    await expect(page.getByRole('application', { name: 'the lawn' }).getByRole('button')).toHaveCount(1);
     for (let i = 0; i < 6; i += 1) await page.keyboard.press('Shift+ArrowUp');
-    await expect(page.locator('[data-told]')).toHaveText('0% across, 0% down');
+    // a slider, or a screen reader keeps the arrow keys for itself. it says where the pen is at every step
+    await expect(pen).toHaveAttribute('aria-valuetext', '0% across, 0% down');
     await page.keyboard.press('Enter');
     await expect(answer(page)).toHaveText('now the other end.');
+    await expect(page.locator('[data-told]')).toHaveText('now the other end.');
     for (let i = 0; i < 8; i += 1) await page.keyboard.press('Shift+ArrowDown');
     await page.keyboard.press('Enter');
     await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
     await expect(draw).toBeFocused();
-    await expect(page.getByRole('application')).toHaveCount(0);
+    await expect(pen).toBeHidden();
     await expect(page.locator('[data-told]')).toHaveText(/still take your path/);
 
     // escape lets go of it

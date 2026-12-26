@@ -29,24 +29,20 @@ const isActive = (href: string) => {
 
 <style>
   .site-header {
-    border-bottom: 1px solid var(--line);
-    background: var(--paper);
     color: var(--ink);
   }
 
   .site-header__bar {
     width: 100%;
-    max-width: 52rem;
-    margin: 0 auto;
-    padding: var(--s5) clamp(var(--s4), 5vw, var(--s7));
+    padding: clamp(var(--s5), 3vw, var(--s6)) var(--gutter) var(--s4);
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--s4);
   }
 
-  /* the wordmark is the record's own type: the same sans, size, and weight
-     as the lede on the homepage, and the one link without an underline. */
+  /* the wordmark is set like everything else, and is the one link without an
+     underline. */
   .site-header__wordmark {
     flex: 0 0 auto;
     padding: .75rem 0;

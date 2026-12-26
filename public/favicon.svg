@@ -1,3 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" font-size="24" font-family="monospace">a</text>
+  <clipPath id="a"><rect x="1" y="1" width="30" height="30" rx="6"/></clipPath>
+  <g clip-path="url(#a)">
+    <path fill="#5f7a47" d="M0 0h32v32H0z"/>
+    <path fill="none" stroke="#dcc7a0" stroke-width="6.5" d="M-3 3.5C8 8 13 11.500 17 16.500S26 25 36 29"/>
+  </g>
 </svg>

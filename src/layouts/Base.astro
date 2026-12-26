@@ -1,10 +1,10 @@
 ---
 import '../styles/global.css';
-// the record is set in one sans, so that file is preloaded everywhere.
+// the site is set in one sans, so that file is preloaded everywhere.
 // essays opt into the serif preload with the `serif` prop; geist mono
 // stays lazy for code blocks.
-import geistWoff2 from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
-import newsreaderWoff2 from '@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url';
+import sansWoff2 from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
+import serifWoff2 from '@fontsource-variable/literata/files/literata-latin-opsz-normal.woff2?url';
 import { siteMetadata } from '../data/siteMetadata';
 import { navItems } from '../data/nav';
 import { CSP_POLICY } from '../data/csp';
@@ -102,8 +102,9 @@ const structuredData: Record<string, unknown> = {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#16130e" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#e6e8e1" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#10161a" media="(prefers-color-scheme: dark)" />
   <meta http-equiv="Content-Security-Policy" content={CSP_POLICY} />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -121,8 +122,8 @@ const structuredData: Record<string, unknown> = {
   {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalPageUrl} />}
   <link rel="help" type="text/plain" title="Adrian Lumley · site guide" href="/llms.txt" />
   <link rel="alternate" type="application/rss+xml" title={`${siteMetadata.siteName} · writing`} href="/rss.xml" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href={geistWoff2} />
-  {serif && <link rel="preload" as="font" type="font/woff2" crossorigin href={newsreaderWoff2} />}
+  <link rel="preload" as="font" type="font/woff2" crossorigin href={sansWoff2} />
+  {serif && <link rel="preload" as="font" type="font/woff2" crossorigin href={serifWoff2} />}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
@@ -130,7 +131,7 @@ const structuredData: Record<string, unknown> = {
   <meta property="og:image:height" content="630" />
   <meta name="author" content={siteMetadata.author} />
   <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-  <script is:inline defer src="https://cloud.umami.is/script.js" data-website-id="aa267d21-11bc-40c3-a359-974f47e24791"></script>
+  <script is:inline defer src="https://cloud.umami.is/script.js" data-website-id="aa267d21-11bc-40c3-a359-974f47e24791" data-exclude-hash="true"></script>
 </head>
 <body>
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-[var(--paper)] focus:px-4 focus:py-2">skip to content</a>
@@ -139,24 +140,27 @@ const structuredData: Record<string, unknown> = {
     <slot />
   </main>
   {chrome && (
-    <footer class="border-t border-[var(--line)] py-8">
-      <div class="site-footer-inner mx-auto max-w-[52rem]">
-        <div class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <span>adrian lumley · nyc</span>
-          <nav class="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="footer">
-            {navItems.map((item) => (
-              <a href={item.href}>{item.label}</a>
-            ))}
-            <a href="/contact/">email</a>
-            <a href="/rss.xml">rss</a>
-            <a href="/privacy/">privacy</a>
-          </nav>
-        </div>
-        <div class="mt-4">
-          <HoldingLine />
-        </div>
-      </div>
+    <footer class="site-footer">
+      <span class="site-footer__name">adrian lumley · nyc</span>
+      <nav class="site-footer__nav" aria-label="footer">
+        {navItems.map((item) => (
+          <a href={item.href}>{item.label}</a>
+        ))}
+        <a href="/contact/">email</a>
+        <a href="/rss.xml">rss</a>
+        <a href="/privacy/">privacy</a>
+      </nav>
+      <HoldingLine />
     </footer>
   )}
 </body>
 </html>
+
+<style>
+  .site-footer {
+    gap: var(--s4) 0;
+    display: grid;
+    padding: var(--s6) var(--gutter) var(--s7);
+  }
+  .site-footer__nav { display: flex; flex-wrap: wrap; gap: var(--s3) clamp(1rem, 4.2vw, 1.5rem); }
+</style>

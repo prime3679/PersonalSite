@@ -1,32 +1,57 @@
-/* the reading register for essays (/writing/<slug>/). the title and the
-   prose are set in the serif, at the sizes the site read at before the
-   record pass; the chrome around them (header, date line, older/newer
-   rows, footer) stays in the record's sans. only the essay route imports
-   this file, so only essays carry the newsreader font faces. */
-@import '@fontsource-variable/newsreader';
+/* the reading register for essays (/writing/<slug>/). the title and the prose
+   are set in a book face with optical sizes; the chrome around them (header,
+   date, older and newer, footer) stays in the site's sans. only the essay
+   route imports this file, so only essays carry these font faces. */
+@import '@fontsource-variable/literata/opsz.css';
+@import '@fontsource-variable/literata/opsz-italic.css';
 
 .essay .page-title {
   font-family: var(--serif);
-  font-size: clamp(2.2rem, 5vw, 3.2rem);
-  font-weight: 420;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  font-size: clamp(2.125rem, 1.4rem + 2.9vw, 4rem);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.022em;
+  max-width: 15em;
 }
 
 .essay .prose {
   font-family: var(--serif);
   font-size: 1.1875rem;
-  line-height: 1.65;
+  line-height: 1.62;
+  max-width: 34em;
   font-variant-numeric: oldstyle-nums proportional-nums;
+  hanging-punctuation: first last;
 }
+.essay .prose > * + * { margin-top: 1.15em; }
 .essay .prose h2,
 .essay .prose h3 {
   font-style: normal;
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
   line-height: 1.2;
 }
-.essay .prose h2 { font-size: 1.5em; }
-.essay .prose h3 { font-size: 1.17em; }
+.essay .prose h2 { font-size: 1.4em; margin-top: 2em; }
+.essay .prose h3 { font-size: 1.15em; margin-top: 1.8em; }
+.essay .prose h2 + *, .essay .prose h3 + * { margin-top: .7em; }
 .essay .prose strong { font-weight: 600; }
-.essay .prose blockquote { font-style: italic; }
+.essay .prose blockquote {
+  font-style: italic;
+  font-size: 1.12em;
+  line-height: 1.5;
+  padding-left: 1.1em;
+  border-left: 3px solid var(--worn);
+}
+.essay .prose hr { width: 4.5rem; margin: 2.6em 0; border-top: 3px solid var(--worn); border-radius: 2px; }
+.essay .prose hr + h2 { margin-top: 0; }
+
+/* the trail down the margin is measured against the text */
+.essay__walk { position: relative; isolation: isolate; min-width: 0; }
+
+/* numbered cases: the number hangs, the text stays at reading size */
+.essay .cases { display: grid; gap: 1.6em; margin-block: 1.8em; }
+.essay .case { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); }
+.essay .case h3 { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 0; font-size: 1em; font-weight: 600; letter-spacing: 0; line-height: 1.62; }
+.essay .case h3 span { font-weight: 400; color: var(--worn-ink); }
+.essay .case p { grid-column: 2; margin: 0; }
+/* a list is still reading: full ink, whatever the markup asks for */
+.essay .prose li { color: inherit; }

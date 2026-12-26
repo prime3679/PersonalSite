@@ -65,9 +65,9 @@ test('visitor journey: mobile home to the work record to an essay to contact', a
   await expect(page).toHaveURL(/\/writing\/the-honest-record\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The honest record');
   await expect(page.getByRole('main')).toContainText('Nobody performs for a coding agent.');
-  await expect(page.getByRole('heading', { level: 1 }), 'essay title reads in the serif').toHaveCSS('font-family', /Newsreader/);
+  await expect(page.getByRole('heading', { level: 1 }), 'essay title reads in the serif').toHaveCSS('font-family', /Literata/);
   const proseFont = await page.getByRole('main').getByText('That line keeps coming back', { exact: false }).evaluate((el) => getComputedStyle(el).fontFamily);
-  expect(proseFont, 'essay body reads in the serif').toMatch(/Newsreader/);
+  expect(proseFont, 'essay body reads in the serif').toMatch(/Literata/);
   await expectNoHorizontalScroll(page, 'essay');
 
   // 5. to contact through the footer email link, and the form is usable

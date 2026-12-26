@@ -1,0 +1,237 @@
+---
+// the lawn on the homepage. the page is the pavement, so the canvas draws
+// grass, trees, people and their shadows, and leaves the rest transparent.
+// without webgl or script the same moment is a still image.
+const narrow = { width: 780, height: 1386 };
+const wide = { width: 1800, height: 1001 };
+const stills = [
+  { name: 'still-narrow-night', media: '(max-width: 48rem) and (prefers-color-scheme: dark)', ...narrow },
+  { name: 'still-night', media: '(prefers-color-scheme: dark)', ...wide },
+  { name: 'still-narrow', media: '(max-width: 48rem)', ...narrow },
+  { name: 'still', media: undefined, ...wide },
+];
+---
+
+<figure class="park" data-park="wait">
+  <div class="park__stage" data-stage>
+    <picture class="park__still">
+      {stills.flatMap(({ name, media, width, height }) => ['avif', 'webp'].map((kind) => (
+        <source srcset={`/park/${name}.${kind}`} type={`image/${kind}`} media={media} width={width} height={height} />
+      )))}
+      <img src="/park/still.webp" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1001" />
+    </picture>
+    <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above. Over six months, people crossing it wear a path into the grass from corner to corner."></canvas>
+    <button type="button" class="park__pen" data-pen hidden aria-label="put down one end of the path. arrow keys move."></button>
+  </div>
+  <figcaption class="park__bar">
+    <p class="park__answer" data-note>most people here are going corner to corner.</p>
+    <p class="park__credit"><span class="label">a simulation</span> after <a href="https://arxiv.org/abs/cond-mat/9805158" target="_blank" rel="noopener noreferrer">Helbing, Keltsch and Molnár, 1997</a></p>
+    <p class="sr-only" role="status" data-told></p>
+    <div class="park__controls">
+      <button type="button" class="park__play" data-play>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="is-pause" d="M4 2.5h2.6v11H4zM9.4 2.5H12v11H9.4z"/><path class="is-play" d="M4.4 2.2 13 8l-8.6 5.8z"/></svg>
+        <span class="sr-only" data-play-label>pause</span>
+      </button>
+      <label class="park__range">
+        <span class="sr-only">time since launch</span>
+        <svg class="park__use" viewBox="0 0 26 100" preserveAspectRatio="none" aria-hidden="true"><path class="is-line" data-use vector-effect="non-scaling-stroke" /><path class="is-area" /></svg>
+        <input type="range" min="0" max="26" step="1" value="0" />
+      </label>
+      <output class="park__week" aria-live="off">launch</output>
+    </div>
+    <div class="park__acts">
+      <button type="button" class="park__link" data-draw>draw a path</button>
+      <button type="button" class="park__link" data-plant>plant a tree</button>
+      <button type="button" class="park__link" data-walked data-idle>pave where they walked</button>
+      <button type="button" class="park__link" data-send data-idle>copy link</button>
+      <button type="button" class="park__link" data-clear data-idle>clear</button>
+    </div>
+  </figcaption>
+</figure>
+
+<script>
+  import { mountPark } from '../park/index';
+  const root = document.querySelector<HTMLElement>('[data-park]');
+  if (root) mountPark(root).catch((why) => {
+    console.warn('the lawn is a still picture here:', why);
+    root.setAttribute('data-park', 'still');
+  });
+</script>
+
+<style>
+  .park {
+    /* pavement beside the lawn, and above and below it */
+    --park-side: var(--gutter);
+    --park-verge: clamp(2.25rem, 4.6vw, 4.25rem);
+    /* how far trees and their shadows may reach past that */
+    --park-over: clamp(2.5rem, 5vw, 5rem);
+    --park-under: clamp(6rem, 17vw, 15.5rem);
+    position: relative;
+    margin: 0;
+  }
+  .park__stage {
+    position: relative;
+    height: clamp(26rem, 66svh, 41rem);
+  }
+  /* the lawn's own colour holds its place until the park is ready */
+  .park__stage::before {
+    content: '';
+    position: absolute;
+    inset: var(--park-verge) var(--park-side);
+    border-radius: 12px;
+    background: var(--lawn);
+  }
+  [data-park='live'] .park__stage::before { visibility: hidden; }
+  .park__still { display: none; }
+  .park__still img { display: block; width: 100%; height: auto; }
+  /* the still covers what the canvas covers, trees and shadows included */
+  [data-park='still'] .park__stage { height: auto; margin-block: calc(-1 * var(--park-over)) -5vw; }
+  [data-park='still'] .park__stage::before,
+  [data-park='still'] .park__bar,
+  [data-park='still'] .park__canvas { display: none; }
+  [data-park='still'] .park__still { display: block; }
+  @media (scripting: none) {
+    .park .park__stage { height: auto; margin-block: calc(-1 * var(--park-over)) -5vw; }
+    .park .park__stage::before, .park .park__bar, .park .park__canvas { display: none; }
+    .park .park__still { display: block; }
+  }
+  .park__canvas {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(-1 * var(--park-over));
+    width: 100%;
+    height: calc(100% + var(--park-over) + var(--park-under));
+    pointer-events: none;
+    visibility: hidden;
+  }
+  [data-park='live'] .park__canvas { visibility: visible; }
+  /* a pressed button turns the lawn into paper: a finger draws there and scrolls everywhere else */
+  [data-park='live'] .park__stage { cursor: crosshair; -webkit-user-select: none; user-select: none; }
+  [data-drawing] .park__stage { touch-action: none; }
+  .park__pen {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -1.375rem 0 0 -1.375rem;
+    padding: 0;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--paper) 70%, transparent);
+    cursor: inherit;
+  }
+
+  .park__bar {
+    position: relative;
+    display: grid;
+    gap: var(--s2);
+    padding: 0 var(--gutter);
+  }
+  .park__controls { display: flex; align-items: center; gap: var(--s3); }
+  .park__play {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    /* the glyph, not the box, lines up with the caption */
+    margin-inline-start: -1.125rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .park__play path { fill: currentColor; }
+  .park__play .is-play, .park__play[data-state='still'] .is-pause { display: none; }
+  .park__play[data-state='still'] .is-play { display: block; }
+  .park__link {
+    min-height: 2.75rem;
+    padding: 0 .3rem;
+    margin: 0 -.3rem;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline var(--link-rule);
+    text-underline-offset: var(--link-offset);
+    white-space: nowrap;
+  }
+  .park__link:disabled { opacity: .55; cursor: default; text-decoration-color: transparent; }
+  /* the ones that come and go are last, so nothing before them moves */
+  .park__link[data-idle] { display: none; }
+  /* while drawing there is one thing left to press */
+  [data-ready] .park__link:not([data-draw]) { visibility: hidden; }
+  .park__link[data-draw] { min-width: 6.1rem; text-align: start; }
+  .park__week { flex: none; width: 5.6em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* the question is at the top of the page. this is where the answer goes */
+  .park__answer { min-height: 1lh; font-size: var(--text-title); line-height: 1.25; }
+  .park__credit a { display: inline-block; padding-block: .6rem; margin-block: -.6rem; }
+  .park__acts { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s4); }
+
+  /* the track is a path: the part behind the thumb is worn */
+  .park__range { --at: 0; --seen: 0; position: relative; flex: 1 1 8rem; min-width: 5rem; display: block; }
+  /* how many people used the path each week, standing on the weeks themselves */
+  .park__use {
+    position: absolute;
+    inset: auto .5625rem 50%;
+    width: calc(100% - 1.125rem);
+    height: 1.25rem;
+    pointer-events: none;
+    visibility: hidden;
+    /* only the weeks that have been: no giving away the end */
+    clip-path: inset(0 calc(100% - var(--seen) * 100%) 0 0);
+  }
+  .park__use .is-line { fill: none; stroke: var(--worn); stroke-width: 1.5; }
+  .park__use .is-area { fill: var(--worn); fill-opacity: .2; }
+  [data-laid] .park__use { visibility: visible; }
+  .park__range input {
+    --thumb: 1.125rem;
+    appearance: none;
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .park__range input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background:
+      linear-gradient(var(--worn), var(--worn)) 0 50% / calc(var(--at) * (100% - var(--thumb)) + var(--thumb) / 2) 4px no-repeat,
+      linear-gradient(var(--field-line), var(--field-line)) 0 50% / 100% 1px no-repeat;
+  }
+  .park__range input::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((4px - var(--thumb)) / 2);
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .park__range input::-moz-range-track { height: 1px; background: var(--field-line); }
+  .park__range input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--worn); }
+  .park__range input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: var(--ink); }
+  .park__range input:focus-visible { outline: none; }
+  .park__range input:focus-visible::-webkit-slider-thumb { outline: var(--focus-ring); outline-offset: 3px; }
+  .park__range input:focus-visible::-moz-range-thumb { outline: var(--focus-ring); outline-offset: 3px; }
+
+  /* on a wide screen the words above and the controls below both stay in view */
+  @media (min-width: 60rem) { .park__stage { height: clamp(24rem, 100svh - 26rem, 45rem); } }
+  /* where the column is narrow two lines are kept for it, so the slider never moves under a thumb */
+  @media (max-width: 40rem), (min-width: 60rem) and (max-width: 80rem) { .park__answer { min-height: 2lh; align-content: end; } .park__acts { min-height: 5.5rem; align-content: start; } }
+  /* clear of the shade the bottom left trees throw across the page */
+  @media (min-width: 60rem) {
+    .park__bar { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
+    .park__answer, .park__controls, .park__acts, .park__credit { grid-column: 7 / 13; }
+  }
+</style>

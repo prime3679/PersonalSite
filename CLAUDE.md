@@ -4,9 +4,9 @@ Adrian Lumley's personal site. Live at https://adrianlumley.co. Cloudflare Worke
 
 ## Stack
 - **Framework:** Astro + TypeScript + Tailwind CSS
-- **Typography:** two languages, each internally consistent. The record (homepage and connected pages): one sans (Geist via `@fontsource-variable/geist`) at body size and weight 400, italic reserved for labels, one 1.5x size jump per page, one ink on flat paper. Essays (`/writing/<slug>/`): Newsreader title and prose via `src/styles/essay.css`, the only route that imports or preloads the serif. Lab tools in `public/lab/` keep their own look
+- **Typography:** two faces, never mixed in one text. Schibsted Grotesk (`@fontsource-variable/schibsted-grotesk`) for the whole site at weight 400, in three sizes: body, title, display (`tokens.css`). Literata with optical sizes for essays (`/writing/<slug>/`), title and prose, via `src/styles/essay.css`, the only route that imports or preloads the serif. Geist Mono for code. Lab tools in `public/lab/` keep their own look
 - **Deploy:** Cloudflare Workers Assets for `adrianlumley.co/*`; a separate Cloudflare redirect Worker for `www.adrianlumley.co/*`; no other publication path
-- **Style:** premium editorial/product-leader surface with subtle systems cues, not a terminal dashboard
+- **Style:** premium editorial/product-leader surface: quiet type, and one living picture on the homepage, not a terminal dashboard
 
 For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill at `.agents/skills/modern-web-guidance` and prefer accessible, Baseline-supported platform features.
 
@@ -19,9 +19,13 @@ For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill 
 - `src/data/siteMetadata.ts` , title, description, social links, OG defaults
 - `src/lib/content.ts` , canonical collection queries and route path helpers
 - `src/lib/format.ts` , shared date formatting
+- `src/lib/curl.ts` , straight quotes to curly, for essays written as html and for titles and descriptions
 - `src/content/blog/` , writing posts, still used as the content collection
 - `src/lib/og-image.ts` and `src/pages/og/` , generated 1200x630 OG cards
-- `src/styles/global.css` , global tokens, typography, layout, reduced-motion rules
+- `src/styles/tokens.css`, `global.css` , tokens, typography, the twelve column grid, reduced-motion rules
+- `src/components/Park.astro` and `src/park/` , the lawn on the homepage: `sim.ts` (who walks where, the wear it leaves, and how many used the path), `path.ts` (from a drawn line to paving), `crowd.ts` and `figure.ts` (people, dogs, lamps), `layout.ts` (where trees stand), `scene.ts` and `shaders.ts` (WebGL2)
+- `src/components/Trail.astro` and `src/lib/trail.ts` , the margin of an essay, worn where it is read
+- `scripts/park/` , how the trees were path traced (Blender), packed, and exported as stills; nothing here runs at build time
 - `public/lab/<slug>/` , self-contained HTML demos and toys
 - `AGENTS.md` , agent-facing current operating guide
 - `.hermes/verifiers/` , repo-local verification harness
@@ -41,23 +45,32 @@ Rules:
 - old `/blog/` URLs must keep redirecting/aliasing to `/writing/`
 
 ## Record Rules (every connected page)
-The record does not stop at the homepage. Inner pages share one type system:
-- body: the record sans at `--text-body`, weight 400, `--ink` on flat `--paper`; no `--ink-soft` text, no gradient
-- the page title is the page's one size jump (`--text-feature`, same as the homepage feature title)
+The page is pavement: flat, one ground colour, one ink. Every page shares one grid and one type system:
+- three sizes and no more: body (`--text-body`), title (`--text-title`), display (`--text-display`), all weight 400
+- inner pages hang a page title and italic `.label`s in the left column and the text in the right one; below 60rem they stack
 - section names, ledger keys, and eyebrows are italic `.label`s at body size; nothing uppercase, nothing tracked, nothing in mono outside code
-- tables are `.rows` / `.row` (key column, value column), the same shape as the homepage ledger
-- no reveal or fade-in animation, no view-transition crossfade, no hover lift
-- one link style everywhere
+- no reveal or fade-in animation on text, no view-transition crossfade, no hover lift
+- one link style everywhere: ink, a hairline underline clear of the descenders (`--link-offset`)
+- the earth colour (`--worn`) belongs to the path: the slider, a rule in an essay, the margin of an essay where it has been read. it is not an accent to spread around
+- a single tree still may stand at the edge of an inner page (`PageTree.astro`); decoration, empty alt, never over text
 
-One other language sits beside the record, whole on its own pages; do not mix it into the record or flatten it:
-- essays (`/writing/<slug>/`) read in Newsreader, title and prose, inside record chrome (`src/styles/essay.css`, essay route only). The writing index stays a record table with its tag chips, per-post tag links, and `?tag=` deep links; no reading-time lines. List is record, article is essay.
+Essays (`/writing/<slug>/`) read in Literata, title and prose, inside the same chrome (`src/styles/essay.css`, essay route only). The writing index is a dated list with its tag filter (words, not pills), per-post tag links, and `?tag=` deep links; no reading-time lines. The margin wears where the reader stays (`src/lib/trail.ts`) and a line at the end says where that was longest; nothing about it is stored or sent, and the page says so.
 
 ## Homepage Rules
-The homepage is the record, not an app shell:
+The homepage is one line, one lawn, then the record:
 - no site header, wordmark, or site footer on `/`
-- dark ink on light paper from the first paint; no fade-in or reveal animation on the record
-- dark mode follows the visitor's system setting (`prefers-color-scheme` in `tokens.css`) and remaps paper and ink together; never light ink on light ground. there is no toggle and no easter-egg script
-- one lede line that names the work (enterprise ai adoption), the featured essay with date and dek, currently/past, writing, lab, then the four footer links
+- one lede that names the work (enterprise ai adoption) and asks what people still use six months after launch; currently/past on the line under it, so where he works is in the first screen at every width; the featured essay with date and dek beside it; the lawn; then writing, lab, and the four footer links
+- the lawn answers the question: the planned way goes around, people cut across, and over 26 weeks the grass wears into a path. the path is computed, never drawn. do not hard-code where it goes (`src/park/sim.test.ts` holds this)
+- a visitor can draw a path and see who still uses it at six months, or pave where people walked. the paving is the page showing through the grass, never a texture. every figure on the line under the lawn is measured from the simulation on screen (`share()` in `sim.ts`), and `a simulation` stays beside it (`src/park/path.test.ts` holds this)
+- a drawn path can be sent: `copy link` writes the line into the address (`#path=`, thousandths of the lawn, `write()` and `read()` in `path.ts`). nothing is stored, and analytics leave the hash out (`data-exclude-hash`)
+- the credit to Helbing, Keltsch and Molnár, 1997, stays right under the sentence about the lawn, with `a simulation`: the lawn is a simple version of their model
+- a finger draws only after `draw a path` is pressed; until then the lawn scrolls like the rest of the page. two taps, or the arrow keys and enter, do the same job as a drag
+- nothing may hang over the caption or the controls: trees stay off the lower right of the lawn
+- every light in the scene comes from one sun vector (`SUN` in `src/park/shaders.ts`, the same angles as `scripts/park/tree.py`)
+- without WebGL2, without script, or if a file fails, the same moment shows as a still. reduced motion opens at six months, holding still
+- every park and lab picture ships as avif with a webp beside it, and the lawn itself falls back to webp (`sheet()` in `src/park/index.ts`): never add one without the other
+- after changing how the park looks, re-export the stills: `npx astro dev --port 4410`, then `node scripts/park/stills.mjs`
+- dark mode follows the visitor's system setting (`prefers-color-scheme` in `tokens.css`): the same park at night. never light ink on light ground. there is no toggle and no easter-egg script
 - no name-hero, no contact pitch
 
 ## Live Routes That Matter

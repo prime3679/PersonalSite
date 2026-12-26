@@ -21,7 +21,10 @@ test('lab page has correct title, heading, and no past the pilot ledger', async 
   const fork = page.locator('#fork');
   await expect(fork).toBeVisible();
   await expect(fork).toContainText('one hard decision, three futures, three marks each');
-  await expect(fork.locator('a[href="/lab/fork/"]')).toHaveText('open fork');
+  await expect(fork.getByRole('link')).toHaveText(['open fork']);
+  // the picture opens the tool too, for a pointer; it is not a second link to
+  // anyone reading or tabbing
+  await expect(fork.locator('a[aria-hidden="true"][tabindex="-1"][href="/lab/fork/"] img')).toHaveCount(1);
 
   const sectionIds = await page.locator('main section').evaluateAll((sections) => sections.map((section) => section.id));
   expect(sectionIds[0]).toBe('fork');
@@ -29,8 +32,9 @@ test('lab page has correct title, heading, and no past the pilot ledger', async 
 
   // one short section per tool, no "also built" list, no toy cards
   const meeting = page.locator('#meeting-price-tag');
-  await expect(meeting.locator('a[href="/lab/meeting-cost/"]')).toHaveText('open meeting price tag');
-  await expect(meeting.locator('a[href="/writing/meeting-cost/"]')).toHaveText('why i built it');
+  await expect(meeting.getByRole('link')).toHaveText(['open meeting price tag', 'why i built it']);
+  await expect(meeting.getByRole('link', { name: 'open meeting price tag' })).toHaveAttribute('href', '/lab/meeting-cost/');
+  await expect(meeting.getByRole('link', { name: 'why i built it' })).toHaveAttribute('href', '/writing/meeting-cost/');
   expect(sectionIds.indexOf('meeting-price-tag')).toBeGreaterThan(sectionIds.indexOf('fork'));
   await expect(page.locator('#also-built')).toHaveCount(0);
   await expect(page.locator('main .card')).toHaveCount(0);

@@ -74,7 +74,7 @@ for (const title of ESSAYS) {
     await page.goto('/writing/');
     await page.getByRole('main').getByRole('link', { name: title }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Newsreader/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Literata/);
     await expect(page.getByRole('navigation', { name: 'footer' }).getByRole('link', { name: 'email' })).toBeVisible();
   });
 }

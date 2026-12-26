@@ -1,0 +1,286 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// the lawn on the homepage. it is drawn with webgl2, which a test machine may
+// not have, so the live tests skip there; the still is tested everywhere.
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const park = (page: Page) => page.locator('[data-park]');
+
+async function live(page: Page) {
+  await page.goto('/');
+  await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+  test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+}
+
+test.describe('the lawn, live', () => {
+  // one pass of the year takes a while on a software renderer
+  test.slow();
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('holds still at six months when motion is reduced, and the slider still moves the year', async ({ page }) => {
+    await live(page);
+    const slider = page.getByRole('slider', { name: 'time since launch' });
+    await expect(slider).toHaveAttribute('aria-valuetext', 'six months');
+    await expect(page.getByRole('button', { name: 'play', exact: true })).toBeVisible();
+
+    await slider.focus();
+    await page.keyboard.press('Home');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'launch');
+    await page.keyboard.press('ArrowRight');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'week 1');
+    await expect(page.locator('.park__week')).toHaveText('week 1');
+  });
+
+  test('trees can be planted up to a limit and cleared, and focus is never lost', async ({ page }) => {
+    await live(page);
+    const plant = page.getByRole('button', { name: 'plant a tree' });
+    const clear = page.getByRole('button', { name: 'clear', exact: true });
+    await expect(clear).toBeHidden();
+    for (let i = 0; i < 5; i += 1) await plant.click();
+    await expect(plant).toBeDisabled();
+    await clear.press('Enter');
+    await expect(clear).toBeHidden();
+    await expect(plant).toBeEnabled();
+    await expect(plant).toBeFocused();
+  });
+
+  const answer = (page: Page) => page.locator('.park__answer');
+  const lawn = async (page: Page) => {
+    await page.locator('.park__stage').scrollIntoViewIfNeeded();
+    // the placeholder sits exactly where the lawn is
+    return page.locator('.park__stage').evaluate((stage) => {
+      const box = stage.getBoundingClientRect();
+      const hold = getComputedStyle(stage, '::before');
+      const [x, y] = [parseFloat(hold.left), parseFloat(hold.top)];
+      return { x: box.x + x, y: box.y + y, w: box.width - 2 * x, h: box.height - 2 * y };
+    });
+  };
+
+  test('a path drawn with a mouse is used or not, and people can show where it should have gone', async ({ page }) => {
+    await live(page);
+    await expect(answer(page)).toHaveText('most go corner to corner. where would you put a path?');
+    const { x, y, w, h } = await lawn(page);
+    // down the left side and along the bottom: nobody's way
+    await page.mouse.move(x + w * 0.06, y + 4);
+    await page.mouse.down();
+    await page.mouse.move(x + w * 0.06, y + h * 0.92, { steps: 12 });
+    await page.mouse.move(x + w - 4, y + h * 0.92, { steps: 16 });
+    await page.mouse.up();
+    await expect(answer(page)).toHaveText(/your path/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/^(\d% still|nobody)/);
+    await expect(page.locator('[data-told]')).toHaveText(/your path/);
+
+    const pave = page.getByRole('button', { name: 'pave where they walked' });
+    await pave.press('Enter');
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still take the path they chose\. (\d%|nobody) took yours\.$/, { timeout: 20_000 });
+    await expect(pave).toBeHidden();
+    await expect(page.getByRole('button', { name: 'draw a path' })).toBeFocused();
+
+    await page.getByRole('button', { name: 'clear', exact: true }).click();
+    await expect(answer(page)).toHaveText(/^most go corner to corner/, { timeout: 20_000 });
+  });
+
+  test('a window made taller or shorter gets a lawn that fits it, not a stretched one', async ({ page }) => {
+    await live(page);
+    const shape = () => page.locator('.park__canvas').evaluate((c: HTMLCanvasElement) => (c.width / c.height) / (c.offsetWidth / c.offsetHeight));
+    expect(await shape()).toBeCloseTo(1, 1);
+    const was = (await page.locator('[data-stage]').boundingBox())!.height;
+    await page.setViewportSize({ width: 1280, height: 1080 });
+    expect((await page.locator('[data-stage]').boundingBox())!.height).toBeGreaterThan(was * 1.3);
+    await expect.poll(shape, { timeout: 20_000 }).toBeCloseTo(1, 1);
+  });
+
+  test('a path can be sent as a link, and opens already laid', async ({ page, context }) => {
+    // corner to corner, where most people are going
+    await page.goto('/#path=0,0,1000,1000');
+    await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+    test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+    await expect(answer(page)).toHaveText(/^[78]\d% (still )?take this path/, { timeout: 20_000 });
+
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+    const send = page.locator('[data-send]');
+    await expect(send).toHaveText('copy link');
+    await send.click();
+    await expect(send).toHaveText(/^(copied|it’s in the address bar)$/);
+    await expect(page.locator('[data-told]')).toHaveText(/link/);
+    await expect(page).toHaveURL(/#path=-?\d+,-?\d+,\d+,\d+$/);
+    await expect(send).toHaveText('copy link');
+
+    await page.getByRole('button', { name: 'clear', exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(send).toBeHidden();
+  });
+
+  test('a link that is not a path leaves the lawn as it was', async ({ page }) => {
+    await page.goto('/#path=0,0,banana');
+    await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+    test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+    await expect(answer(page)).toHaveText('most go corner to corner. where would you put a path?');
+  });
+
+  test('a path can be laid from the keyboard, or with two clicks and no dragging', async ({ page }) => {
+    await live(page);
+    const draw = page.locator('[data-draw]');
+    await draw.press('Enter');
+    const pen = page.getByRole('button', { name: /one end of the path/ });
+    await expect(pen).toBeFocused();
+    for (let i = 0; i < 6; i += 1) await page.keyboard.press('Shift+ArrowUp');
+    await expect(page.locator('[data-told]')).toHaveText('0% across, 0% down');
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toHaveText('now the other end.');
+    for (let i = 0; i < 8; i += 1) await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
+    await expect(draw).toBeFocused();
+
+    // escape lets go of it
+    await draw.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(pen).toBeHidden();
+    await expect(draw).toBeFocused();
+    await expect(draw).toHaveText('draw a path');
+    await expect(answer(page)).toHaveText(/still take your path/);
+
+    await draw.click();
+    const { x, y, w, h } = await lawn(page);
+    await page.mouse.click(x + w * 0.1, y + 6);
+    await expect(answer(page)).toHaveText('now the other end.');
+    await page.mouse.click(x + w * 0.9, y + h - 6);
+    await expect(answer(page)).toHaveText(/\d+% still take your path/, { timeout: 20_000 });
+  });
+
+  test('a slip, a change of mind or a new window does not lose the path that is there', async ({ page }) => {
+    await live(page);
+    const { x, y, w, h } = await lawn(page);
+    await page.mouse.move(x + w * 0.04, y + h * 0.06);
+    await page.mouse.down();
+    await page.mouse.move(x + w * 0.96, y + h * 0.95, { steps: 20 });
+    await page.mouse.up();
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
+    const before = (await answer(page).textContent())!;
+
+    // too short to be a path
+    await page.mouse.move(x + w * 0.5, y + h * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(x + w * 0.5 + 12, y + h * 0.3, { steps: 3 });
+    await page.mouse.up();
+    await expect(answer(page)).toHaveText(before);
+
+    // the same with the button pressed: it says so, and still has the pen out
+    await page.locator('[data-draw]').click();
+    await page.mouse.move(x + w * 0.5, y + h * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(x + w * 0.5 + 40, y + h * 0.3, { steps: 6 });
+    await page.mouse.up();
+    await expect(answer(page)).toHaveText('too short. go right across.');
+
+    // one end down, then never mind
+    await page.mouse.click(x + w * 0.3, y + h * 0.8);
+    await page.keyboard.press('Escape');
+    await expect(answer(page)).toHaveText(before);
+
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
+  });
+
+  test('nothing on the canvas gets between a visitor and a link', async ({ page }) => {
+    await live(page);
+    for (const name of ['Adrian Lumley', 'The honest record', 'Your meetings are a budget line', 'email']) {
+      const link = page.getByRole('main').getByRole('link', { name, exact: true });
+      await link.scrollIntoViewIfNeeded();
+      expect(await link.evaluate((node) => {
+        const box = node.getClientRects()[0]!;
+        return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      }), name).toBe(true);
+    }
+  });
+});
+
+test.describe('the lawn, moving', () => {
+  test.slow();
+
+  test('goes on from where the slider was let go, and waits while a path is drawn', async ({ page }) => {
+    await live(page);
+    const slider = page.getByRole('slider', { name: 'time since launch' });
+    const week = async () => Number(await slider.inputValue());
+    await page.locator('.park__stage').scrollIntoViewIfNeeded();
+    await slider.fill('12');
+    await expect.poll(week, { timeout: 20_000 }).toBeGreaterThan(13);
+
+    // a finger scrolls the page until there is something to draw
+    const touch = () => page.locator('.park__stage').evaluate((node) => getComputedStyle(node).touchAction);
+    expect(await touch()).toBe('auto');
+    await page.locator('[data-draw]').click();
+    expect(await touch()).toBe('none');
+    await page.waitForTimeout(300);
+    const held = await week();
+    await page.waitForTimeout(2500);
+    expect(await week()).toBe(held);
+  });
+});
+
+test.describe('the lawn, still', () => {
+  const expectStill = async (page: Page) => {
+    const still = page.getByRole('img', { name: /^A lawn seen from directly above, with a path worn/ });
+    await still.scrollIntoViewIfNeeded();
+    await expect(still).toBeVisible();
+    await expect.poll(() => still.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+    // no picture of a slider that does nothing
+    await expect(page.locator('.park__bar')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+  };
+
+  test('stands in when there is no webgl', async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return kind === 'webgl2' ? null : (real as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+      } as typeof real;
+    });
+    await page.goto('/');
+    await expect(park(page)).toHaveAttribute('data-park', 'still');
+    await expectStill(page);
+  });
+
+  test('stands in when a file it needs does not arrive', async ({ page }) => {
+    await page.route('**/park/leaves.*', (route) => route.abort());
+    await page.goto('/');
+    await expect(park(page)).toHaveAttribute('data-park', 'still', { timeout: 20_000 });
+    await expectStill(page);
+  });
+});
+
+test('the lawn runs where avif will not decode', async ({ page }) => {
+  await page.route('**/park/*.avif', (route) => route.fulfill({ contentType: 'image/avif', body: 'not a picture' }));
+  await page.goto('/');
+  await expect(page.locator('.park')).toHaveAttribute('data-park', 'live', { timeout: 20_000 });
+});
+
+test('the lawn is a picture without javascript', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, baseURL, viewport: { width: 390, height: 844 } });
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: /^A lawn seen from directly above, with a path worn/ })).toBeVisible();
+  await expect(page.locator('.park__bar')).toBeHidden();
+  await page.close();
+});
+
+test('the lawn says whose work it is based on', async ({ page }) => {
+  await page.goto('/');
+  const credit = page.locator('.park__credit');
+  await expect(credit).toHaveText(/^a simulation after Helbing, Keltsch and Molnár, 1997$/);
+  await expect(credit.getByRole('link')).toHaveAttribute('href', 'https://arxiv.org/abs/cond-mat/9805158');
+});
+
+test('the lawn is a still picture when the simulation cannot load', async ({ page }) => {
+  let refused = 0;
+  await page.route(/sim\.worker/, (route) => { refused += 1; return route.abort(); });
+  await page.goto('/');
+  await expect(park(page)).toHaveAttribute('data-park', 'still', { timeout: 20_000 });
+  await expect(page.locator('.park__still img')).toBeVisible();
+  // a new window size must not bring the dead lawn back
+  await page.setViewportSize({ width: 1100, height: 1000 });
+  await page.waitForTimeout(600);
+  await expect(park(page)).toHaveAttribute('data-park', 'still');
+  test.skip(!refused, 'no webgl2 on this machine, so it was never asked for');
+});

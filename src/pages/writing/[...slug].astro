@@ -1,7 +1,7 @@
 ---
 import '../../styles/essay.css';
 import Base from '../../layouts/Base.astro';
-import PageIntro from '../../components/PageIntro.astro';
+import Trail from '../../components/Trail.astro';
 import { render } from 'astro:content';
 import { getPublishedPosts, postHref, postOgPath } from '../../lib/content';
 import { formatLongDate } from '../../lib/format';
@@ -23,13 +23,21 @@ const ogImagePath = postOgPath(post.id);
 ---
 
 <Base title={post.data.title} description={post.data.description} article={articleData} ogImage={ogImagePath} extraMainClass="essay" serif>
-  <PageIntro title={post.data.title} standfirst={updatedFormatted ? `${dateFormatted}, updated ${updatedFormatted}` : dateFormatted} />
+  <header class="page-header essay__header">
+    <p class="page-head">{updatedFormatted ? `${dateFormatted}, updated ${updatedFormatted}` : dateFormatted}</p>
+    <h1 class="page-title">{post.data.title}</h1>
+  </header>
 
-  <article class="prose">
-    <Content />
-  </article>
+  <div class="page-body">
+    <div class="essay__walk">
+      <article class="prose">
+        <Content />
+      </article>
+      <Trail />
+    </div>
+  </div>
 
-  <footer class="mt-12">
+  <footer class="band">
     <nav aria-label="post navigation">
       <dl class="rows">
         {older && (

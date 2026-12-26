@@ -6,21 +6,26 @@ import PageIntro from '../components/PageIntro.astro';
 <Base title="one AI course" description="i may have gotten a little carried away." noindex>
   <PageIntro title="ok, so it was 52." />
 
+  <div class="page-body">
   <div class="content-stack">
     <p>i asked AI to help me get through an AI course. then i asked it to keep going.</p>
     <p>at some point i had to ask how many we’d done.</p>
     <p>we were at 52 course completions across five providers. i asked how much the GitHub one was. $165. proctored.</p>
     <p>anyway, 52.</p>
   </div>
+  </div>
 
-  <section class="mt-12 content-stack" aria-labelledby="notes">
+  <section class="band" aria-labelledby="notes">
     <h2 class="label" id="notes">cliffsnotes</h2>
+    <div class="content-stack">
     <p>AI read the material and answered quizzes for me. my name went on the certificates.</p>
     <p>i work on enterprise AI adoption. i could put “52 trainings completed” in a deck and technically be right.</p>
     <p>i’d have one follow-up. which one of us did you train?</p>
+    </div>
   </section>
 
-  <details class="mt-12 measure">
+  <div class="band">
+  <details class="measure">
     <summary>fine, show me the math</summary>
     <dl class="rows mt-2">
       <div class="row"><dt class="row__key">Anthropic</dt><dd class="row__value">25</dd></div>
@@ -31,6 +36,7 @@ import PageIntro from '../components/PageIntro.astro';
     </dl>
     <p class="mt-4">that’s what the tracker and Google showed between them. some courses came with a badge, some with a certificate. i stopped counting at 52.</p>
   </details>
+  </div>
 
-  <p class="mt-12"><a href="/about/#off-clock-h">back to the part where i get punched</a></p>
+  <div class="band"><p class="links"><a href="/about/#off-clock-h">back to the part where i get punched</a></p></div>
 </Base>

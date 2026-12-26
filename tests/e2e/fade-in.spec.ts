@@ -7,7 +7,7 @@ test('Homepage record is fully inked at first paint, with no reveal fade', async
   await expect(page.locator('main h1')).toBeVisible();
 
   // the record never fades in: no reveal class, opacity 1 immediately
-  const record = page.locator('main .record');
+  const record = page.locator('main [data-record]');
   await expect(page.locator('main .reveal')).toHaveCount(0);
   await expect(record).toHaveCSS('opacity', '1');
   await expect(record).toHaveCSS('animation-name', 'none');

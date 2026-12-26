@@ -1,0 +1,32 @@
+---
+// the margin of an essay wears where it is read (src/lib/trail.ts). decoration,
+// apart from the one line at the end, which is a way back to a paragraph.
+---
+
+<canvas class="trail" data-trail aria-hidden="true"></canvas>
+<p class="stayed" data-stayed></p>
+
+<script>
+  import { mount } from '../lib/trail';
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-trail]');
+  const prose = document.querySelector<HTMLElement>('.prose');
+  const said = document.querySelector<HTMLElement>('[data-stayed]');
+  if (canvas && prose && said) mount(prose, canvas, said);
+</script>
+
+<style>
+  .trail {
+    position: absolute;
+    top: 0;
+    /* in the walk between the page edge and the text, or the empty column beside it */
+    left: calc(var(--gutter) * -1 + 1px);
+    width: calc(var(--gutter) - .4rem);
+    height: 100%;
+    z-index: -1;
+    color: var(--worn);
+    pointer-events: none;
+  }
+  @media (min-width: 60rem) { .trail { left: -4.5rem; width: 3rem; } }
+  @media print { .trail { display: none; } }
+  .stayed { min-height: 1.5em; margin-top: var(--s7); max-width: var(--measure); }
+</style>

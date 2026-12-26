@@ -1,29 +1,51 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageIntro from '../components/PageIntro.astro';
+import ToolShot from '../components/ToolShot.astro';
 ---
 
 <Base title="Lab" description="what adrian lumley builds hands-on: a few small tools and experiments.">
   <PageIntro title="lab" standfirst="what i build hands-on: a few small tools and experiments." />
 
-  <section id="fork" aria-labelledby="fork-h">
-    <p class="label">tool</p>
-    <h2 id="fork-h">fork</h2>
-    <p class="measure mt-3">one hard decision, three futures, three marks each. fork draws them as one map, in ink and pencil, and hands the decision back. no account, no ai, nothing leaves the page.</p>
-    <p class="links mt-4"><a href="/lab/fork/">open fork</a></p>
+  <section class="band" id="fork" aria-labelledby="fork-h">
+    <div class="band__name">
+      <p class="label">tool</p>
+      <h2 id="fork-h" class="title">fork</h2>
+    </div>
+    <div class="tool">
+      <ToolShot name="fork" href="/lab/fork/" eager />
+      <p>one hard decision, three futures, three marks each. fork draws them as one map, in ink and pencil, and hands the decision back. no account, no ai, nothing leaves the page.</p>
+      <p class="links"><a href="/lab/fork/">open fork</a></p>
+    </div>
   </section>
 
-  <section class="mt-12" id="meeting-price-tag" aria-labelledby="meeting-price-tag-h">
-    <p class="label">tool</p>
-    <h2 id="meeting-price-tag-h">meeting price tag</h2>
-    <p class="measure mt-3">a running dollar count for the meeting you are sitting in. pick the room, start the clock, and watch what the hour costs.</p>
-    <p class="links mt-4"><a href="/lab/meeting-cost/">open meeting price tag</a> · <a href="/writing/meeting-cost/">why i built it</a></p>
+  <section class="band" id="meeting-price-tag" aria-labelledby="meeting-price-tag-h">
+    <div class="band__name">
+      <p class="label">tool</p>
+      <h2 id="meeting-price-tag-h" class="title">meeting price tag</h2>
+    </div>
+    <div class="tool">
+      <ToolShot name="meeting-cost" href="/lab/meeting-cost/" />
+      <p>a running dollar count for the meeting you are sitting in. pick the room, start the clock, and watch what the hour costs.</p>
+      <p class="links"><a href="/lab/meeting-cost/">open meeting price tag</a> · <a href="/writing/meeting-cost/">why i built it</a></p>
+    </div>
   </section>
 
-  <section class="mt-12" id="ink-field" aria-labelledby="ink-field-h">
-    <p class="label">study</p>
-    <h2 id="ink-field-h">ink field</h2>
-    <p class="measure mt-3">a living sumi-e study. sumi ink pours onto warm bone paper and drifts through a seeded noise field, with rare embers of clay. tap the paper to pour, then save the print. it runs on nothing but a single html file.</p>
-    <p class="links mt-4"><a href="/lab/ink-field/">open ink field</a> · <a href="https://github.com/prime3679/ink-field" target="_blank" rel="noopener noreferrer">source</a></p>
+  <section class="band" id="ink-field" aria-labelledby="ink-field-h">
+    <div class="band__name">
+      <p class="label">study</p>
+      <h2 id="ink-field-h" class="title">ink field</h2>
+    </div>
+    <div class="tool">
+      <ToolShot name="ink-field" href="/lab/ink-field/" />
+      <p>a living sumi-e study. sumi ink pours onto warm bone paper and drifts through a seeded noise field, with rare embers of clay. tap the paper to pour, then save the print. it runs on nothing but a single html file.</p>
+      <p class="links"><a href="/lab/ink-field/">open ink field</a> · <a href="https://github.com/prime3679/ink-field" target="_blank" rel="noopener noreferrer">source</a></p>
+    </div>
   </section>
 </Base>
+
+<style>
+  .band { align-items: start; }
+  .tool { display: grid; gap: var(--s3); max-width: 46rem; }
+  .tool p { max-width: var(--measure); }
+</style>

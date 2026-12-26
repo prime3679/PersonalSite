@@ -1,11 +1,14 @@
 // Puts the park on the page: sizes it, runs time, and listens.
 import { Crowd } from './crowd';
-import { plan as lay, planted, type Plan, type Tree } from './layout';
+import { plan as lay, planted, type Path, type Plan, type Tree } from './layout';
+import { across, fromLawn, meet, steady, toLawn } from './path';
 import { Scene, type ImageSource, type Sheets, type View } from './scene';
-import { inTheWay, room, WEEKS, type History } from './sim';
+import { inTheWay, onPath, room, share, WEEKS, worn, type History } from './sim';
 import SimWorker from './sim.worker?worker';
 
 const SECONDS = 26; // launch to six months, a week a second
+const HURRY = 15; // the same for a path someone is waiting to hear about
+const SHORTEST = 4; // metres of lawn a line has to cross to be a path
 const MOST_TREES = 5;
 const DPR = 2;
 const PIXELS = 6.5e6;
@@ -42,6 +45,14 @@ export async function mountPark(root: HTMLElement) {
   const playLabel = root.querySelector<HTMLElement>('[data-play-label]')!;
   const plant = root.querySelector<HTMLButtonElement>('[data-plant]')!;
   const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
+  const walked = root.querySelector<HTMLButtonElement>('[data-walked]')!;
+  const draw = root.querySelector<HTMLButtonElement>('[data-draw]')!;
+  const pen = root.querySelector<HTMLButtonElement>('[data-pen]')!;
+  const note = root.querySelector<HTMLElement>('[data-note]')!;
+  const told = root.querySelector<HTMLElement>('[data-told]')!;
+  const use = root.querySelector<SVGPathElement>('[data-use]')!;
+  const opening = note.textContent!;
+  const view_ = canvas.getAttribute('aria-label')!;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const dark = matchMedia('(prefers-color-scheme: dark)');
 
@@ -57,12 +68,16 @@ export async function mountPark(root: HTMLElement) {
   let view!: View;
   let scale = 24;
   let own: Tree[] = [];
+  let drawn: Path | null = null; // in parts of the lawn
+  let theirs = false; // it was paved where people already walked
+  let waiting = false; // for the first six months of a new path
   let crowd: Crowd | null = null;
   let history: History | null = null;
   let week = 0;
   let aim = 0;
   let running = !still.matches; // people and leaves move
   let season = running; // and the weeks go by
+  let seen = 0; // the furthest week looked at since this path was laid
   let hold = 1.4;
   let clock = 0;
   let last = 0;
@@ -101,6 +116,7 @@ export async function mountPark(root: HTMLElement) {
     scale = scaleFor(width, height - 2 * parseFloat(hold.top));
     const over = canvas.offsetHeight;
     plan = lay(width / scale, height / scale, parseFloat(hold.left) / scale, parseFloat(hold.top) / scale);
+    if (drawn) plan.path = fromLawn(drawn, plan.lawn);
     const up = -canvas.offsetTop;
     let dpr = Math.min(devicePixelRatio || 1, DPR) * quality;
     dpr = Math.min(dpr, Math.sqrt(PIXELS / (width * over)));
@@ -115,10 +131,10 @@ export async function mountPark(root: HTMLElement) {
     scene.arrange(plan, view);
     if (fresh) own = own.filter((t) => t.x < plan.w && t.y < plan.h);
     scene.plant(all());
+    if (plan.path) scene.pave(plan.path);
     const h = await ask();
     if (!h) return;
-    history = h;
-    scene.remember(h);
+    learn(h);
     if (fresh || !crowd) {
       fade = 0;
       crowd = new Crowd(plan, all(), h);
@@ -128,15 +144,22 @@ export async function mountPark(root: HTMLElement) {
     wake();
   };
 
+  const learn = (h: History) => {
+    history = h;
+    waiting = false;
+    scene.remember(h);
+    chart();
+    label();
+  };
+
   const replant = async () => {
     scene.plant(all());
-    clear.toggleAttribute('data-idle', own.length === 0);
+    clear.toggleAttribute('data-idle', !own.length && !drawn);
     plant.disabled = own.length >= MOST_TREES;
     wake();
     const h = await ask();
     if (!h) return;
-    history = h;
-    scene.remember(h);
+    learn(h);
     crowd?.retrain(all(), h);
     fade = 1;
     wake();
@@ -148,9 +171,129 @@ export async function mountPark(root: HTMLElement) {
     const text = w === 0 ? 'launch' : w === WEEKS ? 'six months' : `week ${w}`;
     if (said.value !== text) said.value = text;
     range.setAttribute('aria-valuetext', text);
-    range.style.setProperty('--at', String(aim / WEEKS));
+    seen = Math.max(seen, aim);
+    range.parentElement!.style.setProperty('--at', String(aim / WEEKS));
+    range.parentElement!.style.setProperty('--seen', String(seen / WEEKS));
     playLabel.textContent = running ? 'pause' : 'play';
     play.dataset.state = running ? 'moving' : 'still';
+    speak(w);
+  };
+
+  // ---- what came of it
+  const say = (text: string) => { if (note.textContent !== text) note.textContent = text; };
+  const speak = (w: number) => {
+    const of = (at: number, what: 'path' | 'grass') => Math.round(share(history!, at, what) * 100);
+    // worth paving once enough people have shown where
+    const shown = !ready && !waiting && !!history && w >= WEEKS / 2 && of(w, 'grass') >= 30;
+    if (!shown && document.activeElement === walked) draw.focus();
+    walked.toggleAttribute('data-idle', !shown);
+    if (ready) return say(anchor ? 'now the other end.' : 'draw a line across the lawn.');
+    const it = theirs ? 'the path they chose' : 'your path';
+    if (!drawn) return say(w === WEEKS && history ? `${of(w, 'grass')}% now cut across the grass.` : opening);
+    if (!w || waiting || !history) return say(`${it} is open.`);
+    const now = of(w, 'path');
+    if (w < WEEKS) return say(now ? `${now}% use ${it}.` : `nobody uses ${it}.`);
+    const then = of(1, 'path');
+    const since = theirs || Math.abs(now - then) < 5 ? '' : `, ${now < then ? 'down' : 'up'} from ${then}% at launch`;
+    say(now ? `${now}% still use ${it}${since}.` : then ? `nobody uses ${it} now. ${then}% did at launch.` : `nobody ever used ${it}.`);
+    if (told.textContent !== note.textContent) told.textContent = note.textContent;
+  };
+  /** use of the path, week by week, along the slider */
+  const chart = () => {
+    root.toggleAttribute('data-laid', !!drawn);
+    if (!drawn || !history) return;
+    const line = Array.from({ length: WEEKS + 1 }, (_, w) => `${w} ${(100 - share(history!, w, 'path') * 100).toFixed(1)}`);
+    use.setAttribute('d', `M0 100L${line.join('L')}L${WEEKS} 100Z`);
+  };
+
+  // ---- drawing a path
+  let ready = false; // the button has been pressed: a finger draws instead of scrolling
+  let anchor: [number, number] | null = null; // one end, when the ends are given one at a time
+  let stroke: Path | null = null;
+  let hand = -1;
+  let from: [number, number] = [0, 0];
+  let tip: [number, number] = [0, 0];
+  let drew = false;
+  let spot: [number, number] = [0, 0]; // where the keyboard's pen is
+  const spotOf = (e: { clientX: number; clientY: number }): [number, number] => {
+    const box = stage.getBoundingClientRect();
+    return [(e.clientX - box.left) / scale, (e.clientY - box.top) / scale];
+  };
+  /** forget the last path; the grass closes over it */
+  const lift = () => {
+    asked++; // whatever is being worked out is about the old one
+    if (scene.paved[0]) scene.unpave();
+    drawn = null;
+    theirs = waiting = false;
+    delete plan.path;
+    root.removeAttribute('data-laid');
+    canvas.setAttribute('aria-label', view_);
+  };
+  const sit = () => {
+    ready = false;
+    anchor = stroke = null;
+    hand = -1;
+    root.removeAttribute('data-drawing');
+    draw.textContent = 'draw a path';
+    if (document.activeElement === pen) draw.focus();
+    pen.hidden = true;
+  };
+  const give = () => {
+    const had = scene.paved[0] && !drawn;
+    sit();
+    if (had) { lift(); void replant(); }
+    label();
+    wake();
+  };
+  const open = async (line: Path, walked = false) => {
+    if (across(line, plan.lawn) < SHORTEST) return give();
+    const path = steady(meet(line, plan.lawn));
+    sit();
+    theirs = walked;
+    canvas.setAttribute('aria-label', `A lawn seen from directly above, with a path paved across it ${theirs ? 'where people had worn the grass' : 'where you drew it'}.`);
+    drawn = toLawn(path, plan.lawn);
+    plan.path = path;
+    own = own.filter((t) => !onPath(path, t.x, t.y));
+    plant.disabled = own.length >= MOST_TREES;
+    scene.plant(all());
+    scene.pave(path);
+    clear.removeAttribute('data-idle');
+    waiting = true;
+    aim = still.matches ? WEEKS : 0;
+    seen = 0;
+    running = season = !still.matches;
+    range.value = String(aim);
+    hold = 0.9;
+    told.textContent = '';
+    label();
+    wake();
+    const h = await ask();
+    if (!h) return;
+    learn(h);
+    fade = 0;
+    if (still.matches) {
+      week = aim;
+      crowd = new Crowd(plan, all(), h);
+      crowd.settle(week);
+    } else crowd?.retrain(all(), h);
+    wake();
+  };
+  const begin = (at: [number, number]) => {
+    lift();
+    stroke = [at];
+    tip = at;
+    drew = true;
+    root.setAttribute('data-drawing', '');
+    scene.pave([at, at], true);
+  };
+  const carry = (at: [number, number]) => {
+    // the line trails the hand a little, which is what makes it smooth
+    tip = [tip[0] + (at[0] - tip[0]) * 0.45, tip[1] + (at[1] - tip[1]) * 0.45];
+    const was = stroke!.at(-1)!;
+    if (Math.hypot(tip[0] - was[0], tip[1] - was[1]) < 0.3) return;
+    stroke!.push(tip);
+    scene.pave([was, tip], true);
+    wake();
   };
 
   // draw fewer pixels if this machine cannot keep up, never fewer than one to
@@ -184,9 +327,9 @@ export async function mountPark(root: HTMLElement) {
     if (running) {
       clock += dt;
       crowd?.step(dt, week);
-      if (season && watched) {
+      if (season && watched && !ready && !stroke) {
         if (hold > 0) hold -= dt;
-        else aim = Math.min(WEEKS, aim + (dt * WEEKS) / SECONDS);
+        else if (!waiting) aim = Math.min(WEEKS, aim + (dt * WEEKS) / (drawn ? HURRY : SECONDS));
         range.value = String(Math.round(aim));
         label();
         if (aim >= WEEKS) season = false;
@@ -201,12 +344,13 @@ export async function mountPark(root: HTMLElement) {
       for (const t of own) t.grown = t.grown! > 0.995 ? 1 : 1 - (1 - t.grown!) * Math.exp(-dt * 4.5);
       scene.plant(all());
     }
+    if (scene.paved[1] > 0) scene.paved[1] = Math.max(0, scene.paved[1] - dt * 1.5);
     if (fade > 0) fade = Math.max(0, fade - dt / 3);
     scene.mix = fade * fade * (3 - 2 * fade);
     scene.draw(week, clock, crowd);
 
     if (running && !settled && last && gap < 0.5) pace(gap);
-    if (visible && (running || week !== aim || fade > 0 || own.some((t) => t.grown! < 1))) wake();
+    if (visible && (running || week !== aim || fade > 0 || scene.paved[1] > 0 || own.some((t) => t.grown! < 1))) wake();
     else last = 0;
   };
   const wake = () => {
@@ -237,10 +381,93 @@ export async function mountPark(root: HTMLElement) {
     own.push({ ...planted(x, y, all()), grown: still.matches ? 1 : 0.25 });
     void replant();
   };
-  stage.addEventListener('click', (e) => {
+  stage.addEventListener('pointerdown', (e) => {
+    drew = false;
+    if (e.button || !e.isPrimary || e.target === pen || (e.pointerType === 'touch' && !ready)) return;
+    hand = e.pointerId;
+    from = spotOf(e);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== hand || !history) return;
+    const at = spotOf(e);
+    if (!stroke) {
+      if (Math.hypot(at[0] - from[0], at[1] - from[1]) * scale < 7) return;
+      stage.setPointerCapture(hand);
+      begin(from);
+    }
+    const all = e.getCoalescedEvents?.() ?? [];
+    for (const m of all.length ? all : [e]) carry(spotOf(m));
+  });
+  stage.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== hand) return;
+    hand = -1;
+    const line = stroke;
+    stroke = null;
+    if (line) void open([...line, spotOf(e)]);
+  });
+  // let go off the page, or taken over by the browser
+  stage.addEventListener('lostpointercapture', () => { if (stroke) give(); hand = -1; });
+
+  const end = (at: [number, number]) => {
+    if (anchor) return void open([anchor, at]);
+    lift();
+    anchor = at;
+    scene.pave([at, at], true);
+    label();
+    wake();
+  };
+  const point = () => {
+    pen.style.translate = `${spot[0] * scale}px ${spot[1] * scale}px`;
+    const { lawn } = plan;
+    const part = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
+    told.textContent = `${part((spot[0] - lawn.x) / lawn.w)} across, ${part((spot[1] - lawn.y) / lawn.h)} down`;
+    if (anchor) scene.pave([anchor, spot]);
+    wake();
+  };
+  draw.addEventListener('click', (e) => {
+    if (ready) return give();
+    ready = true;
+    root.setAttribute('data-drawing', '');
+    draw.textContent = 'cancel';
     const box = stage.getBoundingClientRect();
-    const x = (e.clientX - box.left) / scale;
-    const y = (e.clientY - box.top) / scale;
+    if (box.top < 0 || box.bottom > innerHeight) stage.scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
+    label();
+    if (e.detail) return;
+    // no pointer: the arrow keys move a pen, and enter puts down each end
+    const { lawn } = plan;
+    spot = [lawn.x, lawn.y + lawn.h / 2];
+    pen.hidden = false;
+    pen.focus({ preventScroll: true });
+    point();
+  });
+  pen.addEventListener('keydown', (e) => {
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!way) return;
+    e.preventDefault();
+    const by = e.shiftKey ? 4 : 1;
+    const { lawn } = plan;
+    spot = [
+      Math.max(lawn.x, Math.min(lawn.x + lawn.w, spot[0] + way[0]! * by)),
+      Math.max(lawn.y, Math.min(lawn.y + lawn.h, spot[1] + way[1]! * by)),
+    ];
+    point();
+  });
+  pen.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const first = !anchor;
+    end(spot);
+    if (!first) return;
+    spot = [plan.lawn.x + plan.lawn.w, spot[1]];
+    point();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && (ready || stroke)) give();
+  });
+
+  stage.addEventListener('click', (e) => {
+    if (drew) return void (drew = false);
+    const [x, y] = spotOf(e);
+    if (ready) return end([x, y]);
     const hit = own.findIndex((t) => Math.hypot(t.x - x, t.y - y) < 2.8);
     if (hit >= 0) {
       own.splice(hit, 1);
@@ -250,7 +477,15 @@ export async function mountPark(root: HTMLElement) {
   plant.addEventListener('click', () => {
     if (history) put(...inTheWay(plan, history, all()));
   });
+  walked.addEventListener('click', () => {
+    const line = history && worn(plan, history, all(), Math.round(aim));
+    if (!line) return;
+    lift();
+    void open(line, true);
+  });
   clear.addEventListener('click', () => {
+    if (ready || stroke) sit();
+    lift();
     own = [];
     void replant();
     plant.focus();

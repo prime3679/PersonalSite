@@ -2,8 +2,8 @@
 import atlas from './atlas.json';
 import type { Crowd } from './crowd';
 import { fixtures, pose } from './figure';
-import { speciesOf, type Plan, type Species, type Tree } from './layout';
-import type { History } from './sim';
+import { PAVED, speciesOf, type Path, type Plan, type Species, type Tree } from './layout';
+import { distance, type History } from './sim';
 import * as S from './shaders';
 
 const SPECIES: Species[] = ['plane', 'maple', 'locust', 'cherry', 'ginkgo'];
@@ -13,6 +13,9 @@ const GOLD: Record<Species, number> = { plane: 0.1, maple: 0.15, locust: 0.8, ch
 const TILE = 1024;
 const TILE_METRES = 21.3;
 const SHEET = atlas.sheet as [number, number];
+/** metres between readings of how far the path is, and how far away it still matters */
+const FINE = 0.2;
+const REACH = 1.7;
 
 export interface Sheets { light: ImageSource; alpha: ImageSource; leaves: ImageSource; shade: ImageSource }
 export type ImageSource = ImageBitmap | HTMLImageElement;
@@ -41,6 +44,9 @@ export class Scene {
   private trees: Tree[] = [];
   private grid: [number, number] = [1, 1];
   private parts: number[] = [];
+  private near: [Float32Array, Float32Array] = [new Float32Array(1), new Float32Array(1)];
+  /** half widths: the path that is laid, and the last one while the grass closes over it */
+  paved: [number, number] = [0, 0];
   /** 0 shows the current past, 1 the one before it */
   mix = 0;
   night = 0;
@@ -221,6 +227,14 @@ export class Scene {
     const q = view.pw / view.w > 34 ? 2 : 1;
     this.texture('cast', gl.CLAMP_TO_EDGE, gl.LINEAR);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, Math.ceil(view.pw / q), Math.ceil(view.ph / q));
+    const [nx, ny] = this.cells;
+    if (this.near[0].length !== nx * ny) {
+      this.near = [new Float32Array(nx * ny).fill(REACH), new Float32Array(nx * ny).fill(REACH)];
+      this.paved = [0, 0];
+      this.texture('path', gl.CLAMP_TO_EDGE, gl.LINEAR);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, nx, ny);
+      this.sendPath();
+    }
     const lamps: number[] = [];
     this.postParts = fixtures(plan.lamps, lamps);
     this.fill('posts', lamps);
@@ -243,15 +257,49 @@ export class Scene {
     this.fill('shades', shades);
   }
 
+  /** lay a path from nothing, or with `more`, carry on the one being drawn */
+  pave(path: Path, more = false) {
+    if (!more) this.near[0].fill(REACH);
+    distance(path, ...this.cells, FINE, REACH, this.near[0]);
+    this.paved[0] = PAVED;
+    this.sendPath();
+  }
+
+  /** the grass takes it back: `paved[1]` is left for the caller to close */
+  unpave() {
+    this.near.reverse();
+    this.near[0].fill(REACH);
+    this.paved = [0, this.paved[0]];
+    this.sendPath();
+  }
+
+  private get cells(): [number, number] {
+    return [Math.ceil(this.plan.w / FINE), Math.ceil(this.plan.h / FINE)];
+  }
+
+  private sendPath() {
+    const { gl } = this;
+    const [nx, ny] = this.cells;
+    const data = new Uint8Array(nx * ny * 2);
+    const [a, b] = this.near;
+    for (let k = 0; k < nx * ny; k++) {
+      data[k * 2] = (a[k]! / REACH) * 255 + 0.5;
+      data[k * 2 + 1] = (b[k]! / REACH) * 255 + 0.5;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex.path!);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, nx, ny, gl.RG, gl.UNSIGNED_BYTE, data);
+  }
+
   /** the weeks of wear; the old past stays behind for a cross fade */
   remember(h: History) {
     const { gl } = this;
     if (this.tex.wear) {
-      if (this.tex.wearB) gl.deleteTexture(this.tex.wearB);
+      if (this.tex.wearB && this.tex.wearB !== this.tex.wear) gl.deleteTexture(this.tex.wearB);
       this.tex.wearB = this.tex.wear;
       delete this.tex.wear;
     }
-    this.grid = [h.nx * 0.2, h.ny * 0.2];
+    this.grid = [h.nx * FINE, h.ny * FINE];
     this.texture('wear', gl.CLAMP_TO_EDGE, gl.LINEAR, gl.TEXTURE_3D);
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, h.nx, h.ny, h.weeks, 0, gl.RED, gl.UNSIGNED_BYTE, h.data);
     this.tex.wearB ??= this.tex.wear!;
@@ -320,6 +368,8 @@ export class Scene {
     gl.uniform1f(u.uRadius!, this.plan.radius);
     gl.uniform1f(u.uTile!, TILE_METRES);
     gl.uniform1f(u.uMix!, this.mix);
+    gl.uniform2f(u.uPaved!, ...this.paved);
+    gl.uniform1f(u.uReach!, REACH);
     const season = week / 26;
     const trees = this.trees.slice(0, 16);
     gl.uniform4fv(u.uTrees!, trees.flatMap((t) => {
@@ -331,7 +381,7 @@ export class Scene {
     gl.uniform4fv(u.uTurn!, trees.flatMap((t) => [GOLD[speciesOf(t)], 0, 0, 0]));
     gl.uniform1i(u.uTreeCount!, trees.length);
     this.bind(u, {
-      uShade: ['cast'], uGrass: ['grass'], uLitter: ['litter'], uNoise: ['noise'],
+      uShade: ['cast'], uGrass: ['grass'], uLitter: ['litter'], uNoise: ['noise'], uPath: ['path'],
       uWear: ['wear', gl.TEXTURE_3D], uWearB: ['wearB', gl.TEXTURE_3D],
     });
     gl.bindVertexArray(this.empty);

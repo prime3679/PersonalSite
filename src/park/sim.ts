@@ -4,7 +4,7 @@
 // weigh the length of a route against how bad the ground is, walking wears the
 // grass, and worn grass is easier to walk on. Nobody is told to take the
 // diagonal. The trail is what is left when enough of them do.
-import type { Plan, Rect, Tree } from './layout';
+import { PAVED, type Path, type Plan, type Rect, type Tree } from './layout';
 
 export const WEEKS = 26;
 /** how much people mind grass, from "not at all" to "keeps to the path" */
@@ -31,6 +31,30 @@ export function random(seed: number) {
   };
 }
 
+/** how far each point of a grid is from a path, up to `reach`: each segment only touches what is near it */
+export function distance(path: Path, nx: number, ny: number, cell: number, reach: number, out: Float32Array = new Float32Array(nx * ny).fill(reach)) {
+  for (let s = 1; s < path.length; s++) {
+    const [ax, ay] = path[s - 1]!;
+    const [bx, by] = path[s]!;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l = dx * dx + dy * dy || 1e-9;
+    const i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + reach) / cell));
+    const j1 = Math.min(ny - 1, Math.ceil((Math.max(ay, by) + reach) / cell));
+    for (let j = Math.max(0, Math.floor((Math.min(ay, by) - reach) / cell)); j <= j1; j++) {
+      for (let i = Math.max(0, Math.floor((Math.min(ax, bx) - reach) / cell)); i <= i1; i++) {
+        const x = (i + 0.5) * cell - ax;
+        const y = (j + 0.5) * cell - ay;
+        const t = Math.max(0, Math.min(1, (x * dx + y * dy) / l));
+        const d = Math.hypot(x - t * dx, y - t * dy);
+        const k = j * nx + i;
+        if (d < out[k]!) out[k] = d;
+      }
+    }
+  }
+  return out;
+}
+
 export class Ground {
   readonly pad = 2.4; // people start and finish off the stage
   readonly nx: number;
@@ -41,6 +65,8 @@ export class Ground {
   readonly grass: Float32Array;
   readonly bumps: Float32Array;
   readonly block: Float32Array;
+  /** 1 where the lawn has been paved, on the wear grid */
+  readonly paved: Uint8Array | null = null;
   readonly goals: Rect[] = [];
   /** how uneven the lawn is underfoot: enough to keep a trail from being a ruled line */
   readonly roughness = 0.014;
@@ -69,6 +95,10 @@ export class Ground {
         }
       }
     }
+    if (plan.path) {
+      const d = distance(plan.path, this.fx, this.fy, FINE, PAVED + FINE);
+      this.paved = Uint8Array.from(d, (v) => (v < PAVED ? 1 : 0));
+    }
     for (const f of plan.flows) if (!this.goals.includes(f.to)) this.goals.push(f.to);
   }
 
@@ -88,17 +118,20 @@ export class Ground {
         if (this.grass[k]) {
           let w = 0;
           let n = 0;
+          let hard = 0;
           for (let b = 0; b < r; b++) {
             for (let a = 0; a < r; a++) {
               const x = i * r + a - off;
               const y = j * r + b;
-              if (x >= 0 && x < this.fx && y < this.fy) { w += wear[y * this.fx + x]!; n++; }
+              if (x < 0 || x >= this.fx || y >= this.fy) continue;
+              if (this.paved?.[y * this.fx + x]) hard++;
+              else { w += wear[y * this.fx + x]!; n++; }
             }
           }
           // a faint line is already an invitation: people follow it long
           // before it is bare
           w = n ? Math.min(1, FOLLOW * Math.sqrt((w * scale) / n)) : 0;
-          v += 0.02 + (1 - w) * (mind + this.bumps[k]!);
+          v += (0.02 + (1 - w) * (mind + this.bumps[k]!)) * (n / (n + hard || 1));
         }
         c[k] = v;
       }
@@ -171,6 +204,8 @@ export interface History {
   weeks: number;
   /** wear, 0..255, week by week from launch */
   data: Uint8Array;
+  /** of everyone who crossed in each week, how many kept mostly to the paving, and how many to the grass */
+  used: { path: number; grass: number }[];
 }
 
 const pick = (rnd: () => number, parts: readonly { share: number }[]) => {
@@ -195,7 +230,12 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
   const wearing = WEARING * Math.max(1, Math.min(1.6, lawn.w / 34));
   const step = 0.2;
 
+  const used: History['used'] = [];
+  const { paved } = g;
+
   for (let week = 1; week <= WEEKS; week++) {
+    let onPath = 0;
+    let onGrass = 0;
     const fields = TEMPERS.map((t) => {
       const c = g.cost(wear, t.mind);
       return g.goals.map((goal) => g.field(c, goal));
@@ -211,6 +251,8 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
       let hx = 0;
       let hy = 0;
       let lane = (rnd() - 0.5) * 0.5;
+      let stone = 0;
+      let turf = 0;
       for (let s = 0; s < 900; s++) {
         const t = g.heading(T, x, y, dir);
         if (t < 1) break;
@@ -227,6 +269,8 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
         const cy = py / FINE - 0.5;
         const i0 = Math.round(cx);
         const j0 = Math.round(cy);
+        if (paved?.[j0 * fx + i0]) { stone++; continue; }
+        turf++;
         for (let j = -2; j <= 2; j++) {
           for (let i = -2; i <= 2; i++) {
             const a = i0 + i;
@@ -237,7 +281,10 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
           }
         }
       }
+      // two metres of a corner is not crossing the lawn
+      if ((stone + turf) * step > 2) stone > turf ? onPath++ : onGrass++;
     }
+    used.push({ path: onPath / PER_WEEK, grass: onGrass / PER_WEEK });
     for (let k = 0; k < wear.length; k++) {
       const w = wear[k]!;
       const fresh = tread[k]!;
@@ -247,12 +294,23 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
     const at = week * fx * fy;
     for (let k = 0; k < wear.length; k++) data[at + k] = Math.min(255, wear[k]! * 255 + 0.5);
   }
-  return { nx: fx, ny: fy, weeks: WEEKS + 1, data };
+  return { nx: fx, ny: fy, weeks: WEEKS + 1, data, used };
 }
 
-/** is this spot well inside the lawn */
-export function room({ lawn }: Plan, x: number, y: number) {
+/** the share of people doing something around this week. three weeks together, so a few walkers do not swing it */
+export function share({ used }: History, week: number, what: 'path' | 'grass') {
+  const w = Math.max(1, Math.min(WEEKS, Math.round(week)));
+  const near = used.slice(Math.max(0, w - 2), Math.min(WEEKS, w + 1));
+  return near.reduce((sum, u) => sum + u[what], 0) / near.length;
+}
+
+/** is this spot on the paving, or close beside it */
+export const onPath = (path: Path | undefined, x: number, y: number) => !!path?.some(([a, b]) => Math.hypot(a - x, b - y) < PAVED + 0.6);
+
+/** is this spot well inside the lawn, and still lawn */
+export function room({ lawn, path }: Plan, x: number, y: number) {
   const inset = 1.6;
+  if (onPath(path, x, y)) return false;
   return x > lawn.x + inset && x < lawn.x + lawn.w - inset && y > lawn.y + inset && y < lawn.y + lawn.h - inset;
 }
 
@@ -272,4 +330,30 @@ export function inTheWay(plan: Plan, { nx, ny, data }: History, trees: Tree[]): 
     }
   }
   return at;
+}
+
+/** the line people have worn: of the ways through, the one with the most wear under it. null while the grass is whole */
+export function worn(plan: Plan, { nx, ny, data }: History, trees: Tree[], week: number): Path | null {
+  const g = new Ground({ ...plan, path: undefined }, trees);
+  const wear = data.subarray(week * nx * ny, (week + 1) * nx * ny);
+  const cost = g.cost(wear, TEMPERS[1]!.mind, 1 / 255);
+  const dir: [number, number] = [0, 0];
+  let best: Path | null = null;
+  let most = 0;
+  for (const f of plan.flows) {
+    const T = g.field(cost, f.to);
+    let x = f.from.x + f.from.w / 2;
+    let y = f.from.y + f.from.h / 2;
+    const line: Path = [];
+    let sum = 0;
+    for (let s = 0; s < 600 && g.heading(T, x, y, dir) > 0.6; s++) {
+      const v = wear[Math.round(y / FINE) * nx + Math.round(x / FINE)] ?? 0;
+      if (v > 40) line.push([x, y]);
+      sum += v;
+      x += dir[0] * 0.3;
+      y += dir[1] * 0.3;
+    }
+    if (line.length > 20 && sum > most) { most = sum; best = line; }
+  }
+  return best;
 }

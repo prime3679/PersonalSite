@@ -120,7 +120,8 @@ vec3 show(vec3 c){ c=max(c,vec3(0)); c=c*(1.+c*.12)/(1.+c*.42); return pow(c, ve
 export const GROUND_FS = `${HEAD}${COMMON}${SUN}${LIGHTS}
 in vec2 vUv; out vec4 o;
 uniform vec4 uStage, uLawn; uniform vec2 uGrid; uniform float uRadius, uWeek, uTime, uTile, uMix;
-uniform sampler2D uShade, uGrass, uLitter, uNoise; uniform sampler3D uWear, uWearB;
+uniform sampler2D uShade, uGrass, uLitter, uNoise, uPath; uniform sampler3D uWear, uWearB;
+uniform vec2 uPaved; uniform float uReach; // half widths of the path that is laid and the one the grass is closing over
 uniform vec4 uTrees[16]; uniform vec4 uTurn[16]; uniform int uTreeCount;
 float box(vec2 p, vec2 h, float r){ vec2 q=abs(p)-h+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
 // small stones lying in the dirt: x is how much stone, y its side to the sun, z which one
@@ -141,8 +142,14 @@ void main(){
   vec2 c=uLawn.xy+uLawn.zw*.5;
   vec4 g=texture(uGrass,p/uTile+(n1.rg-.5)*.012);
   // turf cut with a spade: the line wanders, and single blades hang over it
-  float edge=box(p-c, uLawn.zw*.5, uRadius)+(n2.b-.5)*.10+(texture(uNoise,p/1.9).b-.5)*.07+(g.g-.5)*.07;
+  float cut=(n2.b-.5)*.10+(texture(uNoise,p/1.9).b-.5)*.07+(g.g-.5)*.07;
+  float edge=box(p-c, uLawn.zw*.5, uRadius)+cut;
   vec2 out_=abs(p-c)-uLawn.zw*.5; float away=out_.x>out_.y?sign(p.x-c.x)*D.x:sign(p.y-c.y)*D.y;
+  // a path is the page showing through: the same cut, the same pavement
+  vec2 laid=uPaved-texture(uPath,p/uGrid).rg*uReach; float gap=max(laid.x,laid.y)+cut*.7;
+  if(max(uPaved.x,uPaved.y)>.02&&gap>edge){ vec2 h=vec2(.2,0.); vec2 to=laid.x>laid.y?vec2(1,0):vec2(0,1);
+    vec2 rise=vec2(dot(to,texture(uPath,(p+h)/uGrid).rg-texture(uPath,(p-h)/uGrid).rg), dot(to,texture(uPath,(p+h.yx)/uGrid).rg-texture(uPath,(p-h.yx)/uGrid).rg));
+    edge=gap; away=dot(-rise/max(length(rise),1e-4),D)*smoothstep(0.,.02,length(rise)); }
   float px=uStage.z/float(textureSize(uShade,0).x);
   float lawn=smoothstep(px*.6,-px*.6,edge);
 
@@ -225,6 +232,9 @@ void main(){
   float stone=.86+.22*n2.b+.10*texture(uNoise,p*1.7).a;
   float in_=smoothstep(0.,2.5,p.y-uStage.y)*smoothstep(0.,2.5,uStage.y+uStage.w-p.y);
   paper.rgb+=(show(lamplight(p,3.)*vec3(.150,.152,.148)*stone*in_+vec3(.0075,.010,.013))-show(vec3(.0075,.010,.013)))*uNight;
+  // a path across the lawn has the moon on it, where the page around it has none
+  float inside=-box(p-c, uLawn.zw*.5, uRadius);
+  paper.rgb+=vec3(.080,.080,.076)*uNight*smoothstep(0.,5.,inside)*(1.-.8*shade)*stone;
   o=mix(paper, vec4(lit,1.), a);
   o.rgb+=(n2.a-.5)/255.*o.a;
 }`;

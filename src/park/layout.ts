@@ -23,6 +23,11 @@ export interface Tree {
 }
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Flow { from: Rect; to: Rect; share: number }
+/** paving someone laid across the lawn: a line down its middle, evenly spaced */
+export type Path = [number, number][];
+/** half the width of that paving, in metres */
+export const PAVED = 0.85;
+
 export interface Plan {
   w: number;
   h: number;
@@ -32,6 +37,7 @@ export interface Plan {
   /** a: which way the arm reaches */
   lamps: { x: number; y: number; a: number }[];
   flows: Flow[];
+  path?: Path;
   /** how many people are out at once */
   crowd: number;
 }

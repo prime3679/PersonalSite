@@ -45,6 +45,73 @@ test.describe('the lawn, live', () => {
     await expect(plant).toBeFocused();
   });
 
+  const answer = (page: Page) => page.locator('.park__answer');
+  const lawn = async (page: Page) => {
+    await page.locator('.park__stage').scrollIntoViewIfNeeded();
+    // the placeholder sits exactly where the lawn is
+    return page.locator('.park__stage').evaluate((stage) => {
+      const box = stage.getBoundingClientRect();
+      const hold = getComputedStyle(stage, '::before');
+      const [x, y] = [parseFloat(hold.left), parseFloat(hold.top)];
+      return { x: box.x + x, y: box.y + y, w: box.width - 2 * x, h: box.height - 2 * y };
+    });
+  };
+
+  test('a path drawn with a mouse is used or not, and people can show where it should have gone', async ({ page }) => {
+    await live(page);
+    await expect(answer(page)).toHaveText(/^\d+% now cut across the grass\.$/);
+    const { x, y, w, h } = await lawn(page);
+    // down the left side and along the bottom: nobody's way
+    await page.mouse.move(x + w * 0.06, y + 4);
+    await page.mouse.down();
+    await page.mouse.move(x + w * 0.06, y + h * 0.92, { steps: 12 });
+    await page.mouse.move(x + w - 4, y + h * 0.92, { steps: 16 });
+    await page.mouse.up();
+    await expect(answer(page)).toHaveText(/your path/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/^(\d% still|nobody)/);
+    await expect(page.locator('[data-told]')).toHaveText(/your path/);
+
+    const pave = page.getByRole('button', { name: 'pave where they walked' });
+    await pave.press('Enter');
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still use the path they chose\.$/, { timeout: 20_000 });
+    await expect(pave).toBeHidden();
+    await expect(page.getByRole('button', { name: 'draw a path' })).toBeFocused();
+
+    await page.getByRole('button', { name: 'clear', exact: true }).click();
+    await expect(answer(page)).toHaveText(/cut across the grass/, { timeout: 20_000 });
+  });
+
+  test('a path can be laid from the keyboard, or with two clicks and no dragging', async ({ page }) => {
+    await live(page);
+    const draw = page.locator('[data-draw]');
+    await draw.press('Enter');
+    const pen = page.getByRole('button', { name: /one end of the path/ });
+    await expect(pen).toBeFocused();
+    for (let i = 0; i < 6; i += 1) await page.keyboard.press('Shift+ArrowUp');
+    await expect(page.locator('[data-told]')).toHaveText('0% across, 0% down');
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toHaveText('now the other end.');
+    for (let i = 0; i < 8; i += 1) await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still use your path/, { timeout: 20_000 });
+    await expect(draw).toBeFocused();
+
+    // escape lets go of it
+    await draw.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(pen).toBeHidden();
+    await expect(draw).toBeFocused();
+    await expect(draw).toHaveText('draw a path');
+    await expect(answer(page)).toHaveText(/still use your path/);
+
+    await draw.click();
+    const { x, y, w, h } = await lawn(page);
+    await page.mouse.click(x + w * 0.1, y + 6);
+    await expect(answer(page)).toHaveText('now the other end.');
+    await page.mouse.click(x + w * 0.9, y + h - 6);
+    await expect(answer(page)).toHaveText(/\d+% still use your path/, { timeout: 20_000 });
+  });
+
   test('nothing on the canvas gets between a visitor and a link', async ({ page }) => {
     await live(page);
     for (const name of ['Adrian Lumley', 'The honest record', 'Your meetings are a budget line', 'email']) {

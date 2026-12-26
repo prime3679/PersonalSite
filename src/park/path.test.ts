@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Crowd } from './crowd';
 import { plan as lay, planted, type Path } from './layout';
-import { across, even, fromLawn, lengthOf, meet, steady, toLawn, tuck } from './path';
+import { across, even, fromLawn, lengthOf, meet, read, steady, toLawn, tuck, write } from './path';
 import { inTheWay, onPath, share, simulate, WEEKS, worn } from './sim';
 
 const lawns = { wide: lay(60, 23, 2.1, 2.8), phone: lay(25, 35.7, 1.3, 2.3) };
@@ -129,5 +129,38 @@ describe.each(Object.entries(lawns))('what people still use, %s lawn', (_, p) =>
     const { nx, ny, data } = corners.history;
     const [x, y] = corners.plan.path![Math.floor(corners.plan.path!.length / 2)]!;
     expect(data[WEEKS * nx * ny + Math.floor(y / 0.2) * nx + Math.floor(x / 0.2)]).toBe(0);
+  });
+});
+
+describe('a path in a link', () => {
+  const { lawn } = lawns.wide;
+  const bent = draw(lawns.wide, [[0, 0.1], [0.4, 0.2], [0.7, 0.8], [1, 0.9]]);
+
+  it('comes back as the line that was sent, and short enough to send', () => {
+    const link = write(bent, lawn);
+    expect(link.length).toBeLessThan(300);
+    const back = read(`#${link}`, lawn)!;
+    for (const [x, y] of bent) expect(Math.min(...back.map(([a, b]) => Math.hypot(a - x, b - y)))).toBeLessThan(0.5);
+    expect(back[0]![0]).toBeCloseTo(bent[0]![0], 1);
+    expect(back.at(-1)![1]).toBeCloseTo(bent.at(-1)![1], 1);
+  });
+
+  it('does for the next person what it did for the one who drew it', () => {
+    const plan = { ...lawns.wide, path: bent };
+    const again = { ...lawns.wide, path: read(write(bent, lawn), lawn)! };
+    const six = (p: typeof plan) => share(simulate(p, p.trees), WEEKS, 'path');
+    expect(Math.abs(six(plan) - six(again))).toBeLessThan(0.08);
+  });
+
+  it('keeps a line that turns back on itself', () => {
+    const hook: Path = even([[4, 6], [30, 6], [30, 9], [8, 9]], 0.5);
+    const back = read(write(hook, lawn), lawn)!;
+    expect(lengthOf(back)).toBeCloseTo(lengthOf(hook), 0);
+  });
+
+  it('is nothing at all if it is not one of ours', () => {
+    for (const junk of ['', '#', '#about', '#path=', '#path=1,2', '#path=1,2,3', '#path=0,0,9999,9999', '#path=a,b,c,d', '#path=0,0,1000,1000,', `#path=${'1,'.repeat(5000)}1`]) {
+      expect(read(junk, lawn), junk.slice(0, 40)).toBeNull();
+    }
   });
 });

@@ -44,6 +44,9 @@
 .essay .prose hr { width: 4.5rem; margin: 2.6em 0; border-top: 3px solid var(--worn); border-radius: 2px; }
 .essay .prose hr + h2 { margin-top: 0; }
 
+/* the trail down the margin is measured against the text */
+.essay__walk { position: relative; isolation: isolate; min-width: 0; }
+
 /* numbered cases: the number hangs, the text stays at reading size */
 .essay .cases { display: grid; gap: 1.6em; margin-block: 1.8em; }
 .essay .case { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); }

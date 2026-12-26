@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A standalone architecture map for the PersonalSite repository.">
-  <meta name="architecture-contract-sha256" content="55a226a861555c1812016ecb045f56ea5f7bcd3cd084f657328490cad79238e8">
+  <meta name="architecture-contract-sha256" content="1852ec7c8b84227295414b9085b3acd96a773d3ac5b19fac4edbfe476e997ca8">
   <title>PersonalSite architecture map</title>
   <style>
     :root {
@@ -415,7 +415,7 @@
       <ol class="component-list">
         <li class="component" data-architecture-component="route layer"><span class="component-index">01</span><h3>route layer</h3><p>Astro files map public pages, dynamic content, XML output, redirects, and image endpoints.</p></li>
         <li class="component" data-architecture-component="base document shell"><span class="component-index">02</span><h3>base document shell</h3><p><code>Base.astro</code> owns metadata, the content security policy, structured data, accessibility entry points, global presentation (design tokens in <code>src/styles/tokens.css</code>, including the one site-wide link and focus style), and optional shared chrome; the homepage record passes <code>chrome={false}</code> and renders without header or footer.</p></li>
-        <li class="component" data-architecture-component="homepage park"><span class="component-index">03</span><h3>homepage park</h3><p><code>src/park/</code> simulates people wearing a path across a lawn in a worker and draws it with WebGL2 over the page; a still image stands in when it cannot run. The tree sprites are made offline by <code>scripts/park/</code>.</p></li>
+        <li class="component" data-architecture-component="homepage park"><span class="component-index">03</span><h3>homepage park</h3><p><code>src/park/</code> simulates people wearing a path across a lawn in a worker and draws it with WebGL2 over the page; a drawn path can be opened from, and copied as, a link; a still image stands in when it cannot run. The tree sprites are made offline by <code>scripts/park/</code>.</p></li>
         <li class="component" data-architecture-component="navigation shell"><span class="component-index">04</span><h3>navigation shell</h3><p>The header and footer render one ordered source in <code>src/data/nav.ts</code>.</p></li>
         <li class="component" data-architecture-component="content collections"><span class="component-index">05</span><h3>content collections</h3><p>Writing Markdown uses a typed frontmatter contract.</p></li>
         <li class="component" data-architecture-component="content query layer"><span class="component-index">06</span><h3>content query layer</h3><p>Shared helpers own publication filtering, ordering, route forms, and display formatting.</p></li>

@@ -24,6 +24,7 @@ For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill 
 - `src/lib/og-image.ts` and `src/pages/og/` , generated 1200x630 OG cards
 - `src/styles/tokens.css`, `global.css` , tokens, typography, the twelve column grid, reduced-motion rules
 - `src/components/Park.astro` and `src/park/` , the lawn on the homepage: `sim.ts` (who walks where, the wear it leaves, and how many used the path), `path.ts` (from a drawn line to paving), `crowd.ts` and `figure.ts` (people, dogs, lamps), `layout.ts` (where trees stand), `scene.ts` and `shaders.ts` (WebGL2)
+- `src/components/Trail.astro` and `src/lib/trail.ts` , the margin of an essay, worn where it is read
 - `scripts/park/` , how the trees were path traced (Blender), packed, and exported as stills; nothing here runs at build time
 - `public/lab/<slug>/` , self-contained HTML demos and toys
 - `AGENTS.md` , agent-facing current operating guide
@@ -50,10 +51,10 @@ The page is pavement: flat, one ground colour, one ink. Every page shares one gr
 - section names, ledger keys, and eyebrows are italic `.label`s at body size; nothing uppercase, nothing tracked, nothing in mono outside code
 - no reveal or fade-in animation on text, no view-transition crossfade, no hover lift
 - one link style everywhere: ink, a hairline underline clear of the descenders (`--link-offset`)
-- the earth colour (`--worn`) belongs to the path: the slider, a rule in an essay. it is not an accent to spread around
+- the earth colour (`--worn`) belongs to the path: the slider, a rule in an essay, the margin of an essay where it has been read. it is not an accent to spread around
 - a single tree still may stand at the edge of an inner page (`PageTree.astro`); decoration, empty alt, never over text
 
-Essays (`/writing/<slug>/`) read in Literata, title and prose, inside the same chrome (`src/styles/essay.css`, essay route only). The writing index is a dated list with its tag filter (words, not pills), per-post tag links, and `?tag=` deep links; no reading-time lines.
+Essays (`/writing/<slug>/`) read in Literata, title and prose, inside the same chrome (`src/styles/essay.css`, essay route only). The writing index is a dated list with its tag filter (words, not pills), per-post tag links, and `?tag=` deep links; no reading-time lines. The margin wears where the reader stays (`src/lib/trail.ts`) and a line at the end says where that was longest; nothing about it is stored or sent, and the page says so.
 
 ## Homepage Rules
 The homepage is one line, one lawn, then the record:
@@ -61,6 +62,8 @@ The homepage is one line, one lawn, then the record:
 - one lede that names the work (enterprise ai adoption) and asks what people still use six months after launch; currently/past on the line under it, so where he works is in the first screen at every width; the featured essay with date and dek beside it; the lawn; then writing, lab, and the four footer links
 - the lawn answers the question: the planned way goes around, people cut across, and over 26 weeks the grass wears into a path. the path is computed, never drawn. do not hard-code where it goes (`src/park/sim.test.ts` holds this)
 - a visitor can draw a path and see who still uses it at six months, or pave where people walked. the paving is the page showing through the grass, never a texture. every figure on the line under the lawn is measured from the simulation on screen (`share()` in `sim.ts`), and `a simulation` stays beside it (`src/park/path.test.ts` holds this)
+- a drawn path can be sent: `copy link` writes the line into the address (`#path=`, thousandths of the lawn, `write()` and `read()` in `path.ts`). nothing is stored, and analytics leave the hash out (`data-exclude-hash`)
+- the credit to Helbing, Keltsch and Molnár, 1997, stays under the controls: the lawn is a simple version of their model
 - a finger draws only after `draw a path` is pressed; until then the lawn scrolls like the rest of the page. two taps, or the arrow keys and enter, do the same job as a drag
 - nothing may hang over the caption or the controls: trees stay off the lower right of the lawn
 - every light in the scene comes from one sun vector (`SUN` in `src/park/shaders.ts`, the same angles as `scripts/park/tree.py`)

@@ -1,6 +1,7 @@
 ---
 import '../../styles/essay.css';
 import Base from '../../layouts/Base.astro';
+import Trail from '../../components/Trail.astro';
 import { render } from 'astro:content';
 import { getPublishedPosts, postHref, postOgPath } from '../../lib/content';
 import { formatLongDate } from '../../lib/format';
@@ -28,9 +29,12 @@ const ogImagePath = postOgPath(post.id);
   </header>
 
   <div class="page-body">
-    <article class="prose">
-      <Content />
-    </article>
+    <div class="essay__walk">
+      <article class="prose">
+        <Content />
+      </article>
+      <Trail />
+    </div>
   </div>
 
   <footer class="band">

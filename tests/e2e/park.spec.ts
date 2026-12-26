@@ -81,6 +81,34 @@ test.describe('the lawn, live', () => {
     await expect(answer(page)).toHaveText(/^most go corner to corner/, { timeout: 20_000 });
   });
 
+  test('a path can be sent as a link, and opens already laid', async ({ page, context }) => {
+    // corner to corner, where most people are going
+    await page.goto('/#path=0,0,1000,1000');
+    await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+    test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+    await expect(answer(page)).toHaveText(/^[78]\d% (still )?take this path/, { timeout: 20_000 });
+
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+    const send = page.locator('[data-send]');
+    await expect(send).toHaveText('copy link');
+    await send.click();
+    await expect(send).toHaveText(/^(copied|it’s in the address bar)$/);
+    await expect(page.locator('[data-told]')).toHaveText(/link/);
+    await expect(page).toHaveURL(/#path=-?\d+,-?\d+,\d+,\d+$/);
+    await expect(send).toHaveText('copy link');
+
+    await page.getByRole('button', { name: 'clear', exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(send).toBeHidden();
+  });
+
+  test('a link that is not a path leaves the lawn as it was', async ({ page }) => {
+    await page.goto('/#path=0,0,banana');
+    await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+    test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+    await expect(answer(page)).toHaveText('most go corner to corner. where would you put a path?');
+  });
+
   test('a path can be laid from the keyboard, or with two clicks and no dragging', async ({ page }) => {
     await live(page);
     const draw = page.locator('[data-draw]');
@@ -225,4 +253,11 @@ test('the lawn is a picture without javascript', async ({ browser, baseURL }) =>
   await expect(page.getByRole('img', { name: /^A lawn seen from directly above, with a path worn/ })).toBeVisible();
   await expect(page.locator('.park__bar')).toBeHidden();
   await page.close();
+});
+
+test('the lawn says whose work it is based on', async ({ page }) => {
+  await page.goto('/');
+  const credit = page.locator('.park__credit');
+  await expect(credit).toHaveText(/^a simulation after Helbing, Keltsch and Molnár, 1997$/);
+  await expect(credit.getByRole('link')).toHaveAttribute('href', 'https://arxiv.org/abs/cond-mat/9805158');
 });

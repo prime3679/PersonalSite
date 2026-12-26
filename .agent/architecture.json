@@ -90,7 +90,7 @@
       "dist/**",
       "node_modules/**"
     ],
-    "digest": "3016f3cd73cf4aac1534325d22bbc20240e0dbe78b90f300d4da08f352cd8b4a"
+    "digest": "a9fce635ea939e1151175f68fcc2dec7d4087494154bd24eee32625d22aa108f"
   },
   "components": [
     {
@@ -112,7 +112,7 @@
       "name": "homepage park",
       "core": true,
       "paths": ["src/components/Park.astro", "src/park/", "public/park/", "scripts/park/"],
-      "responsibility": "Simulate people wearing a path across a lawn over 26 weeks in a worker, draw it with WebGL2 on a transparent canvas over the page, take the slider, play, and plant controls, and show a still when it cannot run."
+      "responsibility": "Simulate people wearing a path across a lawn over 26 weeks in a worker, draw it with WebGL2 on a transparent canvas over the page, take the slider, play, draw, pave, and plant controls, open a path held in the address and copy one as a link, credit the model it is based on, and show a still when it cannot run."
     },
     {
       "id": "navigation-shell",
@@ -217,7 +217,7 @@
     "Base.astro remains the shared document shell for primary Astro pages.",
     "Writing publication state and ordering flow through getPublishedPosts.",
     "RSS guids stay on postGuidPath. .hermes/verifiers/canonical-links.mjs rejects a shipped page path that would 308 in an href, a refresh, an RSS link, a sitemap loc, or a JSON-LD url.",
-    "The site has two type languages: the sans (homepage and connected pages: Schibsted Grotesk at weight 400 in three sizes, one ink on flat ground, italic labels, no entrance animation on text) and the essays (/writing/<slug>/: Literata title and prose via src/styles/essay.css, the only route that imports or preloads the serif; the writing index stays in the sans with its tag filter). Lab tools under public/lab/ keep their own look and each links back to /lab/.",
+    "The site has two type languages: the sans (homepage and connected pages: Schibsted Grotesk at weight 400 in three sizes, one ink on flat ground, italic labels, no entrance animation on text) and the essays (/writing/<slug>/: Literata title and prose via src/styles/essay.css, the only route that imports or preloads the serif; the writing index stays in the sans with its tag filter; the essay margin wears where it is read, in the page only, with nothing stored or sent). Lab tools under public/lab/ keep their own look and each links back to /lab/.",
     "The path across the homepage lawn is computed by src/park/sim.ts and never drawn; the lawn falls back to a still image without WebGL2 or script, and holds still under reduced motion.",
     "The public surface follows the lowercase editorial and protected-language rules in AGENTS.md.",
     "Cloudflare Workers Assets on adrianlumley.co/* is the only production runtime; a push publishes nothing, and a release is an explicit Cloudflare deploy.",

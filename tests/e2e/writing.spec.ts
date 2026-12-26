@@ -114,3 +114,43 @@ test('writing: post prev/next navigation walks the archive in date order', async
   await expect(olderPostNav.locator(`a[href="${newestHref}"]`)).toBeVisible();
   await expect(olderPostNav.locator('a[href="/writing/"]')).toHaveText('all writing');
 });
+
+test('writing: the margin wears where an essay is read, and nothing is kept', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.install();
+  await page.goto('/writing/the-honest-record/');
+  const trail = page.locator('[data-trail]');
+  await expect(trail).toHaveAttribute('aria-hidden', 'true');
+  const earth = () => trail.evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return data.reduce((n, v, i) => n + (i % 4 === 3 && v ? 1 : 0), 0);
+  });
+  expect(await earth()).toBe(0);
+  const sent: string[] = [];
+  // the browser asks for its tab icon whenever it likes
+  page.on('request', (r) => { if (!r.url().endsWith('/favicon.svg')) sent.push(r.url()); });
+
+  // read it at a steady pace, and stop at the seventh paragraph
+  const stop = await page.locator('.prose p').nth(6).evaluate((p) => p.getBoundingClientRect().top + scrollY - innerHeight * 0.38);
+  const end = await page.locator('.prose').evaluate((p) => p.getBoundingClientRect().bottom + scrollY - innerHeight * 0.9);
+  for (let y = 0; y < end + 60; y += 60) {
+    await page.evaluate((to) => window.scrollTo(0, to), Math.min(y, end));
+    await page.clock.runFor(Math.abs(y - stop) < 31 ? 22_000 : 4000);
+  }
+  expect(await earth()).toBeGreaterThan(500);
+  const said = page.locator('[data-stayed]');
+  await expect(said).toHaveText('you stayed longest at “Advice I can ignore. Advice is…”. nothing is saved or sent.');
+  await said.getByRole('link').click();
+  await expect(page.locator('.prose p').nth(6)).toBeInViewport();
+
+  expect(sent).toEqual([]);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  expect(await context.cookies()).toEqual([]);
+});
+
+test('writing: someone who scrolls past is told nothing', async ({ page }) => {
+  await page.goto('/writing/the-honest-record/');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(700);
+  await expect(page.locator('[data-stayed]')).toBeEmpty();
+});

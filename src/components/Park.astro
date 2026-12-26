@@ -39,12 +39,13 @@ const stills = [
       <output class="park__week" aria-live="off">launch</output>
     </div>
     <div class="park__acts">
-      <span class="label">a simulation</span>
       <button type="button" class="park__link" data-draw>draw a path</button>
       <button type="button" class="park__link" data-plant>plant a tree</button>
       <button type="button" class="park__link" data-walked data-idle>pave where they walked</button>
+      <button type="button" class="park__link" data-send data-idle>copy link</button>
       <button type="button" class="park__link" data-clear data-idle>clear</button>
     </div>
+    <p class="park__credit"><span class="label">a simulation</span> after <a href="https://arxiv.org/abs/cond-mat/9805158" target="_blank" rel="noopener noreferrer">Helbing, Keltsch and Molnár, 1997</a></p>
   </figcaption>
 </figure>
 
@@ -168,6 +169,7 @@ const stills = [
   .park__week { flex: none; width: 5.6em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* the question is at the top of the page. this is where the answer goes */
   .park__answer { min-height: 1lh; font-size: var(--text-title); line-height: 1.25; }
+  .park__credit a { display: inline-block; padding-block: .6rem; margin-block: -.6rem; }
   .park__acts { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s4); }
 
   /* the track is a path: the part behind the thumb is worn */
@@ -230,6 +232,6 @@ const stills = [
   /* clear of the shade the bottom left trees throw across the page */
   @media (min-width: 60rem) {
     .park__bar { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
-    .park__answer, .park__controls, .park__acts { grid-column: 7 / 13; }
+    .park__answer, .park__controls, .park__acts, .park__credit { grid-column: 7 / 13; }
   }
 </style>

@@ -1,7 +1,7 @@
 // Puts the park on the page: sizes it, runs time, and listens.
 import { Crowd } from './crowd';
 import { plan as lay, planted, type Path, type Plan, type Tree } from './layout';
-import { across, fromLawn, meet, steady, toLawn, tuck } from './path';
+import { across, fromLawn, meet, read, steady, toLawn, tuck, write } from './path';
 import { Scene, type ImageSource, type Sheets, type View } from './scene';
 import { inTheWay, onPath, room, share, WEEKS, worn, type History } from './sim';
 import SimWorker from './sim.worker?worker';
@@ -38,6 +38,8 @@ const scaleFor = (width: number, lawn: number) => {
   return Math.max(15.6, Math.min(wide, lawn / 17.5));
 };
 
+const history_ = globalThis.history; // `history` in here is the lawn's
+
 export async function mountPark(root: HTMLElement) {
   const stage = root.querySelector<HTMLElement>('[data-stage]')!;
   const canvas = root.querySelector('canvas')!;
@@ -50,6 +52,7 @@ export async function mountPark(root: HTMLElement) {
   const walked = root.querySelector<HTMLButtonElement>('[data-walked]')!;
   const draw = root.querySelector<HTMLButtonElement>('[data-draw]')!;
   const pen = root.querySelector<HTMLButtonElement>('[data-pen]')!;
+  const send = root.querySelector<HTMLButtonElement>('[data-send]')!;
   const note = root.querySelector<HTMLElement>('[data-note]')!;
   const told = root.querySelector<HTMLElement>('[data-told]')!;
   const use = root.querySelector<SVGPathElement>('[data-use]')!;
@@ -72,6 +75,7 @@ export async function mountPark(root: HTMLElement) {
   let own: Tree[] = [];
   let drawn: Path | null = null; // in parts of the lawn
   let theirs = false; // it was paved where people already walked
+  let sent = false; // it came with the link that opened the page
   let mine = -1; // how many used the one before it, if that was drawn by hand
   let waiting = false; // for the first six months of a new path
   let crowd: Crowd | null = null;
@@ -208,7 +212,7 @@ export async function mountPark(root: HTMLElement) {
       // what they need to know to answer it, for anyone who came in at the end
       return say('most go corner to corner. where would you put a path?');
     }
-    const it = theirs ? 'the path they chose' : 'your path';
+    const it = theirs ? 'the path they chose' : sent ? 'this path' : 'your path';
     if (!w || waiting || !history) return say(`${it} is open.`);
     const now = of(w, 'path');
     if (w < WEEKS) return say(now ? `${now}% take ${it}.` : `nobody takes ${it}.`);
@@ -269,7 +273,7 @@ export async function mountPark(root: HTMLElement) {
     label();
     wake();
   };
-  const open = async (line: Path, walked = false) => {
+  const open = async (line: Path, how: 'drawn' | 'walked' | 'sent' = 'drawn') => {
     if (across(line, plan.lawn) < SHORTEST) {
       if (!ready) return give();
       // still drawing: say so, and let them have another go
@@ -280,12 +284,14 @@ export async function mountPark(root: HTMLElement) {
       label();
       return wake();
     }
-    const path = tuck(steady(meet(line, plan.lawn)), plan.lawn);
+    // one that was sent is laid as it was, or it would not do what it did for them
+    const path = how === 'sent' ? line : tuck(steady(meet(line, plan.lawn)), plan.lawn);
     sit();
     aside = false;
-    theirs = walked;
-    if (!walked) mine = -1;
-    canvas.setAttribute('aria-label', `A lawn seen from directly above, with a path paved across it ${theirs ? 'where people had worn the grass' : 'where you drew it'}.`);
+    theirs = how === 'walked';
+    sent = how === 'sent';
+    if (!theirs) mine = -1;
+    canvas.setAttribute('aria-label', `A lawn seen from directly above, with a path paved across it ${theirs ? 'where people had worn the grass' : sent ? 'where someone drew it' : 'where you drew it'}.`);
     drawn = toLawn(path, plan.lawn);
     plan.path = path;
     own = own.filter((t) => !onPath(path, t.x, t.y));
@@ -293,6 +299,7 @@ export async function mountPark(root: HTMLElement) {
     scene.plant(all());
     scene.pave(path);
     clear.removeAttribute('data-idle');
+    send.removeAttribute('data-idle');
     waiting = true;
     aim = still.matches ? WEEKS : 0;
     seen = 0;
@@ -528,17 +535,19 @@ export async function mountPark(root: HTMLElement) {
   walked.addEventListener('click', () => {
     const line = history && worn(plan, history, all(), Math.round(aim));
     if (!line) return;
-    if (drawn && !theirs) mine = Math.round(share(history!, WEEKS, 'path') * 100);
+    if (drawn && !theirs && !sent) mine = Math.round(share(history!, WEEKS, 'path') * 100);
     putBy();
-    void open(line, true);
+    void open(line, 'walked');
   });
   clear.addEventListener('click', () => {
     if (ready || stroke) give();
     if (drawn) scene.unpave();
     drawn = null;
-    theirs = waiting = false;
+    theirs = sent = waiting = false;
     mine = -1;
     delete plan.path;
+    send.setAttribute('data-idle', '');
+    if (location.hash) history_.replaceState(null, '', location.pathname + location.search);
     root.removeAttribute('data-laid');
     canvas.setAttribute('aria-label', view_);
     told.textContent = '';
@@ -546,6 +555,30 @@ export async function mountPark(root: HTMLElement) {
     void replant();
     plant.focus();
   });
+
+  // a path can be sent to someone: the link holds the line, and nothing is kept anywhere else
+  let calm = 0;
+  send.addEventListener('click', async () => {
+    const link = `${location.origin}${location.pathname}#${write(plan.path!, plan.lawn)}`;
+    // in the address bar too, for a browser that will not let us copy
+    history_.replaceState(null, '', link);
+    const ok = await navigator.clipboard?.writeText(link).then(() => true, () => false);
+    const text = ok ? 'copied' : 'it’s in the address bar';
+    clearTimeout(calm);
+    send.textContent = text;
+    // a second identical message would not be read out
+    told.textContent = ok ? `link copied${told.textContent === 'link copied' ? '\u00a0' : ''}` : 'the link is in the address bar';
+    calm = window.setTimeout(() => { send.textContent = 'copy link'; }, 2000);
+  });
+  const follow = () => {
+    const line = read(location.hash, plan.lawn);
+    if (!line) return;
+    if (ready || stroke) give();
+    putBy();
+    stage.scrollIntoView({ block: 'center' });
+    void open(line, 'sent');
+  };
+  addEventListener('hashchange', follow);
 
   // ---- the room it is in
   const mood = () => { scene.night = dark.matches ? 1 : 0; wake(); };
@@ -579,6 +612,7 @@ export async function mountPark(root: HTMLElement) {
   label();
   scene.night = dark.matches ? 1 : 0;
   await rebuild(true);
+  follow();
 
   if (import.meta.env.DEV) {
     Object.assign(window, {

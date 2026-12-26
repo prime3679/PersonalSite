@@ -42,14 +42,15 @@ export class Crowd {
   private rnd = random(41);
   private dir: [number, number] = [0, 0];
 
-  constructor(readonly plan: Plan, trees: Tree[], private history: History | null) {
+  constructor(private plan: Plan, trees: Tree[], private history: History | null) {
     this.ground = new Ground(plan, trees);
     this.reset();
   }
 
-  /** new trees or a new past: everyone looks again */
-  retrain(trees: Tree[], history: History | null) {
-    this.ground = new Ground(this.plan, trees);
+  /** new trees, a new path or a new past: everyone looks again */
+  retrain(plan: Plan, trees: Tree[], history: History | null) {
+    this.plan = plan;
+    this.ground = new Ground(plan, trees);
     this.history = history;
     this.stamp = this.stamp.map((r) => r.map(() => -1));
   }

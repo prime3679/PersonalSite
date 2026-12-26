@@ -143,13 +143,15 @@ void main(){
   vec4 g=texture(uGrass,p/uTile+(n1.rg-.5)*.012);
   // turf cut with a spade: the line wanders, and single blades hang over it
   float cut=(n2.b-.5)*.10+(texture(uNoise,p/1.9).b-.5)*.07+(g.g-.5)*.07;
-  float edge=box(p-c, uLawn.zw*.5, uRadius)+cut;
+  float rim=box(p-c, uLawn.zw*.5, uRadius), edge=rim+cut;
   vec2 out_=abs(p-c)-uLawn.zw*.5; float away=out_.x>out_.y?sign(p.x-c.x)*D.x:sign(p.y-c.y)*D.y;
   // a path is the page showing through: the same cut, the same pavement
   vec2 laid=uPaved-texture(uPath,p/uGrid).rg*uReach; float gap=max(laid.x,laid.y)+cut*.7;
   if(max(uPaved.x,uPaved.y)>.02&&gap>edge){ vec2 h=vec2(.2,0.); vec2 to=laid.x>laid.y?vec2(1,0):vec2(0,1);
     vec2 rise=vec2(dot(to,texture(uPath,(p+h)/uGrid).rg-texture(uPath,(p-h)/uGrid).rg), dot(to,texture(uPath,(p+h.yx)/uGrid).rg-texture(uPath,(p-h.yx)/uGrid).rg));
     edge=gap; away=dot(-rise/max(length(rise),1e-4),D)*smoothstep(0.,.02,length(rise)); }
+  // turf does not come to a needle point
+  if(max(uPaved.x,uPaved.y)>.02) edge=max(edge, .28*min(1.,max(uPaved.x,uPaved.y)/.85)+max(laid.x,laid.y)+rim+cut);
   float px=uStage.z/float(textureSize(uShade,0).x);
   float lawn=smoothstep(px*.6,-px*.6,edge);
 

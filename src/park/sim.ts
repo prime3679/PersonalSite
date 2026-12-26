@@ -204,7 +204,7 @@ export interface History {
   weeks: number;
   /** wear, 0..255, week by week from launch */
   data: Uint8Array;
-  /** of everyone who crossed in each week, how many kept mostly to the paving, and how many to the grass */
+  /** of everyone who came in each week, how many used the paving, and how many crossed on the grass instead */
   used: { path: number; grass: number }[];
 }
 
@@ -232,6 +232,13 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
 
   const used: History['used'] = [];
   const { paved } = g;
+  // using a path is walking half of it, however far off it the rest of the way is
+  let laid = 0;
+  if (paved) for (let j = 0; j < fy; j++) for (let i = 0; i < fx; i++) {
+    const { x, y, w, h } = plan.lawn;
+    if (paved[j * fx + i] && i * FINE > x && i * FINE < x + w && j * FINE > y && j * FINE < y + h) laid++;
+  }
+  const half = Math.max(3, (laid * FINE * FINE) / (2 * PAVED) / 2);
 
   for (let week = 1; week <= WEEKS; week++) {
     let onPath = 0;
@@ -282,7 +289,9 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
         }
       }
       // two metres of a corner is not crossing the lawn
-      if ((stone + turf) * step > 2) stone > turf ? onPath++ : onGrass++;
+      if ((stone + turf) * step <= 2) continue;
+      if (stone > turf || stone * step > half) onPath++;
+      else onGrass++;
     }
     used.push({ path: onPath / PER_WEEK, grass: onGrass / PER_WEEK });
     for (let k = 0; k < wear.length; k++) {
@@ -299,8 +308,8 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
 
 /** the share of people doing something around this week. three weeks together, so a few walkers do not swing it */
 export function share({ used }: History, week: number, what: 'path' | 'grass') {
-  const w = Math.max(1, Math.min(WEEKS, Math.round(week)));
-  const near = used.slice(Math.max(0, w - 2), Math.min(WEEKS, w + 1));
+  const from = Math.max(0, Math.min(WEEKS - 3, Math.round(week) - 2));
+  const near = used.slice(from, from + 3);
   return near.reduce((sum, u) => sum + u[what], 0) / near.length;
 }
 
@@ -332,9 +341,9 @@ export function inTheWay(plan: Plan, { nx, ny, data }: History, trees: Tree[]): 
   return at;
 }
 
-/** the line people have worn: of the ways through, the one with the most wear under it. null while the grass is whole */
+/** the line people have worn: of the ways through, the one most of them take. null while the grass is whole */
 export function worn(plan: Plan, { nx, ny, data }: History, trees: Tree[], week: number): Path | null {
-  const g = new Ground({ ...plan, path: undefined }, trees);
+  const g = new Ground(plan, trees);
   const wear = data.subarray(week * nx * ny, (week + 1) * nx * ny);
   const cost = g.cost(wear, TEMPERS[1]!.mind, 1 / 255);
   const dir: [number, number] = [0, 0];
@@ -346,14 +355,18 @@ export function worn(plan: Plan, { nx, ny, data }: History, trees: Tree[], week:
     let y = f.from.y + f.from.h / 2;
     const line: Path = [];
     let sum = 0;
+    let bare = 0;
     for (let s = 0; s < 600 && g.heading(T, x, y, dir) > 0.6; s++) {
-      const v = wear[Math.round(y / FINE) * nx + Math.round(x / FINE)] ?? 0;
+      const k = Math.round(y / FINE) * nx + Math.round(x / FINE);
+      // where they keep to paving there is no wear to see, but it is still the way they go
+      const v = g.paved?.[k] ? 255 : wear[k] ?? 0;
       if (v > 40) line.push([x, y]);
-      sum += v;
+      if (!g.paved?.[k] && v > 40) bare++;
+      sum += v * f.share;
       x += dir[0] * 0.3;
       y += dir[1] * 0.3;
     }
-    if (line.length > 20 && sum > most) { most = sum; best = line; }
+    if (bare > 8 && line.length > 20 && sum > most) { most = sum; best = line; }
   }
   return best;
 }

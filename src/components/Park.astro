@@ -3,7 +3,7 @@
 // grass, trees, people and their shadows, and leaves the rest transparent.
 // without webgl or script the same moment is a still image.
 const narrow = { width: 780, height: 1386 };
-const wide = { width: 1800, height: 1081 };
+const wide = { width: 1800, height: 1051 };
 const stills = [
   { name: 'still-narrow-night', media: '(max-width: 48rem) and (prefers-color-scheme: dark)', ...narrow },
   { name: 'still-night', media: '(prefers-color-scheme: dark)', ...wide },
@@ -18,13 +18,13 @@ const stills = [
       {stills.flatMap(({ name, media, width, height }) => ['avif', 'webp'].map((kind) => (
         <source srcset={`/park/${name}.${kind}`} type={`image/${kind}`} media={media} width={width} height={height} />
       )))}
-      <img src="/park/still.webp" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1081" />
+      <img src="/park/still.webp" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1051" />
     </picture>
     <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above. Over six months, people crossing it wear a path into the grass from corner to corner."></canvas>
     <button type="button" class="park__pen" data-pen hidden aria-label="put down one end of the path. arrow keys move."></button>
   </div>
   <figcaption class="park__bar">
-    <p class="park__answer" data-note>people cross, the grass wears, others follow.</p>
+    <p class="park__answer" data-note>most people here want the far corner.</p>
     <p class="sr-only" role="status" data-told></p>
     <div class="park__controls">
       <button type="button" class="park__play" data-play>
@@ -33,7 +33,7 @@ const stills = [
       </button>
       <label class="park__range">
         <span class="sr-only">time since launch</span>
-        <svg class="park__use" viewBox="0 0 26 100" preserveAspectRatio="none" aria-hidden="true"><path data-use vector-effect="non-scaling-stroke" /></svg>
+        <svg class="park__use" viewBox="0 0 26 100" preserveAspectRatio="none" aria-hidden="true"><path class="is-line" data-use vector-effect="non-scaling-stroke" /><path class="is-area" /></svg>
         <input type="range" min="0" max="26" step="1" value="0" />
       </label>
       <output class="park__week" aria-live="off">launch</output>
@@ -162,6 +162,8 @@ const stills = [
   .park__link:disabled { opacity: .55; cursor: default; text-decoration-color: transparent; }
   /* the ones that come and go are last, so nothing before them moves */
   .park__link[data-idle] { display: none; }
+  /* while drawing there is one thing left to press */
+  [data-ready] .park__link:not([data-draw]) { visibility: hidden; }
   .park__link[data-draw] { min-width: 6.1rem; text-align: start; }
   .park__week { flex: none; width: 5.6em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* the question is at the top of the page. this is where the answer goes */
@@ -181,7 +183,8 @@ const stills = [
     /* only the weeks that have been: no giving away the end */
     clip-path: inset(0 calc(100% - var(--seen) * 100%) 0 0);
   }
-  .park__use path { fill: var(--worn); fill-opacity: .3; }
+  .park__use .is-line { fill: none; stroke: var(--worn); stroke-width: 1.5; }
+  .park__use .is-area { fill: var(--worn); fill-opacity: .2; }
   [data-laid] .park__use { visibility: visible; }
   .park__range input {
     --thumb: 1.125rem;

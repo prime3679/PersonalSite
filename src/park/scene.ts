@@ -265,11 +265,18 @@ export class Scene {
     this.sendPath();
   }
 
-  /** the grass takes it back: `paved[1]` is left for the caller to close */
+  /** put the path aside, to draw another. `paved[1]` is the caller's to close */
   unpave() {
-    this.near.reverse();
+    this.swap();
     this.near[0].fill(REACH);
-    this.paved = [0, this.paved[0]];
+    this.paved[0] = 0;
+    this.sendPath();
+  }
+
+  /** the one put aside comes back, and what was being drawn is left to close */
+  swap() {
+    this.near.reverse();
+    this.paved.reverse();
     this.sendPath();
   }
 

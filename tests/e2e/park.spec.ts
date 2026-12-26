@@ -59,7 +59,7 @@ test.describe('the lawn, live', () => {
 
   test('a path drawn with a mouse is used or not, and people can show where it should have gone', async ({ page }) => {
     await live(page);
-    await expect(answer(page)).toHaveText(/^\d+% now cut across the grass\.$/);
+    await expect(answer(page)).toHaveText(/^\d+% cut across the grass\. where would you put a path\?$/);
     const { x, y, w, h } = await lawn(page);
     // down the left side and along the bottom: nobody's way
     await page.mouse.move(x + w * 0.06, y + 4);
@@ -73,7 +73,7 @@ test.describe('the lawn, live', () => {
 
     const pave = page.getByRole('button', { name: 'pave where they walked' });
     await pave.press('Enter');
-    await expect(answer(page)).toHaveText(/^[6-9]\d% still use the path they chose\.$/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still use the path they chose\. (\d%|nobody) used yours\.$/, { timeout: 20_000 });
     await expect(pave).toBeHidden();
     await expect(page.getByRole('button', { name: 'draw a path' })).toBeFocused();
 
@@ -112,6 +112,40 @@ test.describe('the lawn, live', () => {
     await expect(answer(page)).toHaveText(/\d+% still use your path/, { timeout: 20_000 });
   });
 
+  test('a slip, a change of mind or a new window does not lose the path that is there', async ({ page }) => {
+    await live(page);
+    const { x, y, w, h } = await lawn(page);
+    await page.mouse.move(x + w * 0.04, y + h * 0.06);
+    await page.mouse.down();
+    await page.mouse.move(x + w * 0.96, y + h * 0.95, { steps: 20 });
+    await page.mouse.up();
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still use your path/, { timeout: 20_000 });
+    const before = (await answer(page).textContent())!;
+
+    // too short to be a path
+    await page.mouse.move(x + w * 0.5, y + h * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(x + w * 0.5 + 12, y + h * 0.3, { steps: 3 });
+    await page.mouse.up();
+    await expect(answer(page)).toHaveText(before);
+
+    // the same with the button pressed: it says so, and still has the pen out
+    await page.locator('[data-draw]').click();
+    await page.mouse.move(x + w * 0.5, y + h * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(x + w * 0.5 + 40, y + h * 0.3, { steps: 6 });
+    await page.mouse.up();
+    await expect(answer(page)).toHaveText('too short. go right across.');
+
+    // one end down, then never mind
+    await page.mouse.click(x + w * 0.3, y + h * 0.8);
+    await page.keyboard.press('Escape');
+    await expect(answer(page)).toHaveText(before);
+
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still use your path/, { timeout: 20_000 });
+  });
+
   test('nothing on the canvas gets between a visitor and a link', async ({ page }) => {
     await live(page);
     for (const name of ['Adrian Lumley', 'The honest record', 'Your meetings are a budget line', 'email']) {
@@ -122,6 +156,29 @@ test.describe('the lawn, live', () => {
         return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
       }), name).toBe(true);
     }
+  });
+});
+
+test.describe('the lawn, moving', () => {
+  test.slow();
+
+  test('goes on from where the slider was let go, and waits while a path is drawn', async ({ page }) => {
+    await live(page);
+    const slider = page.getByRole('slider', { name: 'time since launch' });
+    const week = async () => Number(await slider.inputValue());
+    await page.locator('.park__stage').scrollIntoViewIfNeeded();
+    await slider.fill('12');
+    await expect.poll(week, { timeout: 20_000 }).toBeGreaterThan(13);
+
+    // a finger scrolls the page until there is something to draw
+    const touch = () => page.locator('.park__stage').evaluate((node) => getComputedStyle(node).touchAction);
+    expect(await touch()).toBe('auto');
+    await page.locator('[data-draw]').click();
+    expect(await touch()).toBe('none');
+    await page.waitForTimeout(300);
+    const held = await week();
+    await page.waitForTimeout(2500);
+    expect(await week()).toBe(held);
   });
 });
 

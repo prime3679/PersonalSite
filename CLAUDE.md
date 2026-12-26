@@ -23,7 +23,7 @@ For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill 
 - `src/content/blog/` , writing posts, still used as the content collection
 - `src/lib/og-image.ts` and `src/pages/og/` , generated 1200x630 OG cards
 - `src/styles/tokens.css`, `global.css` , tokens, typography, the twelve column grid, reduced-motion rules
-- `src/components/Park.astro` and `src/park/` , the lawn on the homepage: `sim.ts` (who walks where, and the wear it leaves), `crowd.ts` and `figure.ts` (people, dogs, lamps), `layout.ts` (where trees stand), `scene.ts` and `shaders.ts` (WebGL2)
+- `src/components/Park.astro` and `src/park/` , the lawn on the homepage: `sim.ts` (who walks where, the wear it leaves, and how many used the path), `path.ts` (from a drawn line to paving), `crowd.ts` and `figure.ts` (people, dogs, lamps), `layout.ts` (where trees stand), `scene.ts` and `shaders.ts` (WebGL2)
 - `scripts/park/` , how the trees were path traced (Blender), packed, and exported as stills; nothing here runs at build time
 - `public/lab/<slug>/` , self-contained HTML demos and toys
 - `AGENTS.md` , agent-facing current operating guide
@@ -60,6 +60,8 @@ The homepage is one line, one lawn, then the record:
 - no site header, wordmark, or site footer on `/`
 - one lede that names the work (enterprise ai adoption) and asks what people still use six months after launch; currently/past on the line under it, so where he works is in the first screen at every width; the featured essay with date and dek beside it; the lawn; then writing, lab, and the four footer links
 - the lawn answers the question: the planned way goes around, people cut across, and over 26 weeks the grass wears into a path. the path is computed, never drawn. do not hard-code where it goes (`src/park/sim.test.ts` holds this)
+- a visitor can draw a path and see who still uses it at six months, or pave where people walked. the paving is the page showing through the grass, never a texture. every figure on the line under the lawn is measured from the simulation on screen (`share()` in `sim.ts`), and `a simulation` stays beside it (`src/park/path.test.ts` holds this)
+- a finger draws only after `draw a path` is pressed; until then the lawn scrolls like the rest of the page. two taps, or the arrow keys and enter, do the same job as a drag
 - nothing may hang over the caption or the controls: trees stay off the lower right of the lawn
 - every light in the scene comes from one sun vector (`SUN` in `src/park/shaders.ts`, the same angles as `scripts/park/tree.py`)
 - without WebGL2, without script, or if a file fails, the same moment shows as a still. reduced motion opens at six months, holding still

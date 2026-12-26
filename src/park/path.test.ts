@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Crowd } from './crowd';
 import { plan as lay, planted, type Path } from './layout';
-import { across, even, fromLawn, lengthOf, meet, steady, toLawn } from './path';
+import { across, even, fromLawn, lengthOf, meet, steady, toLawn, tuck } from './path';
 import { inTheWay, onPath, share, simulate, WEEKS, worn } from './sim';
 
 const lawns = { wide: lay(60, 23, 2.1, 2.8), phone: lay(25, 35.7, 1.3, 2.3) };
@@ -34,6 +35,15 @@ describe('a drawn line', () => {
     expect((by - ay) / (bx - ax)).toBeCloseTo(-6 / 20);
   });
 
+  it('leaves no ribbon of turf along an edge, and lets a line cross one', () => {
+    const { x, y, w, h } = lawn;
+    const along = tuck(even([[x + 5, y - 1], [x + 5, y + h - 1.7], [x + w + 1, y + h - 1.7]], 0.5), lawn);
+    const gaps = along.filter(([a]) => a > x + 12 && a < x + w - 6).map(([, b]) => y + h - b);
+    expect(Math.max(...gaps)).toBeLessThan(0.85);
+    const through = tuck(even([[x - 1, y - 1], [x + w + 1, y + h + 1]], 0.5), lawn);
+    through.forEach(([a, b]) => expect(Math.abs((b - y) / h - (a - x) / w)).toBeLessThan(0.05));
+  });
+
   it('counts only what is on the lawn, and survives a change of window', () => {
     expect(across([[lawn.x - 10, lawn.y + 5], [lawn.x + 10, lawn.y + 5]], lawn)).toBeCloseTo(10, 0);
     const line: Path = [[lawn.x + 3, lawn.y + 2], [lawn.x + 9, lawn.y + 7]];
@@ -55,6 +65,34 @@ describe.each(Object.entries(lawns))('what people still use, %s lawn', (_, p) =>
   it('is a path that goes where they are going', () => {
     expect(corners.path).toBeGreaterThan(0.7);
     expect(corners.grass).toBeLessThan(0.2);
+  });
+
+  it('is a path that covers half the way, wherever exactly it lies', () => {
+    for (const by of [0, 0.02]) {
+      const part = six(draw(p, [[0.03 + by, 0.03], [0.45 + by, 0.45]]));
+      expect(part.path).toBeGreaterThan(0.7);
+    }
+  });
+
+  it('is what the people on screen are walking on', () => {
+    const crowd = new Crowd(p, p.trees, null);
+    crowd.settle(0);
+    const { plan, history } = corners;
+    crowd.retrain(plan, p.trees, history);
+    crowd.settle(WEEKS);
+    let on = 0;
+    let all = 0;
+    for (let k = 0; k < 900; k++) {
+      crowd.step(0.2, WEEKS);
+      for (const w of crowd.walkers) {
+        const { lawn } = p;
+        if (w.x < lawn.x || w.x > lawn.x + lawn.w || w.y < lawn.y || w.y > lawn.y + lawn.h) continue;
+        all++;
+        // or beside whoever they came with
+        if (plan.path!.some(([x, y]) => Math.hypot(x - w.x, y - w.y) < 1.6)) on++;
+      }
+    }
+    expect(on / all).toBeGreaterThan(0.7);
   });
 
   it('is not a path that goes round', () => {

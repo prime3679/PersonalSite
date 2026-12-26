@@ -1,5 +1,5 @@
 // A path someone draws: from a wobbly hand to a line you could pave.
-import type { Path, Rect } from './layout';
+import { PAVED, type Path, type Rect } from './layout';
 
 type Point = [number, number];
 const { hypot, max, min } = Math;
@@ -31,6 +31,28 @@ export function even(path: Path, step: number): Path {
   }
   out.push(path.at(-1)!);
   return out;
+}
+
+/** a line that runs beside the edge is laid at the edge: nobody mows a ribbon of grass */
+export function tuck(path: Path, lawn: Rect, ribbon = 1.05): Path {
+  const p = path.map((q): Point => [...q]);
+  for (const [axis, edge, inward] of [[0, lawn.x, 1], [0, lawn.x + lawn.w, -1], [1, lawn.y, 1], [1, lawn.y + lawn.h, -1]] as const) {
+    let from = -1;
+    let last = -1;
+    const lay = () => {
+      // coming in or going out through the edge is not running beside it
+      const drift = from < 0 ? 0 : Math.abs(p[last]![axis] - p[from]![axis]) / (last - from || 1);
+      if (from >= 0 && last - from >= 10 && drift < 0.09) for (let i = from; i <= last; i++) p[i]![axis] = edge + inward * PAVED * 0.7;
+      from = -1;
+    };
+    p.forEach((q, i) => {
+      const gap = (q[axis] - edge) * inward;
+      if (gap > -PAVED && gap < PAVED + ribbon) { if (from < 0) from = i; last = i; }
+      else if (from >= 0 && i - last > 8) lay();
+    });
+    lay();
+  }
+  return steady(p, 0.5, 4);
 }
 
 /** takes the shake out of a hand and leaves the corners it meant */

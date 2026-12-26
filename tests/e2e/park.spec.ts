@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
 // the lawn on the homepage. it is drawn with webgl2, which a test machine may
 // not have, so the live tests skip there; the still is tested everywhere.
@@ -44,6 +45,18 @@ test.describe('the lawn, live', () => {
     await expect(plant).toBeEnabled();
     await expect(plant).toBeFocused();
   });
+
+  // an empty canvas says it is live too, so look at what is on the screen
+  for (const [width, height] of [[1280, 800], [390, 844]] as const) {
+    test(`there is grass on the screen when nothing moves, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await live(page);
+      await page.locator('.park__stage').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1500);
+      const { channels } = await sharp(await page.locator('.park__stage').screenshot()).stats();
+      expect(channels[1]!.mean - channels[2]!.mean, 'green over blue').toBeGreaterThan(25);
+    });
+  }
 
   const answer = (page: Page) => page.locator('.park__answer');
   const lawn = async (page: Page) => {

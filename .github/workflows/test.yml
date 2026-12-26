@@ -69,6 +69,8 @@ jobs:
           - { part: pages 1, run: npx playwright test --project=chromium --project=mobile-chrome --grep-invert park.spec --shard=1/3 }
           - { part: pages 2, run: npx playwright test --project=chromium --project=mobile-chrome --grep-invert park.spec --shard=2/3 }
           - { part: pages 3, run: npx playwright test --project=chromium --project=mobile-chrome --grep-invert park.spec --shard=3/3 }
+          - { part: safari, browser: webkit, run: npx playwright test --project=webkit park.spec homepage.spec writing.spec }
+          - { part: firefox, browser: firefox, run: npx playwright test --project=firefox park.spec homepage.spec writing.spec }
           - { part: phone widths, run: npm run build && node .hermes/verifiers/mobile-homepage.mjs }
     steps:
       - name: Checkout
@@ -83,8 +85,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright (chromium)
-        run: npx playwright install --with-deps --only-shell chromium
+      - name: Install the browser
+        run: npx playwright install --with-deps --only-shell ${{ matrix.browser || 'chromium' }}
 
       - name: Run
         run: ${{ matrix.run }}

@@ -23,9 +23,11 @@ export default defineConfig({
       use: { ...devices['Desktop Firefox'] },
       testIgnore: '**/mobile/**',
     },
+    // the site asks for https everywhere (upgrade-insecure-requests), and safari
+    // takes that to mean localhost too, where there is none. so not here.
     {
       name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
+      use: { ...devices['Desktop Safari'], bypassCSP: true },
       testIgnore: '**/mobile/**',
     },
     // Touch viewports run only the mobile specs: the 320 to 414px width
@@ -37,7 +39,7 @@ export default defineConfig({
     },
     {
       name: 'mobile-safari',
-      use: { ...devices['iPhone 13'] },
+      use: { ...devices['iPhone 13'], bypassCSP: true },
       testMatch: '**/mobile/**',
     },
   ],

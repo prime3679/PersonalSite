@@ -102,6 +102,8 @@ export async function mountPark(root: HTMLElement) {
 
   // ---- the simulation, off the main thread
   const worker = new SimWorker();
+  // without it nothing here can be answered
+  worker.addEventListener('error', () => root.setAttribute('data-park', 'still'));
   let asked = 0;
   /** null when a newer question overtook this one */
   const ask = () => new Promise<History | null>((done) => {
@@ -599,11 +601,13 @@ export async function mountPark(root: HTMLElement) {
   new IntersectionObserver((seen) => {
     watched ||= seen.at(-1)!.isIntersecting;
   }, { threshold: 0.35 }).observe(stage);
-  let width = stage.clientWidth;
+  let { clientWidth: width, clientHeight: height } = stage;
   let wait = 0;
   new ResizeObserver(() => {
-    if (stage.clientWidth === width) return;
-    width = stage.clientWidth;
+    // once it is a still picture it stays one
+    if (root.getAttribute('data-park') === 'still') return clearTimeout(wait);
+    if (stage.clientWidth === width && stage.clientHeight === height) return;
+    ({ clientWidth: width, clientHeight: height } = stage);
     clearTimeout(wait);
     wait = window.setTimeout(() => void rebuild(true), 160);
   }).observe(stage);

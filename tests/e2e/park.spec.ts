@@ -81,6 +81,16 @@ test.describe('the lawn, live', () => {
     await expect(answer(page)).toHaveText(/^most go corner to corner/, { timeout: 20_000 });
   });
 
+  test('a window made taller or shorter gets a lawn that fits it, not a stretched one', async ({ page }) => {
+    await live(page);
+    const shape = () => page.locator('.park__canvas').evaluate((c: HTMLCanvasElement) => (c.width / c.height) / (c.offsetWidth / c.offsetHeight));
+    expect(await shape()).toBeCloseTo(1, 1);
+    const was = (await page.locator('[data-stage]').boundingBox())!.height;
+    await page.setViewportSize({ width: 1280, height: 1080 });
+    expect((await page.locator('[data-stage]').boundingBox())!.height).toBeGreaterThan(was * 1.3);
+    await expect.poll(shape, { timeout: 20_000 }).toBeCloseTo(1, 1);
+  });
+
   test('a path can be sent as a link, and opens already laid', async ({ page, context }) => {
     // corner to corner, where most people are going
     await page.goto('/#path=0,0,1000,1000');
@@ -260,4 +270,17 @@ test('the lawn says whose work it is based on', async ({ page }) => {
   const credit = page.locator('.park__credit');
   await expect(credit).toHaveText(/^a simulation after Helbing, Keltsch and Molnár, 1997$/);
   await expect(credit.getByRole('link')).toHaveAttribute('href', 'https://arxiv.org/abs/cond-mat/9805158');
+});
+
+test('the lawn is a still picture when the simulation cannot load', async ({ page }) => {
+  let refused = 0;
+  await page.route(/sim\.worker/, (route) => { refused += 1; return route.abort(); });
+  await page.goto('/');
+  await expect(park(page)).toHaveAttribute('data-park', 'still', { timeout: 20_000 });
+  await expect(page.locator('.park__still img')).toBeVisible();
+  // a new window size must not bring the dead lawn back
+  await page.setViewportSize({ width: 1100, height: 1000 });
+  await page.waitForTimeout(600);
+  await expect(park(page)).toHaveAttribute('data-park', 'still');
+  test.skip(!refused, 'no webgl2 on this machine, so it was never asked for');
 });

@@ -15,11 +15,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  checks:
     # pinned: ubuntu-latest moved to 26.04, which playwright 1.58 cannot
     # install chromium on. return to ubuntu-latest once playwright supports it.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,20 +51,68 @@ jobs:
       - name: Canonical links
         run: node .hermes/verifiers/canonical-links.mjs
 
-      - name: Install Playwright (chromium)
-        run: npx playwright install --with-deps chromium
+  # the same browser tests as one long run, each part on its own machine. the
+  # lawn is drawn in software here, so it is slow, and two of them on one
+  # machine would slow each other down. --grep and --grep-invert take the same
+  # word, so a new test always lands in exactly one part.
+  browser:
+    name: browser (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: lawn 1, run: npx playwright test --project=chromium --project=mobile-chrome --grep park.spec --shard=1/3 }
+          - { part: lawn 2, run: npx playwright test --project=chromium --project=mobile-chrome --grep park.spec --shard=2/3 }
+          - { part: lawn 3, run: npx playwright test --project=chromium --project=mobile-chrome --grep park.spec --shard=3/3 }
+          - { part: pages 1, run: npx playwright test --project=chromium --project=mobile-chrome --grep-invert park.spec --shard=1/3 }
+          - { part: pages 2, run: npx playwright test --project=chromium --project=mobile-chrome --grep-invert park.spec --shard=2/3 }
+          - { part: pages 3, run: npx playwright test --project=chromium --project=mobile-chrome --grep-invert park.spec --shard=3/3 }
+          # safari's engine and firefox, on what differs between browsers. drawing with
+          # no graphics card is slow in both, so the rest of the lawn stays above
+          - { part: safari lawn, browser: webkit, run: npx playwright test --project=webkit park.spec -g 'grass on the screen|holds still|still picture|from the keyboard|come back the same' }
+          - { part: safari pages, browser: webkit, run: npx playwright test --project=webkit e2e/homepage e2e/writing e2e/lab e2e/fork }
+          - { part: firefox lawn, browser: firefox, run: xvfb-run -a npx playwright test --headed --project=firefox park.spec -g 'grass on the screen|holds still|still picture|from the keyboard|come back the same' }
+          - { part: firefox pages, browser: firefox, run: npx playwright test --project=firefox e2e/homepage e2e/writing e2e/lab e2e/fork }
+          - { part: phone widths, run: npm run build && node .hermes/verifiers/mobile-homepage.mjs }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      # Desktop + mobile projects share the chromium binary, so both run cheaply.
-      - name: E2E tests
-        run: npx playwright test --project=chromium --project=mobile-chrome
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-      - name: Mobile homepage verifier
-        run: node .hermes/verifiers/mobile-homepage.mjs
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.browser || '--only-shell chromium' }}
+
+      - name: Run
+        run: ${{ matrix.run }}
 
       - name: Upload report on failure
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report ${{ matrix.part }}
           path: playwright-report/
+          if-no-files-found: ignore
           retention-days: 7
+
+  # one result to look at: green only if every part above is
+  test:
+    needs: [checks, browser]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every part passed
+        run: |
+          echo "checks: ${{ needs.checks.result }}, browser: ${{ needs.browser.result }}"
+          test "${{ needs.checks.result }}" = success
+          test "${{ needs.browser.result }}" = success

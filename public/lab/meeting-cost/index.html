@@ -21,7 +21,7 @@
     --border: #222;
     --text: #fff;
     --text-dim: #999;
-    --text-muted: #555;
+    --text-muted: #8a8a8a;
     --green: #22c55e;
   }
 
@@ -114,7 +114,7 @@
   }
   .tier-salary {
     font-size: 13px;
-    color: #777;
+    color: #8a8a8a;
     margin-top: 2px;
   }
 
@@ -393,7 +393,7 @@
 </head>
 <body>
 
-<div class="app">
+<main class="app">
 
   <!-- SETUP -->
   <div id="setup" class="screen active">
@@ -473,7 +473,7 @@
     </div>
   </div>
 
-</div>
+</main>
 
 <script>
 // ─── CONFIG ────────────────────────────────
@@ -574,10 +574,10 @@ function buildPresetSelector() {
       white-space: nowrap;
     `;
     btn.addEventListener("click", () => {
+      if (key === currentPreset) return;
+      // every preset has the same five levels, so the people already in the room stay in it
       currentPreset = key;
       TIERS = PRESETS[key].tiers;
-      // Reset counts for new tier set
-      TIERS.forEach(t => counts[t.id] = 0);
       buildPresetSelector();
       buildTiers();
       updatePreview();
@@ -743,30 +743,37 @@ const resultPerPersonEl = document.getElementById("resultPerPerson");
 const copyBtn = document.getElementById("copyBtn");
 const resetBtn = document.getElementById("resetBtn");
 
-function showResults() {
+// what is shown is what gets copied
+function results() {
   const minutes = finalDuration / 60;
-  const perMin = minutes > 0 ? finalCost / minutes : 0;
-  const perPerson = totalPeople > 0 ? finalCost / totalPeople : 0;
-  const verdict = getMessageForCost(finalCost);
+  return {
+    total: "$" + formatCost(finalCost),
+    duration: formatTime(finalDuration),
+    perMin: "$" + (minutes > 0 ? finalCost / minutes : 0).toFixed(2),
+    verdict: getMessageForCost(finalCost).text,
+  };
+}
 
-  resultTotalEl.textContent = "$" + formatCost(finalCost);
-  resultVerdictEl.textContent = verdict.text;
-  resultDurationEl.textContent = formatTime(finalDuration);
+function showResults() {
+  const { total, duration, perMin, verdict } = results();
+  const perPerson = totalPeople > 0 ? finalCost / totalPeople : 0;
+
+  resultTotalEl.textContent = total;
+  resultVerdictEl.textContent = verdict;
+  resultDurationEl.textContent = duration;
   resultAttendeesEl.textContent = totalPeople;
-  resultPerMinEl.textContent = "$" + perMin.toFixed(2);
+  resultPerMinEl.textContent = perMin;
   resultPerPersonEl.textContent = "$" + perPerson.toFixed(2);
   showScreen("results");
 }
 
 copyBtn.addEventListener("click", () => {
-  const minutes = Math.round(finalDuration / 60);
-  const perMin = minutes > 0 ? finalCost / minutes : 0;
-  const verdict = getMessageForCost(finalCost);
+  const { total, duration, perMin, verdict } = results();
   const text = [
     "Meeting Price Tag",
-    "\uD83D\uDCB8 $" + formatCost(finalCost) + " | " + minutes + "min | " + totalPeople + " people",
-    "\uD83D\uDCCA $" + perMin.toFixed(2) + "/min",
-    verdict.text,
+    "\uD83D\uDCB8 " + total + " | " + duration + " | " + totalPeople + (totalPeople === 1 ? " person" : " people"),
+    "\uD83D\uDCCA " + perMin + "/min",
+    verdict,
     "adrianlumley.co/lab/meeting-cost",
   ].join("\n");
 

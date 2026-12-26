@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageIntro from '../components/PageIntro.astro';
+import PageTree from '../components/PageTree.astro';
 
 // Formspree redirects here after a successful submit; ?sent=1 shows the note.
 const returnUrl = new URL('/contact/?sent=1', Astro.site).href;
@@ -9,7 +10,10 @@ const returnUrl = new URL('/contact/?sent=1', Astro.site).href;
 <Base title="Contact" description="get in touch with adrian lumley: product leader and builder.">
   <PageIntro title="contact" standfirst="what are you working on, and where are you stuck? a few lines are plenty. this goes straight to my inbox." />
 
-  <p id="form-success" hidden class="measure mb-8" role="status">message sent, thanks for reaching out. i'll get back to you soon.</p>
+  <PageTree name="cherry" />
+
+  <div class="page-body">
+  <p id="form-success" hidden class="measure mb-8" role="status">message sent, thanks for reaching out. i’ll get back to you soon.</p>
 
   <form action="https://formspree.io/f/xjgewgoq" method="POST" class="content-stack">
     <input type="text" name="_gotcha" style="display:none" />
@@ -28,6 +32,7 @@ const returnUrl = new URL('/contact/?sent=1', Astro.site).href;
     </div>
     <div><button type="submit" class="button">send message</button></div>
   </form>
+  </div>
 
 </Base>
 

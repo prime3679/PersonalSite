@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { siteMetadata } from '../data/siteMetadata';
 import PageIntro from '../components/PageIntro.astro';
+import PageTree from '../components/PageTree.astro';
 import { currentRole, pastRoles } from '../data/career';
 
 const goodreads = 'https://www.goodreads.com/user/show/149439647-adrian-lumley';
@@ -12,21 +13,27 @@ const work = [currentRole, ...pastRoles];
 <Base title="About" description={siteMetadata.personDescription}>
   <PageIntro title="about" standfirst={`I’m Adrian Lumley, a product director at ${currentRole.company} in ${siteMetadata.city}.`} />
 
-  <div class="content-stack">
-    <p>at SiriusXM, i cared about the moment you parked the car. would you pick up the show on your phone, or was that it for the day?</p>
-    <p>now i work on enterprise AI adoption. when the pilot ends and the reminders stop, who keeps using the tool?</p>
-    <p>sometimes i just want to know <a href="/lab/meeting-cost/">how much this meeting costs</a>.</p>
+  <PageTree name="maple" />
+
+  <div class="page-body">
+    <div class="content-stack">
+      <p>at SiriusXM, i cared about the moment you parked the car. would you pick up the show on your phone, or was that it for the day?</p>
+      <p>now i work on enterprise AI adoption. when the pilot ends and the reminders stop, who keeps using the tool?</p>
+      <p>sometimes i just want to know <a href="/lab/meeting-cost/">how much this meeting costs</a>.</p>
+    </div>
   </div>
 
-  <section class="mt-12" aria-labelledby="conversation-h">
+  <section class="band" aria-labelledby="conversation-h">
     <h2 id="conversation-h" class="label">compare notes</h2>
-    <p class="measure mt-2">{siteMetadata.conversation}</p>
-    <p class="links mt-2"><a href="/contact/">email me</a> · <a href={siteMetadata.social[0]}>LinkedIn</a> · <a href={siteMetadata.social[1]}>GitHub</a></p>
+    <div class="content-stack">
+      <p>{siteMetadata.conversation}</p>
+      <p class="links"><a href="/contact/">email me</a> · <a href={siteMetadata.social[0]}>LinkedIn</a> · <a href={siteMetadata.social[1]}>GitHub</a></p>
+    </div>
   </section>
 
-  <section id="work" class="mt-12 scroll-mt-8" aria-labelledby="work-h">
+  <section id="work" class="band scroll-mt-8" aria-labelledby="work-h">
     <h2 id="work-h" class="label">work</h2>
-    <dl class="rows rows--loose mt-2">
+    <dl class="rows rows--loose">
       {work.map((role) => (
         <div class="row" id={role.id}>
           <dt class="row__key">{role.company}</dt>
@@ -36,9 +43,9 @@ const work = [currentRole, ...pastRoles];
     </dl>
   </section>
 
-  <section class="mt-12" aria-labelledby="off-clock-h">
+  <section class="band" aria-labelledby="off-clock-h">
     <h2 id="off-clock-h" class="label">off the clock</h2>
-    <ul class="list-plain links mt-2">
+    <ul class="list-plain links">
       <li>Muay Thai and jiu-jitsu. still getting hit. still showing up.</li>
       <li>reading Brandon Sanderson, Viet Thanh Nguyen, and Patty Wipfler. <a href={goodreads} target="_blank" rel="noopener noreferrer">Goodreads</a></li>
       <li>building small things for my family. i also like to <a href="/lab/ink-field/">spill ink</a>.</li>

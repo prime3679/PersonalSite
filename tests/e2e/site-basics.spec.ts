@@ -55,7 +55,7 @@ test('scrubbed pages are gone, not redirected', async ({ page }) => {
 test('a 404 is a page, not a null body', async ({ page }) => {
   const response = await page.goto('/this-route-does-not-exist/');
   expect(response!.status()).toBe(404);
-  await expect(page.locator('main h1')).toHaveText('lost the signal');
+  await expect(page.locator('main h1')).toHaveText('no path here');
   await expect(page.locator('main a[href="/"]')).toBeVisible();
 });
 

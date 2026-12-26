@@ -26,7 +26,7 @@ test.describe('mobile homepage record', () => {
       expect(scrollWidth).toBeLessThanOrEqual(width);
 
       // every record link stays tappable at 44px without inflating the rows
-      const recordLinks = page.locator('main .record a');
+      const recordLinks = page.locator('main [data-record] a');
       const recordLinkCount = await recordLinks.count();
       expect(recordLinkCount).toBeGreaterThan(5);
       for (let i = 0; i < recordLinkCount; i += 1) {
@@ -41,7 +41,7 @@ test.describe('mobile homepage record', () => {
   }
 });
 
-test('mobile: tag chips keep a 44px tap target without growing the pill', async ({ page }) => {
+test('mobile: tag filters are 44px tap targets that never overlap', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto('/writing/');
 
@@ -51,14 +51,22 @@ test('mobile: tag chips keep a 44px tap target without growing the pill', async 
   for (let i = 0; i < count; i += 1) {
     const target = await chips.nth(i).evaluate((chip) => {
       const box = chip.getBoundingClientRect();
-      const reach = (y: number) => document.elementFromPoint(box.left + box.width / 2, y) === chip;
-      // the tap target runs past the visible pill above and below
-      const centre = box.top + box.height / 2;
-      return { width: box.width, pill: box.height, above: reach(centre - 21), below: reach(centre + 21) };
+      const hit = (x: number) => document.elementFromPoint(x, box.top + box.height / 2) === chip;
+      return { width: box.width, height: box.height, clear: hit(box.left + 2) && hit(box.right - 2) };
     });
     expect(target.width).toBeGreaterThanOrEqual(44);
-    expect(target.pill).toBeLessThan(44);
-    expect(target.above && target.below, `chip ${i} tap target`).toBe(true);
+    expect(target.height + subpixelTolerance).toBeGreaterThanOrEqual(44);
+    expect(target.clear, `chip ${i} keeps its whole tap target`).toBe(true);
+  }
+});
+
+test('mobile: the lawn has its controls within reach, all of them tappable', async ({ page }) => {
+  for (const width of targetWidths) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    for (const control of await page.locator('.park__controls button:not([hidden]), .park__controls input').all()) await expectTapTarget(control);
+    const range = (await page.locator('.park__controls input').boundingBox())!;
+    expect(range.width, `slider at ${width}`).toBeGreaterThan(110);
   }
 });
 

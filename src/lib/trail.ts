@@ -16,25 +16,27 @@ export class Trail {
 
   /**
    * `seconds` with parts `from`..`to` on screen. people read a little above the
-   * middle of it, so that is where most of the time goes
+   * middle of it, so that is where most of the time goes. `sure` is false once the end is on
+   * screen: people stop scrolling there, so where they are is anyone's guess
    */
-  stay(seconds: number, from: number, to: number, screen: number) {
+  stay(seconds: number, from: number, to: number, screen: number, sure = true) {
     const a = Math.max(0, Math.floor(from));
     const b = Math.min(this.parts - 1, Math.ceil(to));
-    const eye = from + screen * 0.42;
+    const eye = from + screen * EYE;
     const spread = screen * 0.17;
     let sum = 0;
     const near = (i: number) => Math.exp(-(((i - Math.max(a, Math.min(b, eye))) / spread) ** 2) / 2);
     for (let i = a; i <= b; i++) sum += near(i);
     for (let i = 0; i < this.parts; i++) {
       const t = i >= a && i <= b && sum ? (seconds * near(i)) / sum : 0;
-      this.spent[i]! += t;
+      if (sure) this.spent[i]! += t;
       const w = this.wear[i]!;
       // bare ground is slow to come back, a few steps are soon gone
       this.wear[i] = Math.max(0, w + (1 - w) * (1 - Math.exp((-t / this.usual) * WEARING)) - seconds * REGROWTH * w * (1 - 0.8 * w));
     }
   }
 }
+const EYE = 0.42;
 const WEARING = 0.5;
 const REGROWTH = 0.0015;
 
@@ -77,7 +79,7 @@ export function mount(prose: HTMLElement, canvas: HTMLCanvasElement, said: HTMLE
   let height = 0;
   let touched = performance.now();
   let last = 0;
-  let told = false;
+  let ending = false;
 
   const words = prose.textContent!.trim().split(/\s+/).length;
   let k = 1;
@@ -140,7 +142,9 @@ export function mount(prose: HTMLElement, canvas: HTMLCanvasElement, said: HTMLE
 
   const tell = () => {
     const box = prose.getBoundingClientRect();
-    const parts = blocks.map((p) => {
+    // only what has been read by now: the rest would look like something hurried past
+    const read = blocks.filter((p) => p.getBoundingClientRect().bottom < innerHeight * EYE);
+    const parts = read.map((p) => {
       const at = p.getBoundingClientRect();
       const a = Math.floor((at.top - box.top) / PART);
       const b = Math.ceil((at.bottom - box.top) / PART);
@@ -148,13 +152,12 @@ export function mount(prose: HTMLElement, canvas: HTMLCanvasElement, said: HTMLE
       return { beside, words: p.textContent!.trim().split(/\s+/).length, seconds: trail.spent.slice(a, b).reduce((n, v) => n + v, 0) };
     });
     const i = longest(parts);
-    if (i === null) return;
-    const p = blocks[i]!;
+    if (i === null) return said.replaceChildren();
+    const p = read[i]!;
     const words = p.textContent!.trim().split(/\s+/);
     p.id ||= `p${i + 1}`;
     const link = Object.assign(document.createElement('a'), { href: `#${p.id}`, textContent: `“${words.slice(0, 6).join(' ').replace(/[.,;:?!]+$/, '')}${words.length > 6 ? '…' : ''}”` });
-    said.replaceChildren('you stayed longest at ', link, '. nothing is saved or sent.');
-    told = true;
+    said.replaceChildren('up to here you stayed longest at ', link, '. nothing is saved or sent.');
   };
 
   const tick = () => {
@@ -164,10 +167,12 @@ export function mount(prose: HTMLElement, canvas: HTMLCanvasElement, said: HTMLE
     if (document.hidden || now - touched > IDLE * 1000) return;
     const box = prose.getBoundingClientRect();
     if (box.bottom < 0 || box.top > innerHeight) return;
-    trail.stay(gap, -box.top / PART, (innerHeight - box.top) / PART, innerHeight / PART);
+    const end = box.bottom < innerHeight * 1.1;
+    trail.stay(gap, -box.top / PART, (innerHeight - box.top) / PART, innerHeight / PART, !end);
     draw(-box.top, innerHeight - box.top);
     // said just before it comes into view, so nothing moves under the reader
-    if (!told && box.bottom < innerHeight * 1.1) tell();
+    if (end && !ending) tell();
+    ending = end;
   };
 
   for (const e of ['scroll', 'pointermove', 'pointerdown', 'keydown', 'touchmove']) addEventListener(e, () => { touched = performance.now(); }, { passive: true });

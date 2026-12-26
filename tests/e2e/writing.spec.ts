@@ -139,7 +139,7 @@ test('writing: the margin wears where an essay is read, and nothing is kept', as
   }
   expect(await earth()).toBeGreaterThan(500);
   const said = page.locator('[data-stayed]');
-  await expect(said).toHaveText('you stayed longest at “Advice I can ignore. Advice is…”. nothing is saved or sent.');
+  await expect(said).toHaveText('up to here you stayed longest at “Advice I can ignore. Advice is…”. nothing is saved or sent.');
   await said.getByRole('link').click();
   await expect(page.locator('.prose p').nth(6)).toBeInViewport();
 
@@ -147,6 +147,23 @@ test('writing: the margin wears where an essay is read, and nothing is kept', as
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
   expect(await context.cookies()).toEqual([]);
 });
+
+for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+  test(`writing: a steady reader is not told they stopped somewhere, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    for (const slug of ['the-honest-record', 'meeting-cost']) {
+      await page.goto(`/writing/${slug}/`);
+      const end = await page.locator('.prose').evaluate((p) => p.getBoundingClientRect().bottom + scrollY - innerHeight * 0.9);
+      // then the last screen, read without scrolling
+      for (let y = 0; y < end + 60; y += 60) {
+        await page.evaluate((to) => window.scrollTo(0, to), Math.min(y, end));
+        await page.clock.runFor(y < end ? 3000 : 20_000);
+      }
+      await expect(page.locator('[data-stayed]'), slug).toBeEmpty();
+    }
+  });
+}
 
 test('writing: someone who scrolls past is told nothing', async ({ page }) => {
   await page.goto('/writing/the-honest-record/');

@@ -20,6 +20,13 @@ describe('the margin of an essay', () => {
     expect(trail.wear.every((w) => w >= 0 && w <= 1)).toBe(true);
   });
 
+  it('wears but keeps no count once the end is on screen, where nobody scrolls', () => {
+    const trail = new Trail(400, 0.4);
+    trail.stay(20, 280, 400, 120, false);
+    expect(trail.wear[330]).toBeGreaterThan(0);
+    expect(trail.spent.every((s) => s === 0)).toBe(true);
+  });
+
   it('grows back slowly', () => {
     const trail = new Trail(400, 0.4);
     trail.stay(20, 0, 120, 120);

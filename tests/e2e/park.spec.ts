@@ -73,6 +73,8 @@ test.describe('the lawn, live', () => {
 
   test('an address that holds a path keeps up with the lawn, so a refresh brings back the last one', async ({ page }) => {
     await page.goto('/#path=0,50,1000,950');
+    await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+    test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
     await expect(answer(page)).toHaveText(/this path/, { timeout: 20_000 });
     await drag(page, [[0, 0.95], [0.5, 0.6], [1, 0.05]]);
     const mine = await settled(page);

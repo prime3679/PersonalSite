@@ -4,8 +4,14 @@ import { mkdirSync, readdirSync, statSync } from 'node:fs';
 const [, , from, to, q = '46'] = process.argv;
 mkdirSync(to, { recursive: true });
 const quality = Number(q);
-const grey = (name, quality) =>
-  sharp(`${from}/${name}.png`).toColourspace('b-w').avif({ quality, effort: 6 }).toFile(`${to}/${name}.avif`);
+// avif for nearly everyone, in the profile every decoder reads. webp for the rest
+const grey = (name, quality) => {
+  const data = sharp(`${from}/${name}.png`).toColourspace('b-w');
+  return Promise.all([
+    data.clone().avif({ quality, effort: 6, chromaSubsampling: '4:2:0' }).toFile(`${to}/${name}.avif`),
+    data.clone().webp({ quality: quality + 26, effort: 6 }).toFile(`${to}/${name}.webp`),
+  ]);
+};
 await Promise.all([
   grey('light', quality),
   grey('alpha', quality),

@@ -19,8 +19,9 @@ const TREES = {
 };
 const png = (url) => Buffer.from(url.split(',')[1], 'base64');
 const save = async (name, buf, quality) => {
-  const out = await sharp(buf).avif({ quality, effort: 6 }).toFile(`public/park/${name}.avif`);
-  console.log(name, out.width, out.height, Math.round(out.size / 1024) + ' KB');
+  const out = await sharp(buf).avif({ quality, effort: 6, chromaSubsampling: '4:2:0' }).toFile(`public/park/${name}.avif`);
+  const old = await sharp(buf).webp({ quality: quality + 26, effort: 6 }).toFile(`public/park/${name}.webp`);
+  console.log(name, out.width, out.height, Math.round(out.size / 1024) + ' KB avif', Math.round(old.size / 1024) + ' KB webp');
 };
 
 await Promise.all(['light', 'dark'].map(async (mode) => {

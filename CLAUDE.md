@@ -19,6 +19,7 @@ For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill 
 - `src/data/siteMetadata.ts` , title, description, social links, OG defaults
 - `src/lib/content.ts` , canonical collection queries and route path helpers
 - `src/lib/format.ts` , shared date formatting
+- `src/lib/curl.ts` , straight quotes to curly, for essays written as html and for titles and descriptions
 - `src/content/blog/` , writing posts, still used as the content collection
 - `src/lib/og-image.ts` and `src/pages/og/` , generated 1200x630 OG cards
 - `src/styles/tokens.css`, `global.css` , tokens, typography, the twelve column grid, reduced-motion rules
@@ -57,11 +58,12 @@ Essays (`/writing/<slug>/`) read in Literata, title and prose, inside the same c
 ## Homepage Rules
 The homepage is one line, one lawn, then the record:
 - no site header, wordmark, or site footer on `/`
-- one lede that names the work (enterprise ai adoption) and asks what people still use six months after launch; the featured essay with date and dek beside it; the lawn; then writing, lab, currently/past, and the four footer links
+- one lede that names the work (enterprise ai adoption) and asks what people still use six months after launch; currently/past on the line under it, so where he works is in the first screen at every width; the featured essay with date and dek beside it; the lawn; then writing, lab, and the four footer links
 - the lawn answers the question: the planned way goes around, people cut across, and over 26 weeks the grass wears into a path. the path is computed, never drawn. do not hard-code where it goes (`src/park/sim.test.ts` holds this)
 - nothing may hang over the caption or the controls: trees stay off the lower right of the lawn
 - every light in the scene comes from one sun vector (`SUN` in `src/park/shaders.ts`, the same angles as `scripts/park/tree.py`)
 - without WebGL2, without script, or if a file fails, the same moment shows as a still. reduced motion opens at six months, holding still
+- every park and lab picture ships as avif with a webp beside it, and the lawn itself falls back to webp (`sheet()` in `src/park/index.ts`): never add one without the other
 - after changing how the park looks, re-export the stills: `npx astro dev --port 4410`, then `node scripts/park/stills.mjs`
 - dark mode follows the visitor's system setting (`prefers-color-scheme` in `tokens.css`): the same park at night. never light ink on light ground. there is no toggle and no easter-egg script
 - no name-hero, no contact pitch

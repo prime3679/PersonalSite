@@ -10,7 +10,9 @@ const { name } = Astro.props;
 
 <picture class="tree" aria-hidden="true">
   <source srcset={`/park/${name}-night.avif`} media="(prefers-color-scheme: dark)" type="image/avif" />
-  <img src={`/park/${name}.avif`} alt="" width="640" height="640" decoding="async" fetchpriority="low" />
+  <source srcset={`/park/${name}-night.webp`} media="(prefers-color-scheme: dark)" type="image/webp" />
+  <source srcset={`/park/${name}.avif`} type="image/avif" />
+  <img src={`/park/${name}.webp`} alt="" width="640" height="640" decoding="async" fetchpriority="low" />
 </picture>
 
 <style>

@@ -1,13 +1,17 @@
 import { z } from 'zod';
+import { curl } from '../lib/curl';
+
+/** words a reader sees */
+const words = z.string().transform(curl);
 
 export const blogSchema = z.object({
-  title: z.string(),
+  title: words,
   /** Optional shorter display title for dense index rows (the homepage archive). */
-  shortTitle: z.string().optional(),
-  description: z.string(),
+  shortTitle: words.optional(),
+  description: words,
   date: z.coerce.date(),
   updatedDate: z.coerce.date().optional(),
   published: z.boolean().optional().default(true),
-  excerpt: z.string().optional(),
+  excerpt: words.optional(),
   tags: z.array(z.string()).optional().default([]),
 });

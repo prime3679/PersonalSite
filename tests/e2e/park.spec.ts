@@ -82,11 +82,17 @@ test.describe('the lawn, still', () => {
   });
 
   test('stands in when a file it needs does not arrive', async ({ page }) => {
-    await page.route('**/park/leaves.avif', (route) => route.abort());
+    await page.route('**/park/leaves.*', (route) => route.abort());
     await page.goto('/');
     await expect(park(page)).toHaveAttribute('data-park', 'still', { timeout: 20_000 });
     await expectStill(page);
   });
+});
+
+test('the lawn runs where avif will not decode', async ({ page }) => {
+  await page.route('**/park/*.avif', (route) => route.fulfill({ contentType: 'image/avif', body: 'not a picture' }));
+  await page.goto('/');
+  await expect(page.locator('.park')).toHaveAttribute('data-park', 'live', { timeout: 20_000 });
 });
 
 test('the lawn is a picture without javascript', async ({ browser, baseURL }) => {

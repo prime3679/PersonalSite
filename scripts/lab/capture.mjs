@@ -20,7 +20,10 @@ const open = async (path, viewport = size) => {
   return page;
 };
 const save = async (name, png) => {
-  for (const w of [800, 1600]) await sharp(png).resize(w).avif({ quality: 58, effort: 6 }).toFile(`${to}/${name}-${w}.avif`);
+  for (const w of [800, 1600]) {
+    await sharp(png).resize(w).avif({ quality: 58, effort: 6 }).toFile(`${to}/${name}-${w}.avif`);
+    await sharp(png).resize(w).webp({ quality: 84, effort: 6 }).toFile(`${to}/${name}-${w}.webp`);
+  }
   console.log(name);
 };
 

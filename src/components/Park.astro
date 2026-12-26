@@ -2,15 +2,23 @@
 // the lawn on the homepage. the page is the pavement, so the canvas draws
 // grass, trees, people and their shadows, and leaves the rest transparent.
 // without webgl or script the same moment is a still image.
+const narrow = { width: 780, height: 1386 };
+const wide = { width: 1800, height: 1081 };
+const stills = [
+  { name: 'still-narrow-night', media: '(max-width: 48rem) and (prefers-color-scheme: dark)', ...narrow },
+  { name: 'still-night', media: '(prefers-color-scheme: dark)', ...wide },
+  { name: 'still-narrow', media: '(max-width: 48rem)', ...narrow },
+  { name: 'still', media: undefined, ...wide },
+];
 ---
 
 <figure class="park" data-park="wait">
   <div class="park__stage" data-stage>
     <picture class="park__still">
-      <source srcset="/park/still-narrow-night.avif" media="(max-width: 48rem) and (prefers-color-scheme: dark)" width="780" height="1386" />
-      <source srcset="/park/still-night.avif" media="(prefers-color-scheme: dark)" width="1800" height="1131" />
-      <source srcset="/park/still-narrow.avif" media="(max-width: 48rem)" width="780" height="1386" />
-      <img src="/park/still.avif" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1131" />
+      {stills.flatMap(({ name, media, width, height }) => ['avif', 'webp'].map((kind) => (
+        <source srcset={`/park/${name}.${kind}`} type={`image/${kind}`} media={media} width={width} height={height} />
+      )))}
+      <img src="/park/still.webp" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1081" />
     </picture>
     <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above. Over six months, people crossing it wear a path into the grass from corner to corner."></canvas>
   </div>
@@ -37,7 +45,10 @@
 <script>
   import { mountPark } from '../park/index';
   const root = document.querySelector<HTMLElement>('[data-park]');
-  if (root) mountPark(root).catch(() => root.setAttribute('data-park', 'still'));
+  if (root) mountPark(root).catch((why) => {
+    console.warn('the lawn is a still picture here:', why);
+    root.setAttribute('data-park', 'still');
+  });
 </script>
 
 <style>
@@ -174,7 +185,7 @@
   /* the space kept for clear sits inside, so the row still ends on the margin */
   @media (min-width: 40.01rem) { .park__link[data-clear] { order: -1; } }
   /* on a wide screen the words above and the controls below both stay in view */
-  @media (min-width: 60rem) { .park__stage { height: clamp(24rem, 100svh - 19.5rem, 45rem); } }
+  @media (min-width: 60rem) { .park__stage { height: clamp(24rem, 100svh - 22rem, 45rem); } }
   @media (max-width: 40rem) {
     .park__controls { flex-wrap: wrap; column-gap: var(--s3); row-gap: 0; }
     .park__range { flex-basis: 50%; }

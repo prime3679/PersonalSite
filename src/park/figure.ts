@@ -99,7 +99,7 @@ function person(p: Pen, w: Walker, walker: { hand?: [number, number, number] }) 
     const fx = kx + 0.43 * sin(shin);
     const fz = max(0.06, kz - 0.43 * cos(shin));
     p.cone(fx - 0.07, y * 0.9, max(0.045, fz - 0.02), 0.046, fx + 0.15, y * 1.1, max(0.04, fz - 0.02 - 0.1 * lift), 0.04, shoe);
-    p.cone(fx, y * 0.9, fz, 0.047, kx, y, kz, 0.062, legs);
+    p.cone(fx, y * 0.9, fz, 0.054, kx, y, kz, 0.062, legs);
     p.cone(kx, y, kz, 0.064, 0, y + sway, 0.92, 0.088, legs);
   }
   p.cone(0, -0.05 + sway, 0.96, 0.12, 0, 0.05 + sway, 0.96, 0.12, legs);
@@ -169,10 +169,20 @@ function person(p: Pen, w: Walker, walker: { hand?: [number, number, number] }) 
 }
 
 // tail to neck: how far along, how high, how wide
-const SPINE = [
+const BONES = [
   [-0.31, 0.47, 0.07], [-0.26, 0.475, 0.092], [-0.19, 0.478, 0.098], [-0.11, 0.468, 0.09], [-0.03, 0.458, 0.086],
   [0.05, 0.457, 0.094], [0.12, 0.465, 0.105], [0.19, 0.485, 0.104], [0.25, 0.52, 0.086], [0.3, 0.56, 0.072], [0.345, 0.6, 0.064],
 ] as const;
+/** the same back drawn as one curve, so no joint shows on a pale coat */
+const SPINE = Array.from({ length: (BONES.length - 1) * 3 + 1 }, (_, i) => {
+  const n = min(BONES.length - 2, Math.floor(i / 3));
+  const t = i / 3 - n;
+  const at = (k: number) => BONES[max(0, min(BONES.length - 1, n + k))]!;
+  return [0, 1, 2].map((c) => {
+    const [a, b, d, e] = [at(-1)[c]!, at(0)[c]!, at(1)[c]!, at(2)[c]!];
+    return b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a)));
+  }) as [number, number, number];
+});
 
 function dog(p: Pen, w: Walker) {
   const r = w.look;

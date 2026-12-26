@@ -45,7 +45,14 @@ const footerLinks = [
 >
   <div data-record>
     <div class="home__top">
-      <h1 class="home__lede display">I’m <a href="/about/">Adrian Lumley</a>, a product director in New York City working on enterprise AI adoption. <span>Six months after launch, what do people still use?</span></h1>
+      <h1 class="home__lede display">I’m <a href="/about/">Adrian Lumley</a>, a product director in <span class="home__city">New York City</span> working on enterprise AI adoption. <span class="home__question">Six months after launch, what do people still use?</span></h1>
+
+      <dl class="home__ledger">
+        <dt class="label">currently</dt>
+        <dd>{currentRole.company}.</dd>
+        <dt class="label">past</dt>
+        <dd>{pastRoles.map((role) => role.company).join(', ')}.</dd>
+      </dl>
 
       {latest && (
         <article class="home__latest" data-record-feature>
@@ -77,13 +84,6 @@ const footerLinks = [
           {lab.map((item) => <li><a href={item.href}>{item.title}</a></li>)}
         </ul>
       </section>
-
-      <dl class="home__ledger">
-        <dt class="label">currently</dt>
-        <dd>{currentRole.company}.</dd>
-        <dt class="label">past</dt>
-        <dd>{pastRoles.map((role) => role.company).join(', ')}.</dd>
-      </dl>
     </div>
 
     <div class="home__foot">
@@ -112,9 +112,9 @@ const footerLinks = [
     padding: clamp(var(--s5), 3.2vw, var(--s7)) var(--gutter) 0;
   }
   .home__lede { max-width: 25em; }
-  /* the question takes its own line when there is room for it */
   /* the question starts its own line at every width */
-  .home__lede span { display: block; }
+  .home__question { display: block; }
+  .home__city { white-space: nowrap; }
   .home__latest { display: grid; gap: var(--s1); align-content: start; max-width: 24rem; }
 
   /* every link keeps a 44px tap target without changing the row rhythm: the
@@ -134,7 +134,8 @@ const footerLinks = [
   }
   .home__index ul { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s3); }
   .home__lab ul { gap: var(--s1); }
-  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s5); margin: 0; align-content: start; }
+  /* where he works and has worked, before anyone has to scroll */
+  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: calc(var(--s4) - var(--s5)) 0 0; align-content: start; }
   .home__ledger dd { margin: 0; }
 
   .home__foot {
@@ -147,14 +148,14 @@ const footerLinks = [
     .home__top, .home__index, .home__foot { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
     /* the question fits its line at every width up here */
     .home__lede { grid-column: 1 / 10; font-size: min(var(--text-display), 3.1vw); }
-    .home__latest { grid-column: 10 / 13; }
+    .home__latest { grid-area: 1 / 10 / 3 / 13; }
+    .home__ledger { grid-column: 1 / 10; grid-template-columns: repeat(3, max-content) minmax(0, 1fr); column-gap: var(--s2); }
+    .home__ledger dt:not(:first-child) { margin-inline-start: var(--s4); }
     /* one baseline runs across the top of the page */
     .home__lede, .home__latest { align-self: first baseline; }
     .home__index { padding-top: var(--s8); }
     .home__writing { grid-column: 1 / 7; }
-    .home__lab { grid-column: 7 / 10; }
-    .home__ledger { grid-column: 10 / 13; grid-template-columns: minmax(0, 1fr); row-gap: 0; }
-    .home__ledger dt:not(:first-child) { margin-top: var(--s4); }
+    .home__lab { grid-column: 7 / 13; }
     .home__links { grid-column: 1 / 7; }
     .home__foot > :global(.holding-line) { grid-column: 7 / 13; }
   }

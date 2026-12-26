@@ -11,16 +11,20 @@ const DPR = 2;
 const PIXELS = 6.5e6;
 
 async function sheet(name: string): Promise<ImageSource> {
-  const url = `/park/${name}`;
-  try {
-    const blob = await (await fetch(url)).blob();
-    return await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  } catch {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    return img;
+  // avif, or webp where that will not decode
+  for (const url of [`/park/${name}.avif`, `/park/${name}.webp`]) {
+    const got = await fetch(url).catch(() => null);
+    if (!got?.ok) continue;
+    const blob = await got.blob();
+    try {
+      return await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    } catch {
+      const img = new Image();
+      img.src = url;
+      if (await img.decode().then(() => true, () => false)) return img;
+    }
   }
+  throw new Error(`${name} would not load`);
 }
 
 /** css pixels per metre: how close we stand. a shallow window stands further back, so the lawn keeps its depth */
@@ -45,8 +49,7 @@ export async function mountPark(root: HTMLElement) {
   if (!probe) return root.setAttribute('data-park', 'still');
   probe.getExtension('WEBGL_lose_context')?.loseContext();
 
-  const files = { light: 'light.avif', alpha: 'alpha.avif', leaves: 'leaves.avif', shade: 'shade.avif' };
-  const sheets = await Promise.all(Object.entries(files).map(async ([k, f]) => [k, await sheet(f)] as const));
+  const sheets = await Promise.all(['light', 'alpha', 'leaves', 'shade'].map(async (name) => [name, await sheet(name)] as const));
   const scene = new Scene(canvas, Object.fromEntries(sheets) as unknown as Sheets);
 
   // ---- state

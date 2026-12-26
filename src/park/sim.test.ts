@@ -56,6 +56,14 @@ describe('the trail', () => {
     expect(wearAt(h, WEEKS, lawn.x + 2, lawn.y + lawn.h - 2)).toBeLessThan(least / 2);
   });
 
+  test.each([1, 2])('is not one lucky crowd (seed %i)', (seed) => {
+    const h = simulate(wide, wide.trees, seed);
+    const spots = [0.2, 0.5, 0.8].map((t) => trailAt(h, wide, wide.lawn.x + wide.lawn.w * t));
+    for (const spot of spots) expect(spot.wear).toBeGreaterThan(150);
+    expect(spots[1]!.y).toBeGreaterThan(spots[0]!.y);
+    expect(spots[2]!.y).toBeGreaterThan(spots[1]!.y);
+  });
+
   test('is the same every time', () => {
     expect(simulate(wide, wide.trees).data).toEqual(year.data);
   });

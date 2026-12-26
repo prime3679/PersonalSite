@@ -107,13 +107,13 @@ void main(){ float s=texture(uTex,vUv).r*uGain; o=vec4(s); }`;
 
 const LIGHTS = `
 uniform float uNight; uniform vec4 uLamps[24]; uniform int uLampCount;
-vec3 sunlight(){ return mix(vec3(2.55,2.30,1.92), vec3(.31,.42,.60), uNight); }
-vec3 skylight(){ return mix(vec3(.53,.60,.71), vec3(.036,.050,.078), uNight); }
+vec3 sunlight(){ return mix(vec3(2.55,2.30,1.92), vec3(.52,.62,.78), uNight); }
+vec3 skylight(){ return mix(vec3(.53,.60,.71), vec3(.050,.066,.096), uNight); }
 // a lamp four metres up: inverse square, and flat light far from the post
-vec3 lamplight(vec2 p){ vec3 s=vec3(0); if(uNight<.5) return s;
-  for(int i=0;i<uLampCount;i++){ vec2 d=p-uLamps[i].xy; float r=dot(d,d)/3.6; float f=1./((1.+r)*(1.+r)); s+=vec3(1.,.77,.50)*f*smoothstep(8.,1.,r); } return s*2.; }
-// by moonlight the eye loses most of its colour
-vec3 moonlit(vec3 c){ return mix(c, vec3(dot(c,vec3(.25,.62,.13))), .50*uNight); }
+vec3 lamplight(vec2 p, float reach){ vec3 s=vec3(0); if(uNight<.5) return s;
+  for(int i=0;i<uLampCount;i++){ vec2 d=p-uLamps[i].xy; float r=dot(d,d)/reach; float f=1./((1.+r)*(1.+r)); s+=vec3(1.,.77,.50)*f*smoothstep(8.,1.,r); } return s*2.; }
+// by moonlight the eye loses some of its colour
+vec3 moonlit(vec3 c){ return mix(c, vec3(dot(c,vec3(.25,.62,.13))), .22*uNight); }
 vec3 show(vec3 c){ c=max(c,vec3(0)); c=c*(1.+c*.12)/(1.+c*.42); return pow(c, vec3(1./2.2)); }
 `;
 
@@ -152,7 +152,7 @@ void main(){
     float g=exp(-r*r*.9)*uTrees[i].w; if(g>drift){ drift=g; tint=uTurn[i].x; } }
   vec4 lt=texture(uLitter,p/uTile*1.31+.2); lt.rgb/=max(lt.a,.02);
 
-  vec3 sun=sunlight(), sky=skylight(), lamp=lamplight(p);
+  vec3 sun=sunlight(), sky=skylight(), lamp=lamplight(p,7.);
   vec3 light=sun*(1.-shade)*.43+sky*mix(.40,.72,shade);
 
   vec3 col=vec3(0); float a=0.;
@@ -224,7 +224,7 @@ void main(){
   // the pools of light on the pavement, and the stone they show
   float stone=.86+.22*n2.b+.10*texture(uNoise,p*1.7).a;
   float in_=smoothstep(0.,2.5,p.y-uStage.y)*smoothstep(0.,2.5,uStage.y+uStage.w-p.y);
-  paper.rgb+=(show(lamp*vec3(.150,.152,.148)*stone*in_+vec3(.0075,.010,.013))-show(vec3(.0075,.010,.013)))*uNight;
+  paper.rgb+=(show(lamplight(p,3.)*vec3(.150,.152,.148)*stone*in_+vec3(.0075,.010,.013))-show(vec3(.0075,.010,.013)))*uNight;
   o=mix(paper, vec4(lit,1.), a);
   o.rgb+=(n2.a-.5)/255.*o.a;
 }`;
@@ -274,8 +274,8 @@ void main(){
   vec3 pale=moonlit(alb);
   vec3 c=pale*L*mix(skylight()*2.5, sunlight()*1.38, lit);
   c+=pale*pale*vec3(1.05,1.,.45)*L*lit*.95*sunlight();
-  // lamps reach a crown from below, so only its edges and gaps glow
-  c+=mix(pale,alb,.6)*lamplight(vAt)*.10*(1.-lit)*uNight;
+  // lamps reach a crown from below: its near edges and gaps glow
+  c+=alb*lamplight(vAt,7.)*.34*(1.-.6*lit)*uNight;
   o=vec4(show(c*1.12),1.)*s.a;
 }`;
 
@@ -318,7 +318,7 @@ void main(){
   vec3 skin=vCol.rgb; float gloss=iron?.55:back?.07:vCol.a>.5?.16:.0;
   if(back) skin*=mix(.74,1.08,smoothstep(.1,.9,abs(ap.x*ab.y-ap.y*ab.x)/(len*r)));
   float shine=pow(max(dot(n,normalize(L+vec3(0,0,1.))),0.),iron?60.:22.)*gloss*sun;
-  o=vec4(show(moonlit(skin)*light+skin*lamplight(vP)*.6*(.4+.6*n.z)+sunlight()*shine),1.)*edge;
+  o=vec4(show(moonlit(skin)*light+skin*lamplight(vP,7.)*.6*(.4+.6*n.z)+sunlight()*shine),1.)*edge;
 }`;
 export const CAST_VS = `${HEAD}${PARTS}${SUN}
 uniform vec4 uStage; uniform float uPx; out vec2 vQ; flat out vec4 vA, vB;

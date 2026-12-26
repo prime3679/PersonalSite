@@ -22,4 +22,8 @@ https.createServer({ key, cert }, (asked, reply) => {
   });
   on.on('error', () => reply.writeHead(502).end());
   asked.pipe(on);
+}).on('error', (why) => {
+  if (why.code !== 'EADDRINUSE') throw why;
+  // two runs at once on one machine: the other one has it up
+  setInterval(() => {}, 1e9);
 }).listen(4343, 'localhost');

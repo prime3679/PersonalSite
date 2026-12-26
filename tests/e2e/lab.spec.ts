@@ -105,9 +105,10 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [
     await hide.click();
     await expect(hide).toBeHidden();
     const show = page.getByRole('button', { name: 'show console' });
-    expect((await show.boundingBox())!.y, 'clear of the link').toBeGreaterThanOrEqual(link.y + link.height - 1);
+    // it slides into place
+    await expect.poll(async () => (await show.boundingBox())!.y, 'clear of the link').toBeGreaterThanOrEqual(link.y + link.height - 1);
     await show.click();
     await expect(page.locator('.console')).toBeVisible();
-    expect((await page.locator('.console').boundingBox())!.y).toBeGreaterThanOrEqual(link.y + link.height - 1);
+    await expect.poll(async () => (await page.locator('.console').boundingBox())!.y).toBeGreaterThanOrEqual(link.y + link.height - 1);
   });
 }

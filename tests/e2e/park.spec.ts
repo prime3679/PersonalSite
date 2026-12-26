@@ -46,6 +46,81 @@ test.describe('the lawn, live', () => {
     await expect(plant).toBeFocused();
   });
 
+  // what someone sent, and what they get back after a refresh, is what was on their screen
+  test('a path and its trees come back the same from a link, and from a refresh', async ({ page, context }) => {
+    await live(page);
+    const said = () => answer(page).textContent();
+    await drag(page, [[0, 0.05], [0.35, 0.3], [0.6, 0.55], [1, 0.95]]);
+    await expect(answer(page)).toHaveText(/still take your path/, { timeout: 20_000 });
+    for (let i = 1; i <= 2; i += 1) {
+      const before = await said();
+      await page.getByRole('button', { name: 'plant a tree' }).click();
+      if (i > 1) await expect(answer(page)).not.toHaveText(before!, { timeout: 20_000 });
+    }
+    await page.waitForTimeout(1000);
+    const mine = (await said())!.replace('your path', 'this path');
+    await page.getByRole('button', { name: 'copy link' }).click();
+    await expect(page).toHaveURL(/#path=[-\d,]+&trees=\d+,\d+,\d+,\d+$/);
+    const theirs = await context.newPage();
+    await theirs.goto(page.url());
+    await expect(answer(theirs)).toHaveText(mine, { timeout: 20_000 });
+    await theirs.close();
+
+    // the address keeps up with the lawn once it holds a path
+    await drag(page, [[0, 0.95], [0.5, 0.6], [1, 0.05]]);
+    await expect(answer(page)).toHaveText(/(take|takes|took) your path/, { timeout: 20_000 });
+    await page.waitForTimeout(1000);
+    const second = (await said())!.replace('your path', 'this path');
+    await page.reload();
+    await expect(answer(page)).toHaveText(second, { timeout: 20_000 });
+    await page.getByRole('button', { name: 'clear', exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('turning the phone keeps the end already put down', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await live(page);
+    await page.getByRole('button', { name: 'draw a path' }).click();
+    const at = async (x: number, y: number) => {
+      const l = await lawn(page);
+      await page.mouse.click(l.x + l.w * x, l.y + l.h * y);
+    };
+    await at(0.03, 0.06);
+    await expect(answer(page)).toHaveText('now the other end.');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(1500);
+    await expect(answer(page)).toHaveText('now the other end.');
+    await expect(page.getByRole('button', { name: 'cancel' })).toBeVisible();
+    await at(0.97, 0.94);
+    await expect(answer(page)).toHaveText(/still take your path/, { timeout: 20_000 });
+    await page.getByRole('button', { name: 'copy link' }).click();
+    const [x, y] = new URL(page.url()).hash.match(/-?\d+/g)!.map(Number);
+    // in thousandths, and carried on to the edge it nearly touched
+    expect(x!).toBeLessThan(60);
+    expect(y!).toBeLessThan(90);
+  });
+
+  for (const [width, height] of [[390, 844], [568, 320], [844, 390], [900, 900], [1024, 768]] as const) {
+    test(`no tree and no shade falls on the words, at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await live(page);
+      await page.waitForTimeout(600);
+      const words = await page.locator('.park__bar').evaluate((bar) => [...bar.querySelectorAll(':scope > :not(.sr-only)')].map((n) => {
+        const { x, y, width: w, height: h } = n.getBoundingClientRect();
+        return { x, y: y + scrollY, width: w, height: h };
+      }));
+      await page.addStyleTag({ content: '.park__bar > * { visibility: hidden !important; }' });
+      for (const clip of words) {
+        const { data, info } = await sharp(await page.screenshot({ fullPage: true, clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        const paper = [230, 232, 225];
+        let covered = 0;
+        for (let i = 0; i < data.length; i += info.channels) if (paper.reduce((n, v, c) => n + Math.abs(v - data[i + c]!), 0) > 24) covered += 1;
+        // the odd person walking round the end of the lawn is not a tree
+        expect(covered / (data.length / info.channels)).toBeLessThan(0.02);
+      }
+    });
+  }
+
   // an empty canvas says it is live too, so look at what is on the screen
   for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     test(`there is grass on the screen when nothing moves, at ${width}px`, async ({ page }) => {
@@ -59,6 +134,14 @@ test.describe('the lawn, live', () => {
   }
 
   const answer = (page: Page) => page.locator('.park__answer');
+  const drag = async (page: Page, points: [number, number][]) => {
+    const { x, y, w, h } = await lawn(page);
+    const [first, ...rest] = points.map(([a, b]) => [x + w * (0.02 + a * 0.96), y + h * (0.02 + b * 0.96)] as const);
+    await page.mouse.move(...first!);
+    await page.mouse.down();
+    for (const to of rest) await page.mouse.move(...to, { steps: 14 });
+    await page.mouse.up();
+  };
   const lawn = async (page: Page) => {
     await page.locator('.park__stage').scrollIntoViewIfNeeded();
     // the placeholder sits exactly where the lawn is
@@ -138,6 +221,8 @@ test.describe('the lawn, live', () => {
     await draw.press('Enter');
     const pen = page.getByRole('button', { name: /one end of the path/ });
     await expect(pen).toBeFocused();
+    // or a screen reader keeps the arrow keys for itself
+    await expect(page.getByRole('application', { name: 'the lawn' }).getByRole('button')).toHaveCount(1);
     for (let i = 0; i < 6; i += 1) await page.keyboard.press('Shift+ArrowUp');
     await expect(page.locator('[data-told]')).toHaveText('0% across, 0% down');
     await page.keyboard.press('Enter');
@@ -146,6 +231,8 @@ test.describe('the lawn, live', () => {
     await page.keyboard.press('Enter');
     await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
     await expect(draw).toBeFocused();
+    await expect(page.getByRole('application')).toHaveCount(0);
+    await expect(page.locator('[data-told]')).toHaveText(/still take your path/);
 
     // escape lets go of it
     await draw.press('Enter');
@@ -264,6 +351,24 @@ test.describe('the lawn, still', () => {
   });
 });
 
+test('the year takes as long on a slow machine as on a fast one', async ({ page }) => {
+  // four pictures a second, which is what a machine without a graphics card manages
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (then) => window.setTimeout(() => then(performance.now()), 250);
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+  });
+  await live(page);
+  const slider = page.locator('.park input');
+  await page.locator('.park__stage').scrollIntoViewIfNeeded();
+  const week = () => slider.inputValue().then(Number);
+  await expect.poll(week, { timeout: 15_000 }).toBeGreaterThan(1);
+  const [from, start] = [await week(), Date.now()];
+  await page.waitForTimeout(6000);
+  // twenty seconds for twenty six weeks
+  const due = ((Date.now() - start) / 1000) * (26 / 20);
+  expect((await week()) - from).toBeGreaterThan(due * 0.6);
+});
+
 test('the lawn runs where avif will not decode', async ({ page }) => {
   await page.route('**/park/*.avif', (route) => route.fulfill({ contentType: 'image/avif', body: 'not a picture' }));
   await page.goto('/');
@@ -279,7 +384,7 @@ test('the lawn is a picture without javascript', async ({ browser, baseURL }) =>
 });
 
 test('the lawn says whose work it is based on', async ({ page }) => {
-  await page.goto('/');
+  await live(page);
   const credit = page.locator('.park__credit');
   await expect(credit).toHaveText(/^a simulation after Helbing, Keltsch and Molnár, 1997$/);
   await expect(credit.getByRole('link')).toHaveAttribute('href', 'https://arxiv.org/abs/cond-mat/9805158');

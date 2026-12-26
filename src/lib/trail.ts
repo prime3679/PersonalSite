@@ -157,7 +157,8 @@ export function mount(prose: HTMLElement, canvas: HTMLCanvasElement, said: HTMLE
     const words = p.textContent!.trim().split(/\s+/);
     p.id ||= `p${i + 1}`;
     const link = Object.assign(document.createElement('a'), { href: `#${p.id}`, textContent: `“${words.slice(0, 6).join(' ').replace(/[.,;:?!]+$/, '')}${words.length > 6 ? '…' : ''}”` });
-    said.replaceChildren('up to here you stayed longest at ', link, '. nothing is saved or sent.');
+    // where on the screen their eyes were is a guess, good to a paragraph either way
+    said.replaceChildren('up to here you stayed longest around ', link, '. nothing is saved or sent.');
   };
 
   const tick = () => {

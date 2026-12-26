@@ -62,9 +62,15 @@
   @keyframes overture{0%{opacity:1}62%{opacity:1}100%{opacity:0;visibility:hidden}}
 
   /* console */
+  /* below the link back to the lab, and never taller than the window: on a phone held sideways it scrolls */
   .console{
-    position:fixed;z-index:4;left:clamp(14px,3vw,28px);top:clamp(14px,3vw,28px);
+    --top:44px;
+    position:fixed;z-index:4;left:clamp(14px,3vw,28px);top:var(--top);
+    box-sizing:border-box;
     width:min(300px,calc(100vw - 28px));
+    max-height:calc(100vh - var(--top) - 14px);
+    max-height:calc(100dvh - var(--top) - 14px);
+    overflow-y:auto;overscroll-behavior:contain;
     background:var(--paper);
     border:1px solid rgba(27,23,18,.22);
     border-radius:6px;
@@ -103,7 +109,7 @@
 
   /* reveal handle when the console is hidden */
   .reveal{
-    position:fixed;z-index:4;left:clamp(14px,3vw,28px);top:clamp(14px,3vw,28px);
+    position:fixed;z-index:4;left:clamp(14px,3vw,28px);top:44px;
     font-family:var(--sans);font-size:.76rem;letter-spacing:.01em;
     padding:7px 10px;border-radius:6px;border:1px solid rgba(27,23,18,.22);
     background:var(--paper);color:var(--ink);cursor:pointer;
@@ -124,6 +130,13 @@
   @media (max-width: 600px){
     .signature{display:none}
   }
+  /* out from behind the console */
+  @media (max-height: 480px) and (min-width: 480px){
+    .signature,.tagline{display:none}
+    .hint{left:auto;right:16px;transform:none}
+    .console{width:min(440px,calc(100vw - 28px));display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+    .console-head,.buttons{grid-column:1/-1}
+  }
 
   @media (prefers-reduced-motion: reduce){
     .overture{animation:none;opacity:0;visibility:hidden}
@@ -131,8 +144,9 @@
   }
 
   /* the way back to the site, in this toy's own type and ink */
-  .back-to-lab { position: absolute; top: 12px; left: 16px; z-index: 1000; padding: 12px 6px; margin: -12px -6px; color: inherit; font: inherit; font-size: 13px; opacity: .72; text-underline-offset: .2em; }
-  .back-to-lab:hover, .back-to-lab:focus-visible { opacity: 1; }
+  .back-to-lab { position: absolute; top: 12px; left: 16px; z-index: 1000; padding: 12px 6px; margin: -12px -6px; color: inherit; font: inherit; font-size: 13px; text-underline-offset: .2em; }
+  /* paper under it, so the ink does not run through the words */
+  .back-to-lab::before { content: ''; position: absolute; z-index: -1; inset: 8px 0; border-radius: 4px; background: var(--paper); opacity: .85; }
 </style>
 </head>
 <body>

@@ -7,7 +7,7 @@ import { inTheWay, onPath, share, simulate, WEEKS, worn } from './sim';
 // each of these walks half a year or more, and a shared machine takes its time
 vi.setConfig({ testTimeout: 20_000 });
 
-const lawns = { wide: lay(60, 23, 2.1, 2.8), phone: lay(25, 35.7, 1.3, 2.3) };
+const lawns = { wide: lay(60, 23, 2.1, 2.8), phone: lay(25, 35.7, 1.3, 2.3), turned: lay(43.8, 21.6, 1.5, 2) };
 const draw = (p: (typeof lawns)['wide'], points: Path): Path => steady(meet(even(fromLawn(points, p.lawn), 0.5), p.lawn));
 
 describe('a drawn line', () => {
@@ -125,7 +125,8 @@ describe.each(Object.entries(lawns))('what people still use, %s lawn', (_, p) =>
       trees = [...trees, planted(x, y, trees)];
       history = simulate(square.plan, trees);
     }
-    expect(share(history, WEEKS, 'path')).toBeLessThan(0.15);
+    // on a phone held sideways the lawn is small and two trees fill more of it
+    expect(share(history, WEEKS, 'path')).toBeLessThan(p === lawns.turned ? 0.35 : 0.15);
   });
 
   it('leaves no wear on the paving', () => {
@@ -142,7 +143,7 @@ describe('a path in a link', () => {
   it('comes back as the line that was sent, and short enough to send', () => {
     const link = write(bent, lawn);
     expect(link.length).toBeLessThan(300);
-    const back = read(`#${link}`, lawn)!;
+    const back = read(`#${link}`, lawn)!.path;
     for (const [x, y] of bent) expect(Math.min(...back.map(([a, b]) => Math.hypot(a - x, b - y)))).toBeLessThan(0.5);
     expect(back[0]![0]).toBeCloseTo(bent[0]![0], 1);
     expect(back.at(-1)![1]).toBeCloseTo(bent.at(-1)![1], 1);
@@ -150,14 +151,26 @@ describe('a path in a link', () => {
 
   it('does for the next person what it did for the one who drew it', () => {
     const plan = { ...lawns.wide, path: bent };
-    const again = { ...lawns.wide, path: read(write(bent, lawn), lawn)! };
+    const again = { ...lawns.wide, path: read(write(bent, lawn), lawn)!.path };
     const six = (p: typeof plan) => share(simulate(p, p.trees), WEEKS, 'path');
     expect(Math.abs(six(plan) - six(again))).toBeLessThan(0.08);
   });
 
+  it('carries the trees, and opens without them if it is an older one', () => {
+    const line = write(bent, lawn);
+    expect(read(line, lawn)!.trees).toEqual([]);
+    expect(read(`#${line}&trees=120,340,560,78`, lawn)).toEqual({ path: read(line, lawn)!.path, trees: [[120, 340], [560, 78]] });
+    for (const bad of ['&trees=', '&trees=1', '&trees=1,2,3', '&trees=-4,20', '&trees=20,1400', `&trees=${'1,'.repeat(11)}1`]) expect(read(line + bad, lawn), bad).toBeNull();
+  });
+
+  it('can be written however long or far off the lawn it goes', () => {
+    const scribble: Path = Array.from({ length: 900 }, (_, i) => [lawn.x + 20 + 14 * Math.sin(i * 1.7), lawn.y - 40 + (i % 60)]);
+    expect(read(write(scribble, lawn), lawn)).not.toBeNull();
+  });
+
   it('keeps a line that turns back on itself', () => {
     const hook: Path = even([[4, 6], [30, 6], [30, 9], [8, 9]], 0.5);
-    const back = read(write(hook, lawn), lawn)!;
+    const back = read(write(hook, lawn), lawn)!.path;
     expect(lengthOf(back)).toBeCloseTo(lengthOf(hook), 0);
   });
 

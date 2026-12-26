@@ -117,14 +117,27 @@ function spare(path: Path, near: number): Path {
   return at ? [...spare(path.slice(0, at + 1), near).slice(0, -1), ...spare(path.slice(at), near)] : [a, b];
 }
 
-/** a path as part of a link: thousandths of the lawn, so it can be opened on any screen */
-export const write = (path: Path, lawn: Rect) =>
-  `path=${toLawn(spare(path, 0.2), lawn).flat().map((v) => Math.round(v * 1000)).join(',')}`;
+/** thousandths of the lawn, so what is written down can be opened on any screen */
+export const parts = (path: Path, lawn: Rect): Path =>
+  toLawn(path, lawn).map(([a, b]) => [a, b].map((v) => max(-500, min(1500, Math.round(v * 1000)))) as Point);
+export const place = (path: Path, lawn: Rect) => fromLawn(path.map(([a, b]) => [a / 1000, b / 1000]), lawn);
 
-/** and back. null for anything that is not a line we could have written */
-export function read(link: string, lawn: Rect): Path | null {
-  const list = /^#?path=(-?\d{1,4}(?:,-?\d{1,4}){3,399})$/.exec(link)?.[1]?.split(',').map(Number);
-  if (!list || list.length % 2 || list.some((v) => v < -500 || v > 1500)) return null;
-  const line = list.flatMap((v, i): Path => (i % 2 ? [] : [[v / 1000, list[i + 1]! / 1000]]));
-  return even(fromLawn(line, lawn), 0.5);
+/** a path as part of a link. what is laid is always what comes back from here, so whoever opens it gets the same one */
+export function write(path: Path, lawn: Rect) {
+  let near = 0.08;
+  let line = spare(path, near);
+  while (line.length > MOST) line = spare(path, (near *= 1.5));
+  return `path=${parts(line, lawn).join(',')}`;
+}
+const MOST = 200;
+const LINK = /^#?path=(-?\d{1,4}(?:,-?\d{1,4}){3,399})(?:&trees=(\d{1,4}(?:,\d{1,4}){1,9}))?$/;
+
+/** and back: the line, and where any trees stand in thousandths. null for anything we could not have written */
+export function read(link: string, lawn: Rect): { path: Path; trees: Path } | null {
+  const [, line, stood] = LINK.exec(link) ?? [];
+  const pairs = (list = '') => list.split(',').map(Number).flatMap((v, i, all): Path => (i % 2 ? [] : [[v, all[i + 1]!]]));
+  const path = pairs(line);
+  const trees = stood ? pairs(stood) : [];
+  if (!line || path.flat().some((v) => !(v >= -500 && v <= 1500)) || trees.flat().some((v) => !(v <= 1000))) return null;
+  return { path: even(place(path, lawn), 0.5), trees };
 }

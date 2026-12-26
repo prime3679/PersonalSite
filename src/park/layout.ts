@@ -20,6 +20,8 @@ export interface Tree {
   flip?: boolean;
   /** 0..1 while it comes up */
   grown?: number;
+  /** where a planted one stands, in thousandths of the lawn: the lawn can change size under it */
+  at?: [number, number];
 }
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Flow { from: Rect; to: Rect; share: number }
@@ -88,7 +90,8 @@ export function plan(w: number, h: number, mx: number, my: number): Plan {
         T('locust-3', right - 18.4 * snug, lawn.y + 3.4 * snug, 1, 0.6),
         T('maple-1', right - 13.2 * snug, lawn.y + 10.2 * snug, 0.88, 0.85),
         T('locust-2', lawn.x + 4.2 * snug, bottom - 4.6 * snug, 1.02, 0.3, true),
-        T('plane-4', lawn.x + 15.6 * snug, bottom - 3.6 * snug, 0.96, 0.5),
+        // on a narrow lawn this one would stand, and throw its shade, over the words
+        ...(lawn.w > 47 ? [T('plane-4', lawn.x + 15.6 * snug, bottom - 3.6 * snug, 0.96, 0.5)] : []),
         T('ginkgo-1', lawn.x + 10.4 * snug, Math.max(lawn.y + 5.4 * snug, bottom - 11.6 * snug), 0.95, 0.1),
       ]
     : [

@@ -59,3 +59,55 @@ for (const toy of ['fork', 'ink-field', 'meeting-cost']) {
     await expect(page).toHaveURL(/\/lab\/$/);
   });
 }
+
+test('meeting price tag copies the figures it shows', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only chromium lets a test read the clipboard');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.clock.install();
+  await page.goto('/lab/meeting-cost/');
+  for (let i = 0; i < 4; i++) await page.locator('[data-tier=ic][data-dir="1"]').click();
+  await page.getByRole('button', { name: 'start meeting' }).click();
+  await page.clock.fastForward(83_000);
+  await page.getByRole('button', { name: 'end meeting' }).click();
+  await page.getByRole('button', { name: 'copy results' }).click();
+  await expect(page.getByRole('button', { name: 'copied!' })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  for (const id of ['resultTotal', 'resultDuration', 'resultPerMin']) {
+    const shown = (await page.locator(`#${id}`).textContent())!;
+    expect(shown).not.toMatch(/^\$?0(\.00)?$/);
+    expect(copied).toContain(shown);
+  }
+  expect(copied).toContain('4 people');
+});
+
+test('meeting price tag keeps the people when a preset is pressed', async ({ page }) => {
+  await page.goto('/lab/meeting-cost/');
+  for (let i = 0; i < 3; i++) await page.locator('[data-tier=ic][data-dir="1"]').click();
+  const rate = await page.locator('#costPerMin').textContent();
+  await page.getByRole('button', { name: 'big tech' }).click();
+  await expect(page.locator('#totalPeople')).toHaveText('3');
+  await expect(page.locator('#costPerMin')).toHaveText(rate!);
+  await page.getByRole('button', { name: 'nonprofit' }).click();
+  await expect(page.locator('#totalPeople')).toHaveText('3');
+  await expect(page.locator('#costPerMin')).not.toHaveText(rate!);
+});
+
+for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [1280, 800]] as const) {
+  test(`ink field: every control can be reached at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/lab/ink-field/');
+    const link = (await page.getByRole('link', { name: 'back to lab' }).boundingBox())!;
+    // real presses: they fail if anything else is on top, or if it cannot be scrolled to
+    await page.getByRole('link', { name: 'save print' }).hover();
+    await page.getByRole('button', { name: 'new pour' }).click();
+    const hide = page.getByRole('button', { name: 'hide console' });
+    await hide.click();
+    await expect(hide).toBeHidden();
+    const show = page.getByRole('button', { name: 'show console' });
+    expect((await show.boundingBox())!.y, 'clear of the link').toBeGreaterThanOrEqual(link.y + link.height - 1);
+    await show.click();
+    await expect(page.locator('.console')).toBeVisible();
+    expect((await page.locator('.console').boundingBox())!.y).toBeGreaterThanOrEqual(link.y + link.height - 1);
+  });
+}

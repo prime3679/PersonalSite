@@ -139,7 +139,7 @@ test('writing: the margin wears where an essay is read, and nothing is kept', as
   }
   expect(await earth()).toBeGreaterThan(500);
   const said = page.locator('[data-stayed]');
-  await expect(said).toHaveText('up to here you stayed longest at “Advice I can ignore. Advice is…”. nothing is saved or sent.');
+  await expect(said).toHaveText('up to here you stayed longest around “Advice I can ignore. Advice is…”. nothing is saved or sent.');
   await said.getByRole('link').click();
   await expect(page.locator('.prose p').nth(6)).toBeInViewport();
 

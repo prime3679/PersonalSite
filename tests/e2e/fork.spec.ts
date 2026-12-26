@@ -9,15 +9,15 @@ async function setRange(locator: ReturnType<Page['locator']>, value: number) {
   }, value);
 }
 
-async function completeFork(page: Page) {
+async function completeFork(page: Page, names = ['stay put', 'take offer', 'start over']) {
   await page.goto('/lab/fork/');
   await page.getByRole('button', { name: 'draw the fork' }).click();
   await page.getByPlaceholder('leave the job, stay in the city, say it out loud').fill('choose the next chapter');
   await page.getByRole('button', { name: 'next' }).click();
 
-  await page.getByPlaceholder('stay put').fill('stay put');
-  await page.getByPlaceholder('take the offer').fill('take offer');
-  await page.getByPlaceholder('start over').fill('start over');
+  await page.getByPlaceholder('stay put').fill(names[0]!);
+  await page.getByPlaceholder('take the offer').fill(names[1]!);
+  await page.getByPlaceholder('start over').fill(names[2]!);
   await page.getByRole('button', { name: 'next' }).click();
 
   const marks = [
@@ -106,6 +106,31 @@ for (const width of [320, 390, 414]) {
       expect(box).not.toBeNull();
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
+  });
+}
+
+for (const width of [320, 390, 1280]) {
+  test(`fork names every branch in full, on the map and in the picture, at ${width}px`, async ({ page }) => {
+    const names = ['Move to Barcelona', 'Move to Brussels', 'Move to Brooklyn'];
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => {
+      const drawn: string[] = [];
+      Object.assign(window, { drawn });
+      const fill = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...at) { drawn.push(text); return fill.call(this, text, ...at); };
+    });
+    await completeFork(page, names);
+    const labels = page.locator('.branch-label');
+    expect((await labels.allTextContents()).sort()).toEqual([...names].sort());
+    const boxes = await labels.evaluateAll((all) => all.map((n) => n.getBoundingClientRect()).sort((a, b) => a.top - b.top).map((b) => [b.top, b.bottom, b.right]));
+    boxes.forEach(([top, , right], i) => {
+      expect(right).toBeLessThanOrEqual(width);
+      if (i) expect(top).toBeGreaterThanOrEqual(boxes[i - 1]![1]! - 1);
+    });
+    const [picture] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /save|keep/ }).first().click()]);
+    expect(picture.suggestedFilename()).toBe('fork-map.png');
+    const drawn = await page.evaluate(() => (window as unknown as { drawn: string[] }).drawn);
+    for (const name of names) expect(drawn).toContain(name);
   });
 }
 

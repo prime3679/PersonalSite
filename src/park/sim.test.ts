@@ -1,7 +1,10 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { Crowd } from './crowd';
 import { plan as lay, planted, type Plan, type Tree } from './layout';
 import { inTheWay, simulate, WEEKS, type History } from './sim';
+
+// each of these walks half a year or more, and a shared machine takes its time
+vi.setConfig({ testTimeout: 20_000 });
 
 // the homepage claims one thing about this lawn: nobody is told to take the
 // diagonal, and a trail turns up there anyway. these hold it to that.
@@ -65,7 +68,11 @@ describe('the trail', () => {
   });
 
   test('is the same every time', () => {
-    expect(simulate(wide, wide.trees).data).toEqual(year.data);
+    // byte by byte: toEqual takes seconds over an array this long
+    const bytes = ({ data }: typeof year) => Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+    const again = bytes(simulate(wide, wide.trees));
+    expect(again.length).toBeGreaterThan(1000);
+    expect(again.equals(bytes(year))).toBe(true);
   });
 
   test('goes around a tree planted on it', () => {

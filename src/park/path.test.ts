@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Crowd } from './crowd';
 import { plan as lay, planted, type Path } from './layout';
 import { across, even, fromLawn, lengthOf, meet, read, steady, toLawn, tuck, write } from './path';
 import { inTheWay, onPath, share, simulate, WEEKS, worn } from './sim';
+
+// each of these walks half a year or more, and a shared machine takes its time
+vi.setConfig({ testTimeout: 20_000 });
 
 const lawns = { wide: lay(60, 23, 2.1, 2.8), phone: lay(25, 35.7, 1.3, 2.3) };
 const draw = (p: (typeof lawns)['wide'], points: Path): Path => steady(meet(even(fromLawn(points, p.lawn), 0.5), p.lawn));

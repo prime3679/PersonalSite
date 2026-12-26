@@ -374,7 +374,8 @@ export async function mountPark(root: HTMLElement) {
       }
     }
     const was = week;
-    week += (aim - week) * (1 - Math.exp(-dt * 9));
+    // back to the start slowly enough to see the leaves return; under the hand, at once
+    week += (aim - week) * (1 - Math.exp(-dt * (season && aim < week ? 3.5 : 9)));
     if (Math.abs(aim - week) < 0.004) week = aim;
     if (!running && Math.abs(aim - was) >= 0.5 && Math.abs(aim - week) < 0.5) settle(aim);
     if (own.some((t) => t.grown! < 1)) {

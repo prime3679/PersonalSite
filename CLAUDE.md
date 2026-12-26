@@ -68,7 +68,7 @@ The homepage is one line, one lawn, then the record:
 - nothing may hang over the caption or the controls: trees stay off the lower right of the lawn, and wherever the lawn is wider than it is tall the words sit under its right half (`tests/e2e/park.spec.ts` looks at the pixels)
 - the year runs on the clock, not on frames: a slow machine shows fewer pictures of it, not a longer one. when everything stops a few more frames are drawn, because safari can drop the first
 - every light in the scene comes from one sun vector (`SUN` in `src/park/shaders.ts`, the same angles as `scripts/park/tree.py`)
-- without WebGL2, without script, or if a file fails, the same moment shows as a still. reduced motion opens at six months, holding still
+- without WebGL2, without script, or if a file fails (the script itself included), the same moment shows as a still. reduced motion opens at six months, holding still
 - every park and lab picture ships as avif with a webp beside it, and the lawn itself falls back to webp (`sheet()` in `src/park/index.ts`): never add one without the other
 - after changing how the park looks, re-export the stills: `npx astro dev --port 4410`, then `node scripts/park/stills.mjs`
 - dark mode follows the visitor's system setting (`prefers-color-scheme` in `tokens.css`): the same park at night. never light ink on light ground. there is no toggle and no easter-egg script

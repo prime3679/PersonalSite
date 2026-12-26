@@ -390,6 +390,14 @@ test('the lawn says whose work it is based on', async ({ page }) => {
   await expect(credit.getByRole('link')).toHaveAttribute('href', 'https://arxiv.org/abs/cond-mat/9805158');
 });
 
+test('the lawn is a still picture when its script never arrives', async ({ page }) => {
+  await page.route(/_astro\/Park\./, (route) => route.abort());
+  await page.goto('/');
+  await expect(park(page)).toHaveAttribute('data-park', 'still');
+  await expect(page.locator('.park__still img')).toBeVisible();
+  await expect(page.locator('.park__bar')).toBeHidden();
+});
+
 test('the lawn is a still picture when the simulation cannot load', async ({ page }) => {
   let refused = 0;
   await page.route(/sim\.worker/, (route) => { refused += 1; return route.abort(); });

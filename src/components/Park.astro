@@ -52,6 +52,12 @@ const stills = [
   </figcaption>
 </figure>
 
+<!-- if the script below never arrives there is nobody to say so, and the lawn would wait for good -->
+<script is:inline>
+  addEventListener('error', (e) => {
+    if (e.target.type === 'module') document.querySelector('[data-park]').setAttribute('data-park', 'still');
+  }, true);
+</script>
 <script>
   import { mountPark } from '../park/index';
   const root = document.querySelector<HTMLElement>('[data-park]');

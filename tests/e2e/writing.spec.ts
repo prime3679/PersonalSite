@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 test('writing: the index is dated entries, newest first, with a dek and tags under each title', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -115,6 +115,13 @@ test('writing: post prev/next navigation walks the archive in date order', async
   await expect(olderPostNav.locator('a[href="/writing/"]')).toHaveText('all writing');
 });
 
+// the page hears of a scroll with the next picture, and the clock in these tests can run ahead of that
+const scroll = (page: Page, y: number) => page.evaluate((to) => new Promise<void>((heard) => {
+  if (Math.abs(window.scrollY - to) < 1) return heard();
+  window.addEventListener('scroll', () => heard(), { once: true });
+  window.scrollTo(0, to);
+}), y);
+
 test('writing: the margin wears where an essay is read, and nothing is kept', async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.install();
@@ -134,7 +141,7 @@ test('writing: the margin wears where an essay is read, and nothing is kept', as
   const stop = await page.locator('.prose p').nth(6).evaluate((p) => p.getBoundingClientRect().top + scrollY - innerHeight * 0.38);
   const end = await page.locator('.prose').evaluate((p) => p.getBoundingClientRect().bottom + scrollY - innerHeight * 0.9);
   for (let y = 0; y < end + 60; y += 60) {
-    await page.evaluate((to) => window.scrollTo(0, to), Math.min(y, end));
+    await scroll(page, Math.min(y, end));
     await page.clock.runFor(Math.abs(y - stop) < 31 ? 22_000 : 4000);
   }
   expect(await earth()).toBeGreaterThan(500);
@@ -157,7 +164,7 @@ for (const [width, height] of [[1280, 900], [390, 844]] as const) {
       const end = await page.locator('.prose').evaluate((p) => p.getBoundingClientRect().bottom + scrollY - innerHeight * 0.9);
       // then the last screen, read without scrolling
       for (let y = 0; y < end + 60; y += 60) {
-        await page.evaluate((to) => window.scrollTo(0, to), Math.min(y, end));
+        await scroll(page, Math.min(y, end));
         await page.clock.runFor(y < end ? 3000 : 20_000);
       }
       await expect(page.locator('[data-stayed]'), slug).toBeEmpty();

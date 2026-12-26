@@ -202,7 +202,7 @@ test('fork only requests same-origin html and script', async ({ page }) => {
   expect(urls.length).toBeGreaterThanOrEqual(2);
   for (const url of urls) {
     const parsed = new URL(url);
-    expect(parsed.origin).toBe('http://localhost:4321');
+    expect(parsed.origin).toBe(new URL(page.url()).origin);
   }
   expect(urls.map((url) => new URL(url).pathname).sort()).toEqual(['/lab/fork/', '/lab/fork/fork-logic.js']);
 });

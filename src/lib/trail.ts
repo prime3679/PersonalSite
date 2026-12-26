@@ -38,14 +38,14 @@ export class Trail {
 const WEARING = 0.5;
 const REGROWTH = 0.0015;
 
-/** the paragraph someone stayed at longest for its length, if there is one that stands out. never the first: that is where a page waits to be read */
-export function longest(parts: { words: number; seconds: number }[]): number | null {
+/** the paragraph someone stayed at longest for its length, if there is one that stands out. never the first: that is where a page waits to be read. nor one beside a picture, whose time runs over onto it */
+export function longest(parts: { words: number; seconds: number; beside?: boolean }[]): number | null {
   const words = parts.reduce((n, p) => n + p.words, 0);
   const seconds = parts.reduce((n, p) => n + p.seconds, 0);
   // someone who scrolled through has not read it
   if (seconds < words / READING * 0.4) return null;
   // the odd short line is not a place to stop, only somewhere the eye rested
-  const pace = parts.map((p, i) => (i && p.words >= 12 ? p.seconds / (p.words + 12) : 0));
+  const pace = parts.map((p, i) => (i && !p.beside && p.words >= 12 ? p.seconds / (p.words + 12) : 0));
   const most = Math.max(...pace);
   const usual = pace.filter(Boolean).sort((a, b) => a - b)[pace.filter(Boolean).length >> 1] ?? 0;
   return usual && most >= usual * 1.35 ? pace.indexOf(most) : null;
@@ -144,7 +144,8 @@ export function mount(prose: HTMLElement, canvas: HTMLCanvasElement, said: HTMLE
       const at = p.getBoundingClientRect();
       const a = Math.floor((at.top - box.top) / PART);
       const b = Math.ceil((at.bottom - box.top) / PART);
-      return { words: p.textContent!.trim().split(/\s+/).length, seconds: trail.spent.slice(a, b).reduce((n, v) => n + v, 0) };
+      const beside = [p.previousElementSibling, p.nextElementSibling].some((n) => n?.localName === 'figure');
+      return { beside, words: p.textContent!.trim().split(/\s+/).length, seconds: trail.spent.slice(a, b).reduce((n, v) => n + v, 0) };
     });
     const i = longest(parts);
     if (i === null) return;

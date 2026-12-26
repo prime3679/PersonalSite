@@ -63,7 +63,7 @@ The homepage is one line, one lawn, then the record:
 - the lawn answers the question: the planned way goes around, people cut across, and over 26 weeks the grass wears into a path. the path is computed, never drawn. do not hard-code where it goes (`src/park/sim.test.ts` holds this)
 - a visitor can draw a path and see who still uses it at six months, or pave where people walked. the paving is the page showing through the grass, never a texture. every figure on the line under the lawn is measured from the simulation on screen (`share()` in `sim.ts`), and `a simulation` stays beside it (`src/park/path.test.ts` holds this)
 - a drawn path can be sent: `copy link` writes the line into the address (`#path=`, thousandths of the lawn, `write()` and `read()` in `path.ts`). nothing is stored, and analytics leave the hash out (`data-exclude-hash`)
-- the credit to Helbing, Keltsch and Molnár, 1997, stays under the controls: the lawn is a simple version of their model
+- the credit to Helbing, Keltsch and Molnár, 1997, stays right under the sentence about the lawn, with `a simulation`: the lawn is a simple version of their model
 - a finger draws only after `draw a path` is pressed; until then the lawn scrolls like the rest of the page. two taps, or the arrow keys and enter, do the same job as a drag
 - nothing may hang over the caption or the controls: trees stay off the lower right of the lawn
 - every light in the scene comes from one sun vector (`SUN` in `src/park/shaders.ts`, the same angles as `scripts/park/tree.py`)

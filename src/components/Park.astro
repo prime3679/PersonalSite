@@ -3,7 +3,7 @@
 // grass, trees, people and their shadows, and leaves the rest transparent.
 // without webgl or script the same moment is a still image.
 const narrow = { width: 780, height: 1386 };
-const wide = { width: 1800, height: 1051 };
+const wide = { width: 1800, height: 1001 };
 const stills = [
   { name: 'still-narrow-night', media: '(max-width: 48rem) and (prefers-color-scheme: dark)', ...narrow },
   { name: 'still-night', media: '(prefers-color-scheme: dark)', ...wide },
@@ -18,13 +18,14 @@ const stills = [
       {stills.flatMap(({ name, media, width, height }) => ['avif', 'webp'].map((kind) => (
         <source srcset={`/park/${name}.${kind}`} type={`image/${kind}`} media={media} width={width} height={height} />
       )))}
-      <img src="/park/still.webp" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1051" />
+      <img src="/park/still.webp" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1001" />
     </picture>
     <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above. Over six months, people crossing it wear a path into the grass from corner to corner."></canvas>
     <button type="button" class="park__pen" data-pen hidden aria-label="put down one end of the path. arrow keys move."></button>
   </div>
   <figcaption class="park__bar">
     <p class="park__answer" data-note>most people here are going corner to corner.</p>
+    <p class="park__credit"><span class="label">a simulation</span> after <a href="https://arxiv.org/abs/cond-mat/9805158" target="_blank" rel="noopener noreferrer">Helbing, Keltsch and Molnár, 1997</a></p>
     <p class="sr-only" role="status" data-told></p>
     <div class="park__controls">
       <button type="button" class="park__play" data-play>
@@ -45,7 +46,6 @@ const stills = [
       <button type="button" class="park__link" data-send data-idle>copy link</button>
       <button type="button" class="park__link" data-clear data-idle>clear</button>
     </div>
-    <p class="park__credit"><span class="label">a simulation</span> after <a href="https://arxiv.org/abs/cond-mat/9805158" target="_blank" rel="noopener noreferrer">Helbing, Keltsch and Molnár, 1997</a></p>
   </figcaption>
 </figure>
 
@@ -226,7 +226,7 @@ const stills = [
   .park__range input:focus-visible::-moz-range-thumb { outline: var(--focus-ring); outline-offset: 3px; }
 
   /* on a wide screen the words above and the controls below both stay in view */
-  @media (min-width: 60rem) { .park__stage { height: clamp(24rem, 100svh - 23.5rem, 45rem); } }
+  @media (min-width: 60rem) { .park__stage { height: clamp(24rem, 100svh - 26rem, 45rem); } }
   /* where the column is narrow two lines are kept for it, so the slider never moves under a thumb */
   @media (max-width: 40rem), (min-width: 60rem) and (max-width: 80rem) { .park__answer { min-height: 2lh; align-content: end; } .park__acts { min-height: 5.5rem; align-content: start; } }
   /* clear of the shade the bottom left trees throw across the page */

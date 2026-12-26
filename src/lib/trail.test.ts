@@ -42,6 +42,11 @@ describe('where someone stayed longest', () => {
     expect(read([90, 15, 15, 15])).toBeNull();
   });
 
+  it('is not a paragraph beside a picture, which gets some of the time spent on it', () => {
+    const parts = [15, 15, 60, 30, 15, 15].map((seconds, i) => ({ words: 60, seconds, beside: i === 2 }));
+    expect(longest(parts)).toBe(3);
+  });
+
   it('says nothing about someone who scrolled past', () => {
     expect(read([1, 1, 5, 1, 1])).toBeNull();
     expect(read([0, 0, 0, 0])).toBeNull();

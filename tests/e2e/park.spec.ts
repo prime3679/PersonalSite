@@ -219,19 +219,19 @@ test.describe('the lawn, live', () => {
     await live(page);
     const draw = page.locator('[data-draw]');
     await draw.press('Enter');
-    const pen = page.getByRole('button', { name: /one end of the path/ });
+    const pen = page.getByRole('slider', { name: /one end of the path/ });
     await expect(pen).toBeFocused();
-    // or a screen reader keeps the arrow keys for itself
-    await expect(page.getByRole('application', { name: 'the lawn' }).getByRole('button')).toHaveCount(1);
     for (let i = 0; i < 6; i += 1) await page.keyboard.press('Shift+ArrowUp');
-    await expect(page.locator('[data-told]')).toHaveText('0% across, 0% down');
+    // a slider, or a screen reader keeps the arrow keys for itself. it says where the pen is at every step
+    await expect(pen).toHaveAttribute('aria-valuetext', '0% across, 0% down');
     await page.keyboard.press('Enter');
     await expect(answer(page)).toHaveText('now the other end.');
+    await expect(page.locator('[data-told]')).toHaveText('now the other end.');
     for (let i = 0; i < 8; i += 1) await page.keyboard.press('Shift+ArrowDown');
     await page.keyboard.press('Enter');
     await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
     await expect(draw).toBeFocused();
-    await expect(page.getByRole('application')).toHaveCount(0);
+    await expect(pen).toBeHidden();
     await expect(page.locator('[data-told]')).toHaveText(/still take your path/);
 
     // escape lets go of it

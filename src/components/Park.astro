@@ -21,10 +21,8 @@ const stills = [
       <img src="/park/still.webp" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1001" />
     </picture>
     <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above. Over six months, people crossing it wear a path into the grass from corner to corner."></canvas>
-    <!-- the arrow keys belong to the pen in here, not to a screen reader's own reading of the page -->
-    <div role="application" aria-label="the lawn" data-easel hidden>
-      <button type="button" class="park__pen" data-pen aria-label="put down one end of the path. arrow keys move."></button>
-    </div>
+    <!-- a slider in two directions: a screen reader gives those the arrow keys, and keeps them from a button -->
+    <button type="button" role="slider" class="park__pen" data-pen aria-label="one end of the path. arrow keys move it, enter puts it down." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden></button>
   </div>
   <figcaption class="park__bar">
     <p class="park__answer" data-note>most people here are going corner to corner.</p>

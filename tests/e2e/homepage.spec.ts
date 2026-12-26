@@ -187,7 +187,7 @@ test('homepage links share one ink and one hairline underline; labels alone are 
       .filter((node) => window.getComputedStyle(node).fontStyle === 'italic')
       .map((node) => node.textContent?.trim()),
   );
-  expect(italics.sort()).toEqual(['currently', 'lab', 'past', 'writing']);
+  expect(italics.sort()).toEqual(['a simulation', 'currently', 'lab', 'past', 'writing']);
 
   // hover keeps the ink, the rule, and the type where they are
   const first = links.first();

@@ -203,18 +203,20 @@ export async function mountPark(root: HTMLElement) {
     if (!drawn) {
       if (w < 3 || !history) return say(opening);
       if (w < 9) return say('people cross, the grass wears, others follow.');
-      return say(`${of(w, 'grass')}% cut across${own.length ? ' anyway' : ' the grass'}. where would you put a path?`);
+      if (own.length) return say(`${of(w, 'grass')}% cut across anyway. where would you put a path?`);
+      if (w < 16) return say(`${of(w, 'grass')}% cut across the grass.`);
+      // what they need to know to answer it, for anyone who came in at the end
+      return say('most go corner to corner. where would you put a path?');
     }
     const it = theirs ? 'the path they chose' : 'your path';
     if (!w || waiting || !history) return say(`${it} is open.`);
     const now = of(w, 'path');
-    const use = now ? 'use' : 'uses';
-    if (w < WEEKS) return say(`${some(now)} ${use} ${it}.`);
+    if (w < WEEKS) return say(now ? `${now}% take ${it}.` : `nobody takes ${it}.`);
     const then = of(1, 'path');
-    if (theirs) say(`${some(now)} still ${use} ${it}.${mine < 0 ? '' : ` ${some(mine)} used yours.`}`);
-    else if (now - then >= CHANGE) say(`${now}% use ${it} now, up from ${then}% at launch.`);
-    else if (then - now >= CHANGE) say(`${some(now)} still ${use} ${it}, down from ${then}% at launch.`);
-    else say(now ? `${now}% still use ${it}.` : `nobody ever used ${it}.`);
+    if (theirs) say(`${some(now)} still ${now ? 'take' : 'takes'} ${it}.${mine < 0 ? '' : ` ${some(mine)} took yours.`}`);
+    else if (!now) say(then ? `nobody takes ${it} now, down from ${then}% at launch.` : history.used.some((u) => u.path) ? `nobody takes ${it} now.` : `nobody ever took ${it}.`);
+    else if (now - then >= CHANGE) say(`${now}% take ${it} now, up from ${then}% at launch.`);
+    else say(`${now}% still take ${it}${then - now >= CHANGE ? `, down from ${then}% at launch` : ''}.`);
     if (told.textContent !== note.textContent) told.textContent = note.textContent;
   };
   /** use of the path, week by week, along the slider */
@@ -447,7 +449,7 @@ export async function mountPark(root: HTMLElement) {
     hand = -1;
     const line = stroke;
     stroke = null;
-    if (line) void open([...line, spotOf(e)]);
+    if (line) void open(long > LONGEST ? line : [...line, spotOf(e)]);
   });
   // let go off the page, or taken over by the browser
   stage.addEventListener('lostpointercapture', () => { if (stroke) give(); hand = -1; });
@@ -526,7 +528,7 @@ export async function mountPark(root: HTMLElement) {
     const line = history && worn(plan, history, all(), Math.round(aim));
     if (!line) return;
     if (drawn && !theirs) mine = Math.round(share(history!, WEEKS, 'path') * 100);
-    scene.unpave();
+    putBy();
     void open(line, true);
   });
   clear.addEventListener('click', () => {

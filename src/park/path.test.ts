@@ -35,6 +35,12 @@ describe('a drawn line', () => {
     expect((by - ay) / (bx - ax)).toBeCloseTo(-6 / 20);
   });
 
+  it('leaves a line that only starts beside an edge where it was drawn', () => {
+    const { x, y, w, h } = lawn;
+    const drawn = even([[x, y + h * 0.03], [x + w, y + h * 0.45]], 0.5);
+    tuck(drawn, lawn).forEach(([a, b]) => expect(Math.abs(b - (y + h * (0.03 + (0.42 * (a - x)) / w)))).toBeLessThan(0.1));
+  });
+
   it('leaves no ribbon of turf along an edge, and lets a line cross one', () => {
     const { x, y, w, h } = lawn;
     const along = tuck(even([[x + 5, y - 1], [x + 5, y + h - 1.7], [x + w + 1, y + h - 1.7]], 0.5), lawn);

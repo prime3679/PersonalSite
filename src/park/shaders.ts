@@ -146,7 +146,7 @@ void main(){
   float rim=box(p-c, uLawn.zw*.5, uRadius), edge=rim+cut;
   vec2 out_=abs(p-c)-uLawn.zw*.5; float away=out_.x>out_.y?sign(p.x-c.x)*D.x:sign(p.y-c.y)*D.y;
   // a path is the page showing through: the same cut, the same pavement
-  vec2 laid=uPaved-texture(uPath,p/uGrid).rg*uReach; float gap=max(laid.x,laid.y)+cut*.7;
+  vec2 laid=uPaved-texture(uPath,p/uGrid).rg*uReach-(1.-min(vec2(1),uPaved/.85))*.6; float gap=max(laid.x,laid.y)+cut*.7;
   if(max(uPaved.x,uPaved.y)>.02&&gap>edge){ vec2 h=vec2(.2,0.); vec2 to=laid.x>laid.y?vec2(1,0):vec2(0,1);
     vec2 rise=vec2(dot(to,texture(uPath,(p+h)/uGrid).rg-texture(uPath,(p-h)/uGrid).rg), dot(to,texture(uPath,(p+h.yx)/uGrid).rg-texture(uPath,(p-h.yx)/uGrid).rg));
     edge=gap; away=dot(-rise/max(length(rise),1e-4),D)*smoothstep(0.,.02,length(rise)); }
@@ -324,7 +324,7 @@ void main(){
   vec2 g=(vec2(vA.xy)-uStage.xy)/uStage.zw; float tree=texture(uShade,vec2(g.x,1.-g.y)).r;
   float sun=clamp(dot(n,L)*.92+.08,0.,1.)*(1.-kept(p,vHead)*.92)*(p.z<vChest.z-.1?1.-kept(p,vChest)*.92:1.)*(1.-tree);
   float open=mix(.42,1.,smoothstep(.1,vHead.z>0.?vHead.z:1.,p.z))*(.62+.38*n.z);
-  vec3 light=sunlight()*sun*.62+skylight()*open*mix(.52,.9,uNight);
+  vec3 light=(sunlight()*sun*.62+skylight()*open*mix(.52,1.3,uNight))*mix(1.,1.45,uNight); // by moonlight a person has to stand out from the grass
   // cloth 0, hair 1, fur 2, painted metal 3, a length of a dog's back 4
   bool iron=vCol.a>2.5&&!back;
   vec3 skin=vCol.rgb; float gloss=iron?.55:back?.07:vCol.a>.5?.16:.0;

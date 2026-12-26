@@ -306,9 +306,9 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
   return { nx: fx, ny: fy, weeks: WEEKS + 1, data, used };
 }
 
-/** the share of people doing something around this week. three weeks together, so a few walkers do not swing it */
+/** the share of people doing something around this week. the weeks either side count too, so a few walkers do not swing it */
 export function share({ used }: History, week: number, what: 'path' | 'grass') {
-  const from = Math.max(0, Math.min(WEEKS - 3, Math.round(week) - 2));
+  const from = Math.max(0, Math.min(WEEKS - 3, Math.round(week) - 1));
   const near = used.slice(from, from + 3);
   return near.reduce((sum, u) => sum + u[what], 0) / near.length;
 }

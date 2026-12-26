@@ -42,7 +42,7 @@ export function tuck(path: Path, lawn: Rect, ribbon = 1.05): Path {
     const lay = () => {
       // coming in or going out through the edge is not running beside it
       const drift = from < 0 ? 0 : Math.abs(p[last]![axis] - p[from]![axis]) / (last - from || 1);
-      if (from >= 0 && last - from >= 10 && drift < 0.09) for (let i = from; i <= last; i++) p[i]![axis] = edge + inward * PAVED * 0.7;
+      if (from >= 0 && last - from >= 10 && drift < 0.03) for (let i = from; i <= last; i++) p[i]![axis] = edge + inward * PAVED * 0.7;
       from = -1;
     };
     p.forEach((q, i) => {

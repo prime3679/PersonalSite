@@ -59,7 +59,7 @@ test.describe('the lawn, live', () => {
 
   test('a path drawn with a mouse is used or not, and people can show where it should have gone', async ({ page }) => {
     await live(page);
-    await expect(answer(page)).toHaveText(/^\d+% cut across the grass\. where would you put a path\?$/);
+    await expect(answer(page)).toHaveText('most go corner to corner. where would you put a path?');
     const { x, y, w, h } = await lawn(page);
     // down the left side and along the bottom: nobody's way
     await page.mouse.move(x + w * 0.06, y + 4);
@@ -73,12 +73,12 @@ test.describe('the lawn, live', () => {
 
     const pave = page.getByRole('button', { name: 'pave where they walked' });
     await pave.press('Enter');
-    await expect(answer(page)).toHaveText(/^[6-9]\d% still use the path they chose\. (\d%|nobody) used yours\.$/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still take the path they chose\. (\d%|nobody) took yours\.$/, { timeout: 20_000 });
     await expect(pave).toBeHidden();
     await expect(page.getByRole('button', { name: 'draw a path' })).toBeFocused();
 
     await page.getByRole('button', { name: 'clear', exact: true }).click();
-    await expect(answer(page)).toHaveText(/cut across the grass/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/^most go corner to corner/, { timeout: 20_000 });
   });
 
   test('a path can be laid from the keyboard, or with two clicks and no dragging', async ({ page }) => {
@@ -93,7 +93,7 @@ test.describe('the lawn, live', () => {
     await expect(answer(page)).toHaveText('now the other end.');
     for (let i = 0; i < 8; i += 1) await page.keyboard.press('Shift+ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(answer(page)).toHaveText(/^[6-9]\d% still use your path/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
     await expect(draw).toBeFocused();
 
     // escape lets go of it
@@ -102,14 +102,14 @@ test.describe('the lawn, live', () => {
     await expect(pen).toBeHidden();
     await expect(draw).toBeFocused();
     await expect(draw).toHaveText('draw a path');
-    await expect(answer(page)).toHaveText(/still use your path/);
+    await expect(answer(page)).toHaveText(/still take your path/);
 
     await draw.click();
     const { x, y, w, h } = await lawn(page);
     await page.mouse.click(x + w * 0.1, y + 6);
     await expect(answer(page)).toHaveText('now the other end.');
     await page.mouse.click(x + w * 0.9, y + h - 6);
-    await expect(answer(page)).toHaveText(/\d+% still use your path/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/\d+% still take your path/, { timeout: 20_000 });
   });
 
   test('a slip, a change of mind or a new window does not lose the path that is there', async ({ page }) => {
@@ -119,7 +119,7 @@ test.describe('the lawn, live', () => {
     await page.mouse.down();
     await page.mouse.move(x + w * 0.96, y + h * 0.95, { steps: 20 });
     await page.mouse.up();
-    await expect(answer(page)).toHaveText(/^[6-9]\d% still use your path/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
     const before = (await answer(page).textContent())!;
 
     // too short to be a path
@@ -143,7 +143,7 @@ test.describe('the lawn, live', () => {
     await expect(answer(page)).toHaveText(before);
 
     await page.setViewportSize({ width: 900, height: 800 });
-    await expect(answer(page)).toHaveText(/^[6-9]\d% still use your path/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(/^[6-9]\d% still take your path/, { timeout: 20_000 });
   });
 
   test('nothing on the canvas gets between a visitor and a link', async ({ page }) => {

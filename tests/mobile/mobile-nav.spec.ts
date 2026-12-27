@@ -42,6 +42,10 @@ test.describe('mobile homepage record', () => {
 });
 
 test('mobile: the draw invitation fits on the first screen and starts a path', async ({ page }) => {
+  // Bringing up the live lawn, and a tap on it, takes a while on a software renderer.
+  // Alone this takes about 20s of the 30s limit; beside the desktop lawn tests the
+  // page load alone took 11s, and the tap was still running when the limit hit.
+  test.slow();
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
   const park = page.locator('[data-park]');

@@ -1,5 +1,5 @@
 // A path someone draws: from a wobbly hand to a line you could pave.
-import { PAVED, type Path, type Rect } from './layout';
+import { PAVED, plan, type Path, type Plan, type Rect } from './layout';
 
 type Point = [number, number];
 const { hypot, max, min } = Math;
@@ -140,4 +140,35 @@ export function read(link: string, lawn: Rect): { path: Path; trees: Path } | nu
   const trees = stood ? pairs(stood) : [];
   if (!line || path.flat().some((v) => !(v >= -500 && v <= 1500)) || trees.flat().some((v) => !(v <= 1000))) return null;
   return { path: even(place(path, lawn), 0.5), trees };
+}
+
+// A link needs the whole park. Paths and planted trees use relative coordinates,
+// but the simulation measures distances (and places its other trees) in metres.
+// Use the same millimetres when first laying it out and when opening the link.
+const mm = (m: number) => Math.round(m * 1000);
+export function measuredPark(w: number, h: number, side: number, verge: number) {
+  return plan(mm(w) / 1000, mm(h) / 1000, mm(side) / 1000, mm(verge) / 1000);
+}
+
+export function parkLink(line: string, trees: Path, { w, h, lawn }: Plan) {
+  const size = [w, h, lawn.x, lawn.y].map(mm).join(',');
+  return `#${line}${trees.length ? `&trees=${trees.join(',')}` : ''}&park=${size}`;
+}
+
+export function readPark(hash: string) {
+  const [drawing, size, ...extra] = hash.split('&park=');
+  if (!drawing || extra.length) return null;
+  // Older links lack dimensions. Give every reader the same representative park.
+  let field: Plan;
+  if (size === undefined) field = plan(48, 21, 1.65, 2.3);
+  else {
+    if (!/^\d{1,6}(,\d{1,6}){3}$/.test(size)) return null;
+    const [w, h, side, verge] = size.split(',').map(n => Number(n) / 1000) as [number, number, number, number];
+    // Bound the worker grid and texture allocations before constructing a scene.
+    if (w > 360 || h > 96 || side < 0.2 || side > 12 || verge < 0.2 || verge > 12 ||
+        w - 2 * side < 8 || h - 2 * verge < 10 || w * h > 12000) return null;
+    field = plan(w, h, side, verge);
+  }
+  const got = read(drawing, field.lawn);
+  return got && { ...got, field, line: drawing.replace(/^#/, '').split('&')[0]! };
 }

@@ -70,8 +70,8 @@ test('visitor journey: mobile home to the work record to an essay to contact', a
   expect(proseFont, 'essay body reads in the serif').toMatch(/Literata/);
   await expectNoHorizontalScroll(page, 'essay');
 
-  // 5. to contact through the footer email link, and the form is usable
-  await page.getByRole('navigation', { name: 'footer' }).getByRole('link', { name: 'email' }).click();
+  // 5. to contact through the footer contact link, and the form is usable
+  await page.getByRole('navigation', { name: 'footer' }).getByRole('link', { name: 'contact' }).click();
   await expect(page).toHaveURL(/\/contact\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('contact');
   await expect(page.getByLabel('name *')).toBeVisible();

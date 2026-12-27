@@ -39,7 +39,7 @@ writing · lab · about
 
 Rules:
 - three items fit on one row at 320px, so there is no hamburger or mobile menu
-- contact is the `email` link in the footer and on about
+- the `contact` link in the footer and on about opens the form
 - `adrian lumley` wordmark must not wrap
 - do not hardcode alternate nav labels in pages
 - old `/blog/` URLs must keep redirecting/aliasing to `/writing/`
@@ -54,15 +54,15 @@ The page is pavement: flat, one ground colour, one ink. Every page shares one gr
 - the earth colour (`--worn`) belongs to the path: the slider, a rule in an essay, the margin of an essay where it has been read. it is not an accent to spread around
 - a single tree still may stand at the edge of an inner page (`PageTree.astro`); decoration, empty alt, never over text
 
-Essays (`/writing/<slug>/`) read in Literata, title and prose, inside the same chrome (`src/styles/essay.css`, essay route only). The writing index is a dated list with its tag filter (words, not pills), per-post tag links, and `?tag=` deep links; no reading-time lines. The margin wears where the reader stays (`src/lib/trail.ts`) and a line at the end says where that was longest; nothing about it is stored or sent, and the page says so.
+Essays (`/writing/<slug>/`) read in Literata, title and prose, inside the same chrome (`src/styles/essay.css`, essay route only). The dated writing index honors `?tag=` deep links. Show the tag filter and per-post tags when there are more than three essays. Omit reading times. The margin wears where the reader stays (`src/lib/trail.ts`) and a line at the end says where that was longest; nothing about it is stored or sent, and the page says so.
 
 ## Homepage Rules
 The homepage is one line, one lawn, then the record:
 - no site header, wordmark, or site footer on `/`
-- one lede that names the work (enterprise ai adoption) and asks what people still use six months after launch; currently/past on the line under it, so where he works is in the first screen at every width; the featured essay with date and dek beside it from 59rem, the narrowest page on which its title keeps to one line there; the lawn; then writing, lab, and the four footer links. below 59rem the featured essay is the first item under writing instead, so the question runs straight into the lawn (it is in the page twice and shown once). writing and lab sit side by side from 40rem
+- the lede names the work (enterprise AI adoption) and asks what people still use six months after launch. from 59rem, currently/past sits below the lede with the featured essay alongside. on smaller screens show a drawing invitation above the lawn and currently/past below the SiriusXM link, and lead the writing list with the featured essay. writing and lab link to their indexes and sit side by side from 40rem
 - the lawn answers the question: the planned way goes around, people cut across, and over 26 weeks the grass wears into a path. the path is computed, never drawn. do not hard-code where it goes (`src/park/sim.test.ts` holds this)
 - a visitor can draw a path and see who still uses it at six months, or pave where people walked. the paving is the page showing through the grass, never a texture. every figure on the line under the lawn is measured from the simulation on screen (`share()` in `sim.ts`), and `a simulation` stays beside it (`src/park/path.test.ts` holds this)
-- a drawn path can be sent: `copy link` writes the line and any planted trees into the address (`#path=…&trees=…`, thousandths of the lawn, `write()` and `read()` in `path.ts`). what is laid on the lawn is always what the link says, so whoever opens it at the same size gets the same figure, and an address that holds a path keeps up with the lawn. nothing is stored, and analytics leave the hash out (`data-exclude-hash`)
+- `copy link` writes the line and planted trees in thousandths of the lawn and the park dimensions in millimetres (`#path=…&trees=…&park=…`, `parkLink()` and `readPark()` in `path.ts`). the result stays the same across screens. older links use a common layout. the address keeps up with edits. nothing is stored and analytics leave the hash out (`data-exclude-hash`)
 - the credit to Helbing, Keltsch and Molnár, 1997, stays right under the sentence about the lawn, with `a simulation`: the lawn is a simple version of their model
 - a finger draws only after `draw a path` is pressed; until then the lawn scrolls like the rest of the page. two taps, or the arrow keys and enter, do the same job as a drag
 - nothing may hang over the caption or the controls: trees stay off the lower right of the lawn, and wherever the lawn is wider than it is tall the words sit under its right half (`tests/e2e/park.spec.ts` looks at the pixels)

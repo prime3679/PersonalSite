@@ -47,11 +47,5 @@
 /* the trail down the margin is measured against the text */
 .essay__walk { position: relative; isolation: isolate; min-width: 0; }
 
-/* numbered cases: the number hangs, the text stays at reading size */
-.essay .cases { display: grid; gap: 1.6em; margin-block: 1.8em; }
-.essay .case { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); }
-.essay .case h3 { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 0; font-size: 1em; font-weight: 600; letter-spacing: 0; line-height: 1.62; }
-.essay .case h3 span { font-weight: 400; color: var(--worn-ink); }
-.essay .case p { grid-column: 2; margin: 0; }
 /* a list is still reading: full ink, whatever the markup asks for */
 .essay .prose li { color: inherit; }

@@ -17,17 +17,27 @@ const work = [currentRole, ...pastRoles];
 
   <div class="page-body">
     <div class="content-stack">
-      <p>at SiriusXM, i cared about the moment you parked the car. would you pick up the show on your phone, or was that it for the day?</p>
-      <p>now i work on enterprise AI adoption. when the pilot ends and the reminders stop, who keeps using the tool?</p>
+      <p>i work on enterprise AI adoption. when the pilot ends and the reminders stop, who keeps using the tool?</p>
       <p>sometimes i just want to know <a href="/lab/meeting-cost/">how much this meeting costs</a>.</p>
     </div>
   </div>
+
+  <section id="parked" class="band scroll-mt-8" aria-labelledby="parked-h">
+    <h2 id="parked-h" class="label">after the drive</h2>
+    <div class="content-stack">
+      <h3 class="title">what happens when you park the car?</h3>
+      <p>at SiriusXM, i cared about the last few seconds of the drive. say you pull into your driveway just as the host asks the question you’ve been waiting for. you turn off the engine. now what?</p>
+      <p>if you sit there with the keys in your hand to hear the answer, the show has you. if you pick it up on your phone halfway to the front door, the app has earned a place in your day, too.</p>
+      <p>i’d want to know how often you make that trip from the car to the phone a second time. a download can tell me you were curious once. it can’t tell me that.</p>
+      <p>that’s the question i bring to AI at work. take away the launch emails and the calendar invites. on an ordinary Tuesday, when the same task lands on your desk, what do you open first?</p>
+    </div>
+  </section>
 
   <section class="band" aria-labelledby="conversation-h">
     <h2 id="conversation-h" class="label">compare notes</h2>
     <div class="content-stack">
       <p>{siteMetadata.conversation}</p>
-      <p class="links"><a href="/contact/">email me</a> · <a href={siteMetadata.social[0]}>LinkedIn</a> · <a href={siteMetadata.social[1]}>GitHub</a></p>
+      <p class="links"><a href="/contact/">contact</a> · <a href={siteMetadata.social[0]}>LinkedIn</a> · <a href={siteMetadata.social[1]}>GitHub</a></p>
     </div>
   </section>
 
@@ -52,6 +62,10 @@ const work = [currentRole, ...pastRoles];
       <li>i was going to take <a href="/sidequests/">one AI course</a>.</li>
     </ul>
   </section>
+
+  <div class="band">
+    <p class="measure">Lumley &amp; Associates is my holding company for advisory work, experiments, and side projects.</p>
+  </div>
 
   <style>
     /* Give the longer work entries the full line on a phone. */

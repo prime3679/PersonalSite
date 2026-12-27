@@ -90,7 +90,7 @@
       "dist/**",
       "node_modules/**"
     ],
-    "digest": "e7eca62c227620d2f93e40791175a0bf4f98cbcc735a550595a5310b3f31e4a4"
+    "digest": "4d930dad7a149a598c31b8cbf78dbae44ba673e94711fcc0e2ca2645da3261bf"
   },
   "components": [
     {
@@ -112,7 +112,7 @@
       "name": "homepage park",
       "core": true,
       "paths": ["src/components/Park.astro", "src/park/", "public/park/", "scripts/park/"],
-      "responsibility": "Simulate people wearing a path across a lawn over 26 weeks in a worker, draw it with WebGL2 on a transparent canvas over the page, take the slider, play, draw, pave, and plant controls, open a path held in the address and copy one as a link, credit the model it is based on, and show a still when it cannot run."
+      "responsibility": "Simulate people wearing a path across a lawn over 26 weeks in a worker, draw it with WebGL2 on a transparent canvas over the page, take the slider, play, draw, pave, and plant controls, share paths with the original park dimensions and planted trees, credit the model it is based on, and show a still when it cannot run."
     },
     {
       "id": "navigation-shell",
@@ -211,13 +211,13 @@
     "dependency_policy": "Contribution-only architecture work does not mutate manifests or install dependencies."
   },
   "invariants": [
-    "The canonical public navigation order is writing, lab, about; contact is the email link in the footer and on about.",
+    "The canonical public navigation order is writing, lab, about. The contact link in the footer and on about opens the form.",
     "The adrian lumley wordmark does not wrap and all three nav links sit on its row at every width; there is no hamburger or mobile menu. Dark mode follows prefers-color-scheme; there is no theme toggle and no easter-egg script.",
     "Old /blog/ URLs continue to redirect or alias to writing.",
     "Base.astro remains the shared document shell for primary Astro pages.",
     "Writing publication state and ordering flow through getPublishedPosts.",
     "RSS guids stay on postGuidPath. .hermes/verifiers/canonical-links.mjs rejects a shipped page path that would 308 in an href, a refresh, an RSS link, a sitemap loc, or a JSON-LD url.",
-    "The site has two type languages: the sans (homepage and connected pages: Schibsted Grotesk at weight 400 in three sizes, one ink on flat ground, italic labels, no entrance animation on text) and the essays (/writing/<slug>/: Literata title and prose via src/styles/essay.css, the only route that imports or preloads the serif; the writing index stays in the sans with its tag filter; the essay margin wears where it is read, in the page only, with nothing stored or sent). Lab tools under public/lab/ keep their own look and each links back to /lab/.",
+    "The site has two type languages: the sans (homepage and connected pages: Schibsted Grotesk at weight 400 in three sizes, one ink on flat ground, italic labels, no entrance animation on text) and the essays (/writing/<slug>/: Literata title and prose via src/styles/essay.css, the only route that imports or preloads the serif; the writing index stays in the sans and shows tag filters above three essays; the essay margin wears where it is read, in the page only, with nothing stored or sent). Lab tools under public/lab/ keep their own look and each links back to /lab/.",
     "The path across the homepage lawn is computed by src/park/sim.ts and never drawn; the lawn falls back to a still image without WebGL2 or script, and holds still under reduced motion.",
     "The public surface follows the lowercase editorial and protected-language rules in AGENTS.md.",
     "Cloudflare Workers Assets on adrianlumley.co/* is the only production runtime; a push publishes nothing, and a release is an explicit Cloudflare deploy.",

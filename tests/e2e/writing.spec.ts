@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-test('writing: the index is dated entries, newest first, with a dek and tags under each title', async ({ page }) => {
+test('writing: the index is dated entries, newest first, with a short description under each title', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/writing');
 
@@ -11,60 +11,36 @@ test('writing: the index is dated entries, newest first, with a dek and tags und
   await expect(first.locator('time')).toHaveText('July 2026');
   await expect(first.getByRole('link', { name: 'The honest record' })).toHaveAttribute('href', '/writing/the-honest-record/');
   await expect(first.locator('p').first()).toHaveText('People lie in journals. They perform in therapy. Nobody performs for a coding agent.');
-  await expect(first.locator('a[href="/writing/?tag=writing"]')).toHaveText('writing');
+  await expect(rows.locator('a[href*="?tag="]')).toHaveCount(0);
 
   // dates hang in the margin; every title starts at the same x
   const titleXs = await page.locator('#post-list h2').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().x));
   expect(new Set(titleXs.map((x) => Math.round(x))).size).toBe(1);
 
-  // no reading times; the filter and the rss line are present
+  // no reading times; the small archive needs only the rss link
   await expect(page.locator('main')).not.toContainText('min read');
-  await expect(page.locator('#tag-filters button.chip')).toHaveCount(6);
+  await expect(page.locator('#tag-filters')).toHaveCount(0);
   await expect(page.locator('main a[href="/rss.xml"]')).toBeVisible();
 });
 
-test('writing: tag chip filters posts and syncs the URL', async ({ page }) => {
-  await page.goto('/writing');
-
-  const systemsPost = page.locator('.blog-post:has(a[href="/writing/second-order-effects/"])');
-  const otherPost = page.locator('.blog-post:has(a[href="/writing/meeting-cost/"])');
-
-  await expect(systemsPost).toBeVisible();
-  await expect(otherPost).toBeVisible();
-
-  await page.locator('button.chip[data-tag="systems"]').click();
-
-  await expect(systemsPost).toBeVisible(); // second-order-effects is tagged systems
-  await expect(otherPost).toHaveClass(/hidden/); // meeting-cost is product and cost only
-  await expect(otherPost).toBeHidden();
-  await expect(page).toHaveURL(/\?tag=systems/);
-  await expect(page.locator('button.chip[data-tag="systems"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('button.chip[data-tag="all"]')).toHaveAttribute('aria-pressed', 'false');
-
-  await page.locator('button.chip[data-tag="all"]').click();
-  await expect(otherPost).toBeVisible();
-  await expect(page).not.toHaveURL(/\?tag=/);
+test('writing: existing topic links show matches and a way back to all three', async ({ page }) => {
+  for (const [tag, count] of [['systems', 2], ['cost', 1]] as const) {
+    await page.goto('/writing/?tag=' + tag);
+    await expect(page.locator('#topic span')).toHaveText(tag);
+    await expect(page.locator('.blog-post:visible')).toHaveCount(count);
+    await expect(page.locator('.blog-post:visible')).toHaveText(
+      tag === 'cost' ? [/meetings/] : [/honest record/, /Second-order effects/],
+    );
+    await page.getByRole('link', { name: 'all writing' }).click();
+    await expect(page).toHaveURL(/\/writing\/$/);
+    await expect(page.locator('.blog-post:visible')).toHaveCount(3);
+  }
 });
 
-test('writing: ?tag= deep link applies the filter on load', async ({ page }) => {
-  await page.goto('/writing/?tag=systems');
-
-  await expect(page.locator('.blog-post:has(a[href="/writing/second-order-effects/"])')).toBeVisible();
-  await expect(page.locator('.blog-post:has(a[href="/writing/meeting-cost/"])')).toHaveClass(/hidden/);
-  await expect(page.locator('button.chip[data-tag="systems"]')).toHaveAttribute('aria-pressed', 'true');
-});
-
-test('writing: a per-post tag link is a deep link into the filter', async ({ page }) => {
-  await page.goto('/writing');
-  await page.locator('.blog-post:has(a[href="/writing/meeting-cost/"]) a[href="/writing/?tag=cost"]').click();
-  await expect(page).toHaveURL(/\/writing\/\?tag=cost$/);
-  await expect(page.locator('button.chip[data-tag="cost"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.blog-post:has(a[href="/writing/the-honest-record/"])')).toHaveClass(/hidden/);
-});
-
-test('writing: the index lists exactly the published posts', async ({ page }) => {
-  await page.goto('/writing');
-  await expect(page.locator('#post-list .blog-post')).toHaveCount(3);
+test('writing: unknown topics leave the archive intact', async ({ page }) => {
+  await page.goto('/writing/?tag=missing');
+  await expect(page.locator('#topic')).toBeHidden();
+  await expect(page.locator('.blog-post:visible')).toHaveCount(3);
 });
 
 test('writing: an essay reads in the serif with a date line, inside the site chrome', async ({ page }) => {

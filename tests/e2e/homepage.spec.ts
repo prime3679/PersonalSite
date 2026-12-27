@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
 const LEDE = 'I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?';
-const DEK = 'People lie in journals. They perform in therapy. Nobody performs for a coding agent.';
+const DEK = 'If I say I want to write, but keep building surfaces where writing might eventually live, the record has that too.';
 
 async function linkStyle(link: Locator) {
   return link.evaluate((node) => {
@@ -179,6 +179,9 @@ for (const [width, height] of [[320, 640], [390, 664], [466, 678], [639, 900], [
     const link = (await essay.boundingBox())!;
     const lede = await box('main h1');
     const stage = await box('[data-stage]');
+    const jobs = await box('.home__ledger');
+    if (width < 944) expect(jobs.y).toBeGreaterThan(stage.y + stage.height);
+    else expect(jobs.y).toBeLessThan(stage.y);
     if (width >= 944) {
       // beside the lede, their first lines on one baseline
       expect(link.height).toBeLessThan(60);
@@ -219,13 +222,13 @@ test('homepage links share one ink and one hairline underline; labels alone are 
     expect(style.decorationLine).toBe('underline');
     expect(style.decorationColor).toBe(ink);
     expect(style.thickness).toBe('1px');
-    expect(style.fontStyle).toBe('normal');
+    expect(style.fontStyle).toBe(await links.nth(i).evaluate(a => a.closest('.label') ? 'italic' : 'normal'));
   }
 
   // italic only on the section labels
   const italics = await page.locator('main [data-record] *').evaluateAll((nodes) =>
     nodes
-      .filter((node) => window.getComputedStyle(node).fontStyle === 'italic')
+      .filter((node) => !node.matches('a') && window.getComputedStyle(node).fontStyle === 'italic')
       .map((node) => node.textContent?.trim()),
   );
   expect(italics.sort()).toEqual(['a simulation', 'currently', 'lab', 'past', 'writing']);
@@ -238,6 +241,15 @@ test('homepage links share one ink and one hairline underline; labels alone are 
   expect(after.style.color).toBe(before.style.color);
   expect(after.style.decorationLine).toBe('underline');
   expect(after.box).toEqual(before.box);
+});
+
+test('the lawn leads to the listening example on about', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'what happens when you park the car?' }).click();
+  await expect(page).toHaveURL(/\/about\/#parked$/);
+  await expect(page.locator('#parked')).toBeInViewport();
+  await expect(page.locator('#parked')).toContainText('SiriusXM');
+  await expect(page.locator('main')).toContainText('Lumley & Associates');
 });
 
 test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ page }) => {
@@ -261,17 +273,22 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   // past the pilot came off the homepage on 2026-12-12 (Adrian)
   const lab = page.getByRole('region', { name: 'lab' });
   await expect(lab.locator('time')).toHaveCount(0);
-  await expect(lab.locator('a')).toHaveText(['Meeting price tag', 'Fork', 'Ink field']);
+  await expect(writing.locator('h2 a')).toHaveAttribute('href', '/writing/');
+  await expect(lab.locator('h2 a')).toHaveAttribute('href', '/lab/');
+  await expect(lab.locator('li a')).toHaveText(['Meeting price tag', 'Fork', 'Ink field']);
   await expect(page.locator('main')).not.toContainText(/past the pilot/i);
   await expect(page.locator('a[href*="pastthepilot"]')).toHaveCount(0);
   await expect(lab.getByRole('link', { name: 'Meeting price tag' })).toHaveAttribute('href', '/lab/meeting-cost/');
   await expect(lab.getByRole('link', { name: 'Fork' })).toHaveAttribute('href', '/lab/fork/');
   await expect(lab.getByRole('link', { name: 'Ink field' })).toHaveAttribute('href', '/lab/ink-field/');
 
+  await expect(lab).toContainText('compare three futures');
+  await expect(lab).toContainText('make a print');
+  await expect(main).not.toContainText('Lumley & Associates');
   // footer: one line, commas, four text links
   const footer = page.locator('.home__links');
-  await expect(footer).toHaveText('email, LinkedIn, GitHub, about');
-  await expect(footer.getByRole('link', { name: 'email' })).toHaveAttribute('href', '/contact/');
+  await expect(footer).toHaveText('contact, LinkedIn, GitHub, about');
+  await expect(footer.getByRole('link', { name: 'contact' })).toHaveAttribute('href', '/contact/');
   await expect(footer.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/adrianlumley/');
   await expect(footer.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/prime3679');
   await expect(footer.getByRole('link', { name: 'about' })).toHaveAttribute('href', '/about/');

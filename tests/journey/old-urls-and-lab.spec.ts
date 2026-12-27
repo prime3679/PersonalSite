@@ -75,7 +75,7 @@ for (const title of ESSAYS) {
     await page.getByRole('main').getByRole('link', { name: title }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Literata/);
-    await expect(page.getByRole('navigation', { name: 'footer' }).getByRole('link', { name: 'email' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'footer' }).getByRole('link', { name: 'contact' })).toBeVisible();
   });
 }
 
@@ -104,14 +104,14 @@ async function expectContactForm(page: Page) {
   await expect(page.getByRole('button', { name: 'send message' })).toBeEnabled();
 }
 
-test('contact: the homepage email link reaches a usable contact form', async ({ page }) => {
+test('contact: the homepage contact link reaches a usable contact form', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('main').getByRole('link', { name: 'email', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'contact', exact: true }).click();
   await expectContactForm(page);
 });
 
-test('contact: the about "email me" link reaches a usable contact form', async ({ page }) => {
+test('contact: the about "contact" link reaches a usable contact form', async ({ page }) => {
   await page.goto('/about/');
-  await page.getByRole('main').getByRole('link', { name: 'email me' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'contact' }).click();
   await expectContactForm(page);
 });

@@ -64,8 +64,8 @@ test('internal links carry the canonical trailing slash so no click pays a redir
     await page.goto(path);
     const slashless = await page.locator('a[href^="/"]').evaluateAll((links) =>
       links
-        .map((a) => a.getAttribute('href')!.split('?')[0])
-        .filter((href) => !href.startsWith('/#') && href !== '/' && !/\.[a-z]+$/.test(href) && !href.endsWith('/')),
+        .map((a) => (a as HTMLAnchorElement).pathname)
+        .filter((href) => !/\.[a-z]+$/.test(href) && !href.endsWith('/')),
     );
     expect(slashless, `${path} links without a trailing slash`).toEqual([]);
   }

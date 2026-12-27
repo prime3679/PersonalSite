@@ -328,6 +328,39 @@ test.describe('the lawn, moving', () => {
   });
 });
 
+test.describe('the lawn, on a slow machine', () => {
+  test.slow();
+  // a small lawn with pixels to spare
+  test.use({ viewport: { width: 320, height: 420 }, deviceScaleFactor: 2 });
+
+  test('draws fewer pixels when it is slow, without a single empty frame', async ({ page }) => {
+    // a clock that says every frame took 40 thousandths of a second, and a look at each one drawn
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      const seen: [number, number][] = [];
+      let now = 0;
+      Object.assign(window, { seen });
+      window.requestAnimationFrame = (draw) => raf(() => {
+        draw((now += 40));
+        const canvas = document.querySelector<HTMLCanvasElement>('[data-park=live] canvas');
+        const gl = canvas?.getContext('webgl2');
+        if (!canvas || !gl) return;
+        const pixel = new Uint8Array(4);
+        gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        seen.push([canvas.width, pixel[3]!]);
+      });
+    });
+    await live(page);
+    await page.locator('.park__stage').scrollIntoViewIfNeeded();
+    const seen = () => page.evaluate(() => (window as unknown as { seen: [number, number][] }).seen);
+    const widths = async () => [...new Set((await seen()).map(([width]) => width))];
+    const first = (await widths())[0]!;
+    expect(first).toBeGreaterThan(320);
+    await expect.poll(async () => Math.min(...await widths()), { timeout: 60_000 }).toBeLessThan(first);
+    expect((await seen()).filter(([, alpha]) => alpha === 0)).toEqual([]);
+  });
+});
+
 test.describe('the lawn, still', () => {
   const expectStill = async (page: Page) => {
     const still = page.getByRole('img', { name: /^A lawn seen from directly above, with a path worn/ });

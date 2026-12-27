@@ -2,6 +2,7 @@
 import { Crowd } from './crowd';
 import { plan as lay, planted, type Path, type Plan, type Tree } from './layout';
 import { across, fromLawn, meet, parts, place, read, steady, toLawn, tuck, write } from './path';
+import { Pace } from './pace';
 import { Scene, type ImageSource, type Sheets, type View } from './scene';
 import { inTheWay, onPath, room, share, WEEKS, worn, type History } from './sim';
 import SimWorker from './sim.worker?worker';
@@ -13,7 +14,6 @@ const LONGEST = 300; // and how much paving there is
 const CHANGE = 10; // points. less than this is the luck of who came that week
 const MOST_TREES = 5;
 const SPARE = 6; // frames drawn after everything has stopped
-const DPR = 2;
 const PIXELS = 6.5e6;
 
 async function sheet(name: string): Promise<ImageSource> {
@@ -93,12 +93,7 @@ export async function mountPark(root: HTMLElement) {
   let watched = false; // enough of it on screen to start the year
   let frame = 0;
   let over = 0; // frames since everything stopped
-  let quality = 1;
-  // frames timed at this size, after a first stretch that does not count
-  let timed = -45;
-  let spent = 0;
-  let before = 0;
-  let settled = false;
+  const pace = new Pace(devicePixelRatio || 1);
   let fade = 0;
   const all = () => [...plan.trees, ...own];
 
@@ -129,8 +124,8 @@ export async function mountPark(root: HTMLElement) {
     plan = lay(width / scale, height / scale, parseFloat(hold.left) / scale, parseFloat(hold.top) / scale);
     if (drawn) plan.path = read(drawn, plan.lawn)!.path;
     const up = -canvas.offsetTop;
-    let dpr = Math.min(devicePixelRatio || 1, DPR) * quality;
-    dpr = Math.min(dpr, Math.sqrt(PIXELS / (width * tall)));
+    pace.on(devicePixelRatio || 1);
+    const dpr = Math.min(pace.density, Math.sqrt(PIXELS / (width * tall)));
     view = {
       x: 0, y: -up / scale, w: width / scale, h: tall / scale,
       pw: Math.round(width * dpr), ph: Math.round(tall * dpr),
@@ -376,29 +371,6 @@ export async function mountPark(root: HTMLElement) {
     wake();
   };
 
-  // draw fewer pixels if this machine cannot keep up, never fewer than one to
-  // a css pixel. if that buys no speed, take it back: a phone saving its
-  // battery draws thirty frames a second at any size
-  const pace = (gap: number) => {
-    timed++;
-    if (timed > 0) spent += gap;
-    if (timed < 45) return;
-    const each = spent / timed;
-    timed = spent = 0;
-    const size = (to: number) => {
-      quality = to;
-      measure();
-      scene.arrange(plan, view);
-    };
-    if (before && each > before * 0.88) {
-      settled = true;
-      size(quality / 0.75);
-    } else if (each > 0.026 && Math.min(devicePixelRatio || 1, DPR) * quality * 0.75 >= 1) {
-      before = each;
-      size(quality * 0.75);
-    } else before = 0;
-  };
-
   const tick = (now: number) => {
     frame = 0;
     const gap = last ? (now - last) / 1000 : 0.016;
@@ -430,9 +402,14 @@ export async function mountPark(root: HTMLElement) {
     if (scene.paved[1] > 0 && !aside) scene.paved[1] = Math.max(0, scene.paved[1] - dt * 1.5);
     if (fade > 0) fade = Math.max(0, fade - dt / 3);
     scene.mix = fade * fade * (3 - 2 * fade);
+    // a machine that cannot keep up draws fewer pixels, until it can. before the
+    // drawing, not after: a canvas that changes size is empty until it is drawn on
+    if (running && gap < 0.5 && pace.frame(gap)) {
+      measure();
+      scene.arrange(plan, view);
+    }
     scene.draw(week, clock, crowd);
 
-    if (running && !settled && last && gap < 0.5) pace(gap);
     // a few more once it is still: safari can drop a frame drawn just as the canvas
     // appears, and with nothing moving that frame was the only one
     const busy = running || week !== aim || fade > 0 || scene.paved[1] > 0 || own.some((t) => t.grown! < 1);

@@ -122,7 +122,7 @@ test('homepage first screen carries the lede, the latest essay, and the lawn', a
   await expect(page.locator('main h1')).toHaveText(LEDE);
   await expect(page.getByRole('link', { name: 'Adrian Lumley' })).toHaveAttribute('href', '/about/');
 
-  const feature = page.locator('[data-record-feature]');
+  const feature = page.locator('[data-record-feature]:visible');
   const featureLink = feature.getByRole('link', { name: 'The honest record' });
   // page links carry the canonical trailing slash so the click is one request
   await expect(featureLink).toHaveAttribute('href', '/writing/the-honest-record/');
@@ -161,14 +161,54 @@ test('homepage first screen carries the lede, the latest essay, and the lawn', a
   expect(style.fontFamily).not.toContain('Literata');
 
   // the featured essay is not duplicated in the archive
-  await expect(page.locator('main a[href^="/writing/the-honest-record"]')).toHaveCount(1);
+  await expect(page.locator('main a[href^="/writing/the-honest-record"]:visible')).toHaveCount(1);
 });
+
+// a folding phone is three screens: closed, open, and open on its side. the
+// others are a small phone, a common one, and both sides of the two breakpoints, and an upright tablet
+for (const [width, height] of [[320, 640], [390, 664], [466, 678], [639, 900], [640, 900], [669, 951], [834, 1194], [943, 700], [944, 700], [951, 669]] as const) {
+  test(`homepage at ${width} by ${height}: the latest essay is shown once, where it does not hold up the lawn`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    const essay = page.locator('main a[href="/writing/the-honest-record/"]:visible');
+    await expect(essay).toHaveCount(1);
+    await expect(page.getByText(DEK).filter({ visible: true })).toHaveCount(1);
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const link = (await essay.boundingBox())!;
+    const lede = await box('main h1');
+    const stage = await box('[data-stage]');
+    if (width >= 944) {
+      // beside the lede, their first lines on one baseline
+      expect(link.height).toBeLessThan(60);
+      expect(link.x).toBeGreaterThan(lede.x + lede.width);
+      expect(link.y).toBeLessThan(stage.y);
+    } else {
+      // first in the list of writing, so the question runs straight into the lawn
+      expect(link.y).toBeGreaterThan(stage.y + stage.height);
+      await expect(page.locator('.home__writing li').first().getByRole('link')).toHaveAttribute('href', '/writing/the-honest-record/');
+    }
+    // at least a third of the first screen is lawn
+    expect(height - stage.y).toBeGreaterThan(height / 3);
+
+    const writing = await box('.home__writing');
+    const lab = await box('.home__lab');
+    if (width >= 640) expect(Math.abs(writing.y - lab.y)).toBeLessThan(2);
+    else expect(lab.y).toBeGreaterThan(writing.y + writing.height);
+
+    // a company keeps its name on one line
+    for (const name of await page.locator('.home__ledger .home__whole').all()) {
+      expect(await name.evaluate((node) => node.getClientRects().length)).toBe(1);
+    }
+  });
+}
 
 test('homepage links share one ink and one hairline underline; labels alone are italic', async ({ page }) => {
   await page.goto('/');
 
   const ink = await inkColor(page);
-  const links = page.locator('main [data-record] a');
+  const links = page.locator('main [data-record] a:visible');
   const count = await links.count();
   expect(count).toBeGreaterThan(5);
 
@@ -210,9 +250,9 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   await expect(main).not.toContainText('diligence');
   await expect(main).not.toContainText('case studies');
 
-  // writing archive: two dated rows, real posts, short titles
+  // writing archive on a wide screen: two dated rows, real posts, short titles
   const writing = page.getByRole('region', { name: 'writing' });
-  await expect(writing.locator('time')).toHaveText(['March 2026', 'March 2026']);
+  await expect(writing.locator('time:visible')).toHaveText(['March 2026', 'March 2026']);
   await expect(writing.getByRole('link', { name: 'Your meetings are a budget line' })).toHaveAttribute('href', '/writing/meeting-cost/');
   await expect(writing.getByRole('link', { name: 'Second-order effects in product organizations' })).toHaveAttribute('href', '/writing/second-order-effects/');
 

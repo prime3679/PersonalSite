@@ -26,13 +26,13 @@ test.describe('mobile homepage record', () => {
       expect(scrollWidth).toBeLessThanOrEqual(width);
 
       // every record link stays tappable at 44px without inflating the rows
-      const recordLinks = page.locator('main [data-record] a');
+      const recordLinks = page.locator('main [data-record] a:visible');
       const recordLinkCount = await recordLinks.count();
       expect(recordLinkCount).toBeGreaterThan(5);
       for (let i = 0; i < recordLinkCount; i += 1) {
         await expectTapTarget(recordLinks.nth(i));
       }
-      await expectTapTarget(page.locator('main a[href="/writing/the-honest-record/"]'));
+      await expectTapTarget(page.locator('main a[href="/writing/the-honest-record/"]:visible'));
       await expectTapTarget(page.locator('main h1 a[href="/about/"]'));
       await expectTapTarget(page.locator('main a[href="/contact/"]'));
       await expectTapTarget(page.locator('main a[href="https://www.linkedin.com/in/adrianlumley/"]'));

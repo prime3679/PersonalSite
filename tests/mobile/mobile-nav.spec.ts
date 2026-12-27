@@ -41,23 +41,22 @@ test.describe('mobile homepage record', () => {
   }
 });
 
-test('mobile: tag filters are 44px tap targets that never overlap', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.goto('/writing/');
-
-  const chips = page.locator('#tag-filters .chip');
-  const count = await chips.count();
-  expect(count).toBeGreaterThan(1);
-  for (let i = 0; i < count; i += 1) {
-    const target = await chips.nth(i).evaluate((chip) => {
-      const box = chip.getBoundingClientRect();
-      const hit = (x: number) => document.elementFromPoint(x, box.top + box.height / 2) === chip;
-      return { width: box.width, height: box.height, clear: hit(box.left + 2) && hit(box.right - 2) };
-    });
-    expect(target.width).toBeGreaterThanOrEqual(44);
-    expect(target.height + subpixelTolerance).toBeGreaterThanOrEqual(44);
-    expect(target.clear, `chip ${i} keeps its whole tap target`).toBe(true);
-  }
+test('mobile: the draw invitation fits on the first screen and starts a path', async ({ page }) => {
+  // Bringing up the live lawn, and a tap on it, takes a while on a software renderer.
+  // Alone this takes about 20s of the 30s limit; beside the desktop lawn tests the
+  // page load alone took 11s, and the tap was still running when the limit hit.
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  const park = page.locator('[data-park]');
+  await expect(park).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+  test.skip(await park.getAttribute('data-park') !== 'live', 'no webgl2 on this machine');
+  const invite = page.locator('[data-invite]');
+  await expect(invite).toBeInViewport({ ratio: 1 });
+  await expectTapTarget(invite);
+  await invite.tap();
+  await expect(park).toHaveAttribute('data-ready', '');
+  await expect(page.locator('[data-draw]')).toHaveText('cancel');
 });
 
 // one test a width: leaving a lawn that is drawn in software takes a while

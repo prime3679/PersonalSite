@@ -65,10 +65,36 @@ test.describe('the lawn, live', () => {
     }
     const mine = await settled(page);
     await page.getByRole('button', { name: 'copy link' }).click();
-    await expect(page).toHaveURL(/#path=[-\d,]+&trees=\d+,\d+,\d+,\d+$/);
+    await expect(page).toHaveURL(/#path=[-\d,]+&trees=\d+,\d+,\d+,\d+&park=[\d,]+$/);
     const theirs = await context.newPage();
+    await theirs.setViewportSize({ width: 390, height: 844 });
     await theirs.goto(page.url());
     await expect(answer(theirs)).toHaveText(mine, { timeout: 20_000 });
+    await expect(theirs.locator('[data-use]')).toHaveAttribute('d', (await weeks())!);
+    await theirs.setViewportSize({ width: 960, height: 820 });
+    await theirs.waitForTimeout(800);
+    await expect(answer(theirs)).toHaveText(mine);
+    await expect(theirs.locator('[data-use]')).toHaveAttribute('d', (await weeks())!);
+  });
+
+  test('a portrait path stays intact on desktop until cleared', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await live(page);
+    await drag(page, [[0, 0.05], [0.48, 0.55], [1, 0.95]]);
+    const mine = await settled(page);
+    await page.getByRole('button', { name: 'copy link' }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await expect(answer(page)).toHaveText(mine, { timeout: 20_000 });
+    const stage = page.locator('[data-stage]');
+    const shape = (await stage.boundingBox())!;
+    expect(shape.width / shape.height).toBeCloseTo(390 / 557, 2);
+    expect((await page.locator('.park__canvas').boundingBox())!.width).toBeGreaterThan(shape.width);
+    expect((await page.locator('.park__bar').boundingBox())!.x).toBeGreaterThan(shape.x + shape.width);
+    await page.locator('[data-clear]').click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(stage).toHaveCSS('width', '1440px');
+    await expect(answer(page)).toHaveText(/^most go corner to corner/);
   });
 
   test('an address that holds a path keeps up with the lawn, so a refresh brings back the last one', async ({ page }) => {
@@ -176,6 +202,7 @@ test.describe('the lawn, live', () => {
     await expect(page.locator('[data-told]')).toHaveText(/your path/);
 
     const pave = page.getByRole('button', { name: 'pave where they walked' });
+    await expect(pave).toHaveAttribute('data-suggested', '');
     await pave.press('Enter');
     await expect(answer(page)).toHaveText(/^[6-9]\d% still take the path they chose\. (\d%|nobody) took yours\.$/, { timeout: 20_000 });
     await expect(pave).toBeHidden();
@@ -208,7 +235,7 @@ test.describe('the lawn, live', () => {
     await send.click();
     await expect(send).toHaveText(/^(copied|it’s in the address bar)$/);
     await expect(page.locator('[data-told]')).toHaveText(/link/);
-    await expect(page).toHaveURL(/#path=-?\d+,-?\d+,\d+,\d+$/);
+    await expect(page).toHaveURL(/#path=-?\d+,-?\d+,\d+,\d+&park=[\d,]+$/);
     await expect(send).toHaveText('copy link');
 
     await page.getByRole('button', { name: 'clear', exact: true }).click();
@@ -294,7 +321,7 @@ test.describe('the lawn, live', () => {
 
   test('nothing on the canvas gets between a visitor and a link', async ({ page }) => {
     await live(page);
-    for (const name of ['Adrian Lumley', 'The honest record', 'Your meetings are a budget line', 'email']) {
+    for (const name of ['Adrian Lumley', 'The honest record', 'Your meetings are a budget line', 'contact']) {
       const link = page.getByRole('main').getByRole('link', { name, exact: true });
       await link.scrollIntoViewIfNeeded();
       expect(await link.evaluate((node) => {

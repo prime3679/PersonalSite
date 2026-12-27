@@ -3,6 +3,7 @@ title: "The honest record"
 date: 2026-07-08
 tags: ["writing", "systems", "self"]
 description: "People lie in journals. They perform in therapy. Nobody performs for a coding agent."
+excerpt: "If I say I want to write, but keep building surfaces where writing might eventually live, the record has that too."
 published: true
 ---
 

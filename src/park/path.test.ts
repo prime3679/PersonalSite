@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Crowd } from './crowd';
 import { plan as lay, planted, type Path } from './layout';
-import { across, even, fromLawn, lengthOf, meet, read, steady, toLawn, tuck, write } from './path';
+import { across, even, fromLawn, lengthOf, measuredPark, meet, parkLink, read, readPark, steady, toLawn, tuck, write } from './path';
 import { inTheWay, onPath, share, simulate, WEEKS, worn } from './sim';
 
 // each of these walks half a year or more, and a shared machine takes its time
@@ -161,6 +161,19 @@ describe('a path in a link', () => {
     expect(read(line, lawn)!.trees).toEqual([]);
     expect(read(`#${line}&trees=120,340,560,78`, lawn)).toEqual({ path: read(line, lawn)!.path, trees: [[120, 340], [560, 78]] });
     for (const bad of ['&trees=', '&trees=1', '&trees=1,2,3', '&trees=-4,20', '&trees=20,1400', `&trees=${'1,'.repeat(11)}1`]) expect(read(line + bad, lawn), bad).toBeNull();
+  });
+
+  it('keeps the exact park, path and trees across screens without trusting sizes from the URL', () => {
+    const field = measuredPark(53.1234, 22.38901, 1.9876, 2.3461);
+    const line = write(bent, field.lawn);
+    const trees: Path = [[504, 614], [585, 500]];
+    const link = parkLink(line, trees, field);
+    expect(readPark(link)).toEqual({ field, line, trees, path: read(line, field.lawn)!.path });
+    expect(readPark(parkLink(line, [], field))?.trees).toEqual([]);
+    expect(readPark('#' + line)?.field).toEqual(lay(48, 21, 1.65, 2.3));
+    for (const invalid of ['', '1,2,3,4', '1,2', '999999,999999,500,500', '50000,25000,1000,2000&park=1,2,3,4']) {
+      expect(readPark('#' + line + '&park=' + invalid)).toBeNull();
+    }
   });
 
   it('can be written however long or far off the lawn it goes', () => {

@@ -1,7 +1,7 @@
 // Puts the park on the page: sizes it, runs time, and listens.
 import { Crowd } from './crowd';
-import { plan as lay, planted, type Path, type Plan, type Tree } from './layout';
-import { across, fromLawn, meet, parts, place, read, steady, toLawn, tuck, write } from './path';
+import { planted, type Path, type Plan, type Tree } from './layout';
+import { across, fromLawn, measuredPark, meet, parkLink, parts, place, read, readPark, steady, toLawn, tuck, write } from './path';
 import { Pace } from './pace';
 import { Scene, type ImageSource, type Sheets, type View } from './scene';
 import { inTheWay, onPath, room, share, WEEKS, worn, type History } from './sim';
@@ -52,6 +52,7 @@ export async function mountPark(root: HTMLElement) {
   const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
   const walked = root.querySelector<HTMLButtonElement>('[data-walked]')!;
   const draw = root.querySelector<HTMLButtonElement>('[data-draw]')!;
+  const invite = root.querySelector<HTMLButtonElement>('[data-invite]')!;
   const pen = root.querySelector<HTMLButtonElement>('[data-pen]')!;
   const send = root.querySelector<HTMLButtonElement>('[data-send]')!;
   const note = root.querySelector<HTMLElement>('[data-note]')!;
@@ -119,20 +120,23 @@ export async function mountPark(root: HTMLElement) {
     const height = stage.clientHeight;
     // the placeholder already sits where the lawn goes, so ask it
     const hold = getComputedStyle(stage, '::before');
-    scale = scaleFor(width, height - 2 * parseFloat(hold.top));
+    if (!drawn) {
+      scale = scaleFor(width, height - 2 * parseFloat(hold.top));
+      plan = measuredPark(width / scale, height / scale, parseFloat(hold.left) / scale, parseFloat(hold.top) / scale);
+    }
+    // Once a path is laid, only the camera changes on resize.
+    scale = width / plan.w;
+    const wide = canvas.offsetWidth;
     const tall = canvas.offsetHeight;
-    plan = lay(width / scale, height / scale, parseFloat(hold.left) / scale, parseFloat(hold.top) / scale);
-    if (drawn) plan.path = read(drawn, plan.lawn)!.path;
-    const up = -canvas.offsetTop;
     pace.on(devicePixelRatio || 1);
-    const dpr = Math.min(pace.density, Math.sqrt(PIXELS / (width * tall)));
+    const dpr = Math.min(pace.density, Math.sqrt(PIXELS / (wide * tall)));
     view = {
-      x: 0, y: -up / scale, w: width / scale, h: tall / scale,
-      pw: Math.round(width * dpr), ph: Math.round(tall * dpr),
+      x: canvas.offsetLeft / scale, y: canvas.offsetTop / scale, w: wide / scale, h: tall / scale,
+      pw: Math.round(wide * dpr), ph: Math.round(tall * dpr),
     };
   };
 
-  const rebuild = async (fresh: boolean) => {
+  const rebuild = async () => {
     // a line under the hand is lost when the lawn changes shape. an end already put down is not
     if (stroke && !ready) give();
     stroke = null;
@@ -161,10 +165,8 @@ export async function mountPark(root: HTMLElement) {
     const h = await ask();
     if (!h) return;
     learn(h);
-    if (fresh || !crowd) {
-      fade = 0;
-      settle();
-    }
+    fade = 0;
+    settle();
     root.setAttribute('data-park', 'live');
     wake();
   };
@@ -230,6 +232,7 @@ export async function mountPark(root: HTMLElement) {
     const shown = !waiting && !!history && w >= WEEKS / 2 && of(w, 'grass') >= 40;
     if (!shown && document.activeElement === walked) draw.focus();
     walked.toggleAttribute('data-idle', !shown);
+    walked.toggleAttribute('data-suggested', shown && !!drawn && !theirs && w === WEEKS && of(w, 'path') < 50);
     if (ready) return say(short ? 'too short. go right across.' : anchor ? 'now the other end.' : 'draw a line across the lawn.');
     if (!drawn) {
       if (w < 3 || !history) return say(opening);
@@ -281,6 +284,7 @@ export async function mountPark(root: HTMLElement) {
     const box = stage.getBoundingClientRect();
     return [(e.clientX - box.left) / scale, (e.clientY - box.top) / scale];
   };
+  let startedBy = draw;
   const sit = () => {
     ready = short = false;
     root.removeAttribute('data-ready');
@@ -289,7 +293,9 @@ export async function mountPark(root: HTMLElement) {
     root.removeAttribute('data-drawing');
     tell('');
     draw.textContent = 'draw a path';
-    if (document.activeElement === pen) draw.focus();
+    if (document.activeElement === pen || document.activeElement === draw) {
+      (startedBy.offsetWidth ? startedBy : draw).focus({ preventScroll: true });
+    }
     pen.hidden = true;
   };
   /** changed their mind: the path that was there is still there */
@@ -315,6 +321,17 @@ export async function mountPark(root: HTMLElement) {
     // what is laid is what a link would say, so it does the same for the next person
     drawn = link || write(tuck(steady(meet(line, plan.lawn)), plan.lawn), plan.lawn);
     const { path } = read(drawn, plan.lawn)!;
+    stage.style.setProperty('--park-ratio', String(plan.w / plan.h));
+    stage.setAttribute('data-fixed', '');
+    stage.toggleAttribute('data-portrait', plan.h > plan.w);
+    stage.toggleAttribute('data-wide', plan.lawn.w > plan.lawn.h * 1.45);
+    if (how === 'sent') {
+      measure();
+      scene.arrange(plan, view);
+      crowd = null;
+      history = null;
+      stage.scrollIntoView({ block: 'center' });
+    }
     sit();
     aside = false;
     theirs = how === 'walked';
@@ -343,7 +360,7 @@ export async function mountPark(root: HTMLElement) {
     if (!h) return;
     learn(h);
     fade = 0;
-    if (still.matches) {
+    if (still.matches || !crowd) {
       week = aim;
       settle();
     } else crowd?.retrain(plan, all(), h);
@@ -503,8 +520,9 @@ export async function mountPark(root: HTMLElement) {
     if (anchor) scene.pave([anchor, spot]);
     wake();
   };
-  draw.addEventListener('click', (e) => {
+  const startDrawing = (e: MouseEvent) => {
     if (ready) return give();
+    startedBy = e.currentTarget === invite ? invite : draw;
     ready = true;
     root.setAttribute('data-ready', '');
     root.setAttribute('data-drawing', '');
@@ -512,14 +530,19 @@ export async function mountPark(root: HTMLElement) {
     const box = stage.getBoundingClientRect();
     if (box.top < 0 || box.bottom > innerHeight) stage.scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
     label();
-    if (e.detail) return;
+    if (e.detail) {
+      if (e.currentTarget === invite) draw.focus({ preventScroll: true });
+      return;
+    }
     // no pointer: the arrow keys move a pen, and enter puts down each end
     const { lawn } = plan;
     spot = [lawn.x, lawn.y + lawn.h / 2];
     pen.hidden = false;
     pen.focus({ preventScroll: true });
     point();
-  });
+  };
+  draw.addEventListener('click', startDrawing);
+  invite.addEventListener('click', startDrawing);
   pen.addEventListener('keydown', (e) => {
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!way) return;
@@ -577,12 +600,21 @@ export async function mountPark(root: HTMLElement) {
     canvas.setAttribute('aria-label', view_);
     tell('');
     own = [];
-    void replant();
+    stage.removeAttribute('data-fixed');
+    stage.removeAttribute('data-portrait');
+    stage.removeAttribute('data-wide');
+    stage.style.removeProperty('--park-ratio');
+    address();
+    clear.setAttribute('data-idle', '');
+    plant.disabled = false;
+    history = null;
+    label();
+    void rebuild();
     plant.focus();
   });
 
   // a path can be sent to someone: the link holds the line and the trees, and nothing is kept anywhere else
-  const link = () => `#${drawn}${own.length ? `&trees=${own.map((t) => t.at).join(',')}` : ''}`;
+  const link = () => parkLink(drawn!, own.map(t => t.at!), plan);
   /** an address that holds a path keeps up with the lawn, so a refresh brings back what was there */
   const address = () => {
     if (!location.hash.startsWith('#path=') || location.hash === (drawn && link())) return;
@@ -601,14 +633,14 @@ export async function mountPark(root: HTMLElement) {
     calm = window.setTimeout(() => { send.textContent = 'copy link'; }, 2000);
   });
   const follow = () => {
-    const got = read(location.hash, plan.lawn);
-    if (!got || across(got.path, plan.lawn) < SHORTEST) return;
+    const got = readPark(location.hash);
+    if (!got || across(got.path, got.field.lawn) < SHORTEST) return;
     if (ready || stroke) give();
     putBy();
+    plan = got.field;
     own = [];
     for (const at of got.trees) stand(at);
-    stage.scrollIntoView({ block: 'center' });
-    void open(got.path, 'sent', location.hash.slice(1).split('&')[0]);
+    void open(got.path, 'sent', got.line);
   };
   addEventListener('hashchange', follow);
 
@@ -639,13 +671,20 @@ export async function mountPark(root: HTMLElement) {
     if (stage.clientWidth === width && stage.clientHeight === height) return;
     ({ clientWidth: width, clientHeight: height } = stage);
     clearTimeout(wait);
-    wait = window.setTimeout(() => void rebuild(true), 160);
+    wait = window.setTimeout(() => {
+      if (!drawn) return void rebuild();
+      // The shared world is unchanged. Keep the crowd and its 26 weeks of wear.
+      measure();
+      scene.arrange(plan, view);
+      if (!pen.hidden) point();
+      wake();
+    }, 160);
   }).observe(stage);
 
   if (still.matches) { week = aim = WEEKS; range.value = String(WEEKS); }
   label();
   scene.night = dark.matches ? 1 : 0;
-  await rebuild(true);
+  await rebuild();
   follow();
 
   if (import.meta.env.DEV) {

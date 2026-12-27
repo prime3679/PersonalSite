@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import HoldingLine from '../components/HoldingLine.astro';
 import Park from '../components/Park.astro';
 import { currentRole, pastRoles } from '../data/career';
 import { getPublishedPosts, postHref } from '../lib/content';
@@ -28,13 +27,13 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const displayTitle = (post: (typeof posts)[number]) => post.data.shortTitle ?? post.data.title;
 
 const lab = [
-  { title: 'Meeting price tag', href: '/lab/meeting-cost/' },
-  { title: 'Fork', href: '/lab/fork/' },
-  { title: 'Ink field', href: '/lab/ink-field/' },
+  { title: 'Meeting price tag', hint: 'watch the cost climb', href: '/lab/meeting-cost/' },
+  { title: 'Fork', hint: 'compare three futures', href: '/lab/fork/' },
+  { title: 'Ink field', hint: 'pour ink and make a print', href: '/lab/ink-field/' },
 ];
 
 const footerLinks = [
-  { label: 'email', href: '/contact/' },
+  { label: 'contact', href: '/contact/' },
   { label: 'LinkedIn', href: 'https://www.linkedin.com/in/adrianlumley/', external: true },
   { label: 'GitHub', href: 'https://github.com/prime3679', external: true },
   { label: 'about', href: '/about/' },
@@ -47,37 +46,42 @@ const footerLinks = [
   chrome={false}
   mainClass="home"
 >
-  <div data-record>
-    <div class="home__top">
-      <h1 class="home__lede display">I’m <a href="/about/">Adrian Lumley</a>, a product director in <span class="home__whole">New York City</span> working on enterprise AI adoption. <span class="home__question">Six months after launch, what do people still use?</span></h1>
+  <div data-record class="home__top">
+    <h1 class="home__lede display">I’m <a href="/about/">Adrian Lumley</a>, a product director in <span class="home__whole">New York City</span> working on enterprise AI adoption. <span class="home__question">Six months after launch, what do people still use?</span></h1>
 
-      <dl class="home__ledger">
-        <dt class="label">currently</dt>
-        <dd>{currentRole.company}.</dd>
-        <dt class="label">past</dt>
-        <dd>{pastRoles.map((role, index) => <><span class="home__whole">{role.company}{index < pastRoles.length - 1 ? ',' : '.'}</span>{' '}</>)}</dd>
-      </dl>
-
-      {latest && (
-        <article class="home__latest" data-record-feature="beside">
-          <h2 class="title"><a href={postHref(latest.id)}>{latest.data.title}</a></h2>
-          <p><time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time></p>
-          <p>{latest.data.description}</p>
-        </article>
-      )}
-    </div>
+    {latest && (
+      <article class="home__latest" data-record-feature="beside">
+        <h2 class="title"><a href={postHref(latest.id)}>{latest.data.title}</a></h2>
+        <p><time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time></p>
+        <p>{latest.data.excerpt ?? latest.data.description}</p>
+      </article>
+    )}
 
     <Park />
 
+    <div class="home__after">
+      <div class="home__story">
+        <h2 class="title"><a href="/about/#parked">what happens when you park the car?</a></h2>
+        <p>at SiriusXM, i wanted to know whether you’d keep listening when you got out.</p>
+      </div>
+    </div>
+
+    <dl class="home__ledger">
+      <dt class="label">currently</dt>
+      <dd>{currentRole.company}.</dd>
+      <dt class="label">past</dt>
+      <dd>{pastRoles.map((role, index) => <><span class="home__whole">{role.company}{index < pastRoles.length - 1 ? ',' : '.'}</span>{' '}</>)}</dd>
+    </dl>
+
     <div class="home__index">
       <section class="home__writing" aria-labelledby="writing-h">
-        <h2 id="writing-h" class="label">writing</h2>
+        <h2 id="writing-h" class="label"><a href="/writing/">writing</a></h2>
         <ul>
           {latest && (
             <li class="home__first" data-record-feature="list">
               <h3 class="title"><a href={postHref(latest.id)}>{latest.data.title}</a></h3>
               <time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time>
-              <p>{latest.data.description}</p>
+              <p>{latest.data.excerpt ?? latest.data.description}</p>
             </li>
           )}
           {archive.map((post) => (
@@ -90,9 +94,9 @@ const footerLinks = [
       </section>
 
       <section class="home__lab" aria-labelledby="lab-h">
-        <h2 id="lab-h" class="label">lab</h2>
+        <h2 id="lab-h" class="label"><a href="/lab/">lab</a></h2>
         <ul>
-          {lab.map((item) => <li><a href={item.href}>{item.title}</a></li>)}
+          {lab.map((item) => <li><a href={item.href}>{item.title}</a> <span>{item.hint}</span></li>)}
         </ul>
       </section>
     </div>
@@ -109,18 +113,26 @@ const footerLinks = [
           </>
         ))}
       </p>
-      <HoldingLine />
     </div>
   </div>
 </Base>
 
 <style>
   /* words sit above the trees and shadows that reach past the lawn */
-  .home__top, .home__index, .home__foot { position: relative; z-index: 1; }
+  .home__lede, .home__ledger, .home__latest, .home__after, .home__index, .home__foot { position: relative; z-index: 1; }
   .home__top {
     display: grid;
-    gap: var(--s5);
+    grid-template-columns: minmax(0, 1fr);
     padding: clamp(var(--s5), 3.2vw, var(--s7)) var(--gutter) 0;
+  }
+  .home__top > :global(.park) { margin-inline: calc(-1 * var(--gutter)); }
+  .home__story { max-inline-size: 29rem; }
+  .home__story p { margin-top: var(--s2); }
+  .home__after { margin-block: var(--s6); }
+  .home__lab span { display: block; }
+  @media (min-width: 59rem) {
+    .home__lab ul { grid-template-columns: max-content 1fr; column-gap: var(--s5); }
+    .home__lab li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; justify-items: start; }
   }
   .home__lede { max-width: 25em; text-wrap: balance; }
   /* the question starts its own line at every width */
@@ -133,7 +145,7 @@ const footerLinks = [
   /* every link keeps a 44px tap target without changing the row rhythm: the
      padding is paid back with a matching negative margin. */
   .home__lede a { padding-block: .5rem; }
-  .home__latest a, .home__index a, .home__links a {
+  .home__latest a, .home__story a, .home__index a, .home__links a {
     display: inline-block;
     min-width: 44px;
     padding: .75rem .3rem;
@@ -143,19 +155,18 @@ const footerLinks = [
   .home__index {
     display: grid;
     gap: var(--s7) var(--gutter);
-    /* the lawn's buttons keep an empty row under them, which is most of the space already */
-    padding: var(--s5) var(--gutter) 0;
+    padding-top: var(--s7);
   }
-  .home__index ul { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s3); }
-  .home__lab ul { gap: var(--s1); }
-  /* where he works and has worked, before anyone has to scroll */
-  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: calc(var(--s4) - var(--s5)) 0 0; align-content: start; }
+  .home__index ul { list-style: none; margin: var(--s5) 0 0; padding: 0; display: grid; gap: var(--s3); }
+  .home__lab ul { row-gap: var(--s4); }
+  /* The work record follows the experiment on a phone. */
+  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: 0; align-content: start; }
   .home__ledger dd { margin: 0; }
 
   .home__foot {
     display: grid;
     gap: var(--s4) var(--gutter);
-    padding: var(--s7) var(--gutter) var(--s7);
+    padding-block: var(--s7);
   }
 
   @media (min-width: 40rem) {
@@ -175,14 +186,15 @@ const footerLinks = [
     .home__latest h2 { margin-inline-end: calc(-.5 * var(--gutter)); }
     /* a title that does wrap still lines up by its first line */
     .home__latest h2 a { display: inline; }
-    .home__ledger { grid-column: 1 / 10; grid-template-columns: repeat(3, max-content) minmax(0, 1fr); column-gap: var(--s2); }
+    .home__top > :global(.park), .home__index, .home__foot { grid-column: 1 / -1; }
+    .home__after { grid-column: 7 / 13; margin-block: var(--s5) 0; }
+    .home__ledger { grid-area: 2 / 1 / 3 / 10; margin-top: var(--s4); grid-template-columns: repeat(3, max-content) minmax(0, 1fr); column-gap: var(--s2); }
     .home__ledger dt:not(:first-child) { margin-inline-start: var(--s4); }
     /* one baseline runs across the top of the page */
     .home__lede, .home__latest { align-self: first baseline; }
     .home__writing { grid-column: 1 / 7; }
     .home__lab { grid-column: 7 / 13; }
     .home__links { grid-column: 1 / 7; }
-    .home__foot > :global(.holding-line) { grid-column: 7 / 13; }
   }
   @media (min-width: 60rem) { .home__index { padding-top: var(--s8); } }
 </style>

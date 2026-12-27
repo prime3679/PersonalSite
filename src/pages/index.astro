@@ -13,6 +13,10 @@ import { formatMonthYear } from '../lib/format';
 // the page is the pavement, so the park has no frame. below it the record is
 // typographic and needs no script.
 //
+// the latest essay stands beside the lede where there is room for it. on a
+// phone it would come between the question and the lawn, so there it leads the
+// list of writing instead. it is in the page twice and shown once.
+//
 // there is no site header or footer here (chrome={false}): everything the nav
 // would reach is already on the page.
 
@@ -45,17 +49,17 @@ const footerLinks = [
 >
   <div data-record>
     <div class="home__top">
-      <h1 class="home__lede display">I’m <a href="/about/">Adrian Lumley</a>, a product director in <span class="home__city">New York City</span> working on enterprise AI adoption. <span class="home__question">Six months after launch, what do people still use?</span></h1>
+      <h1 class="home__lede display">I’m <a href="/about/">Adrian Lumley</a>, a product director in <span class="home__whole">New York City</span> working on enterprise AI adoption. <span class="home__question">Six months after launch, what do people still use?</span></h1>
 
       <dl class="home__ledger">
         <dt class="label">currently</dt>
         <dd>{currentRole.company}.</dd>
         <dt class="label">past</dt>
-        <dd>{pastRoles.map((role) => role.company).join(', ')}.</dd>
+        <dd>{pastRoles.map((role, index) => <><span class="home__whole">{role.company}{index < pastRoles.length - 1 ? ',' : '.'}</span>{' '}</>)}</dd>
       </dl>
 
       {latest && (
-        <article class="home__latest" data-record-feature>
+        <article class="home__latest" data-record-feature="beside">
           <h2 class="title"><a href={postHref(latest.id)}>{latest.data.title}</a></h2>
           <p><time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time></p>
           <p>{latest.data.description}</p>
@@ -69,6 +73,13 @@ const footerLinks = [
       <section class="home__writing" aria-labelledby="writing-h">
         <h2 id="writing-h" class="label">writing</h2>
         <ul>
+          {latest && (
+            <li class="home__first" data-record-feature="list">
+              <h3 class="title"><a href={postHref(latest.id)}>{latest.data.title}</a></h3>
+              <time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time>
+              <p>{latest.data.description}</p>
+            </li>
+          )}
           {archive.map((post) => (
             <li>
               <h3 class="title"><a href={postHref(post.id)}>{displayTitle(post)}</a></h3>
@@ -111,11 +122,13 @@ const footerLinks = [
     gap: var(--s5);
     padding: clamp(var(--s5), 3.2vw, var(--s7)) var(--gutter) 0;
   }
-  .home__lede { max-width: 25em; }
+  .home__lede { max-width: 25em; text-wrap: balance; }
   /* the question starts its own line at every width */
   .home__question { display: block; }
-  .home__city { white-space: nowrap; }
-  .home__latest { display: grid; gap: var(--s1); align-content: start; max-width: 24rem; }
+  /* names that do not break across a line */
+  .home__whole { white-space: nowrap; }
+  .home__latest { display: none; }
+  .home__first p { max-width: 24rem; margin-top: var(--s1); }
 
   /* every link keeps a 44px tap target without changing the row rhythm: the
      padding is paid back with a matching negative margin. */
@@ -130,7 +143,8 @@ const footerLinks = [
   .home__index {
     display: grid;
     gap: var(--s7) var(--gutter);
-    padding: var(--s7) var(--gutter) 0;
+    /* the lawn's buttons keep an empty row under them, which is most of the space already */
+    padding: var(--s5) var(--gutter) 0;
   }
   .home__index ul { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s3); }
   .home__lab ul { gap: var(--s1); }
@@ -144,19 +158,31 @@ const footerLinks = [
     padding: var(--s7) var(--gutter) var(--s7);
   }
 
-  @media (min-width: 60rem) {
+  @media (min-width: 40rem) {
+    .home__index { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
+    .home__writing { grid-column: 1 / 8; }
+    .home__lab { grid-column: 8 / 13; }
+  }
+
+  /* the narrowest page on which the essay's title keeps to one line beside the lede */
+  @media (min-width: 59rem) {
     .home__top, .home__index, .home__foot { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
     /* the question fits its line at every width up here */
     .home__lede { grid-column: 1 / 10; font-size: min(var(--text-display), 3.1vw); }
-    .home__latest { grid-area: 1 / 10 / 3 / 13; }
+    .home__latest { grid-area: 1 / 10 / 3 / 13; display: grid; gap: var(--s1); align-content: start; }
+    .home__first { display: none; }
+    /* firefox sets the title a little wider: let it into the margin before it wraps */
+    .home__latest h2 { margin-inline-end: calc(-.5 * var(--gutter)); }
+    /* a title that does wrap still lines up by its first line */
+    .home__latest h2 a { display: inline; }
     .home__ledger { grid-column: 1 / 10; grid-template-columns: repeat(3, max-content) minmax(0, 1fr); column-gap: var(--s2); }
     .home__ledger dt:not(:first-child) { margin-inline-start: var(--s4); }
     /* one baseline runs across the top of the page */
     .home__lede, .home__latest { align-self: first baseline; }
-    .home__index { padding-top: var(--s8); }
     .home__writing { grid-column: 1 / 7; }
     .home__lab { grid-column: 7 / 13; }
     .home__links { grid-column: 1 / 7; }
     .home__foot > :global(.holding-line) { grid-column: 7 / 13; }
   }
+  @media (min-width: 60rem) { .home__index { padding-top: var(--s8); } }
 </style>

@@ -94,7 +94,9 @@ try {
     const closed = await page.evaluate(() => {
       const bodyText = document.body.innerText.toLowerCase();
       const record = document.querySelector('[data-record]');
-      const hero = document.querySelector('[data-record-feature] a');
+      const heroes = [...document.querySelectorAll('[data-record-feature] a')].filter((el) => el.getClientRects().length);
+      const hero = heroes[0];
+      const stage = document.querySelector('[data-stage]')?.getBoundingClientRect();
       const visibleTapTargets = Array.from(document.querySelectorAll('main a, main button, main input[type=range]')).map((el) => {
         const r = el.getBoundingClientRect();
         const style = getComputedStyle(el);
@@ -112,12 +114,13 @@ try {
         // the lede may break into lines; what counts is that it comes first, whole
         opening: document.querySelector('main')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
         heading: document.querySelector('main h1')?.textContent.replace(/\s+/g, ' ').trim(),
-        heroPresent: !!hero,
+        heroCount: heroes.length,
         heroFont: hero ? parseFloat(getComputedStyle(hero).fontSize) : 0,
-        heroBottom: hero ? hero.getBoundingClientRect().bottom : 0,
+        heroTop: hero ? hero.getBoundingClientRect().top : 0,
         bodyFont: record ? parseFloat(getComputedStyle(record).fontSize) : 0,
         ledeFont: parseFloat(getComputedStyle(document.querySelector('main h1')).fontSize),
-        lawnTop: document.querySelector('[data-stage]')?.getBoundingClientRect().top ?? null,
+        lawnTop: stage?.top ?? null,
+        lawnBottom: stage?.bottom ?? 0,
         scaffoldLabels: ['homepage / hero', 'lab / flagship card', 'signal room / episode log'].filter((t) => bodyText.includes(t)),
         rogueOnPage: bodyText.includes('rogue'),
         smallTargets: visibleTapTargets
@@ -131,7 +134,7 @@ try {
     const lede = 'I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?';
     if (closed.heading !== lede || !closed.opening.startsWith(lede)) failures.push(`${width}: opens with "${closed.opening.slice(0, 160)}", expected the lede`);
     if (closed.rogueOnPage) failures.push(`${width}: rogue appears on the homepage`);
-    if (!closed.heroPresent) failures.push(`${width}: featured essay title missing`);
+    if (closed.heroCount !== 1) failures.push(`${width}: featured essay title shown ${closed.heroCount} times, expected once`);
     if (closed.scaffoldLabels.length) failures.push(`${width}: scaffold labels ${closed.scaffoldLabels.join(',')}`);
     if (closed.smallTargets.length) failures.push(`${width}: small tap targets ${closed.smallTargets.join(',')}`);
     // three sizes: body, title, and the lede. the lede leads the page without
@@ -139,9 +142,10 @@ try {
     const ratio = closed.bodyFont ? closed.heroFont / closed.bodyFont : 0;
     if (ratio < 1.2 || ratio > 1.6) failures.push(`${width}: featured title ratio suspicious ${ratio.toFixed(2)} (${closed.heroFont}px over ${closed.bodyFont}px body)`);
     if (closed.ledeFont > 34) failures.push(`${width}: lede too large ${closed.ledeFont}`);
-    if (closed.heroBottom > 900 * 0.5) failures.push(`${width}: featured title sits below the first half-screen at ${closed.heroBottom.toFixed(0)}px`);
+    // on a phone nothing comes between the question and the lawn that answers it
+    if (closed.heroTop < closed.lawnBottom) failures.push(`${width}: featured title at ${closed.heroTop.toFixed(0)}px comes before the lawn ends at ${closed.lawnBottom.toFixed(0)}px`);
     if (closed.lawnTop === null) failures.push(`${width}: the lawn is missing`);
-    else if (closed.lawnTop > 900 * 0.7) failures.push(`${width}: the lawn starts at ${closed.lawnTop.toFixed(0)}px, below the first screen`);
+    else if (closed.lawnTop > 900 * 0.5) failures.push(`${width}: the lawn starts at ${closed.lawnTop.toFixed(0)}px, below the first half-screen`);
 
     // the shared header lives on the inner pages: wordmark and all three
     // nav links on one line at every width, no menu toggle

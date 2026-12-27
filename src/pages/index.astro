@@ -171,6 +171,8 @@ const footerLinks = [
     .home__lede { grid-column: 1 / 10; font-size: min(var(--text-display), 3.1vw); }
     .home__latest { grid-area: 1 / 10 / 3 / 13; display: grid; gap: var(--s1); align-content: start; }
     .home__first { display: none; }
+    /* firefox sets the title a little wider: let it into the margin before it wraps */
+    .home__latest h2 { margin-inline-end: calc(-.5 * var(--gutter)); }
     /* a title that does wrap still lines up by its first line */
     .home__latest h2 a { display: inline; }
     .home__ledger { grid-column: 1 / 10; grid-template-columns: repeat(3, max-content) minmax(0, 1fr); column-gap: var(--s2); }

@@ -186,7 +186,8 @@ for (const [width, height] of [[320, 640], [390, 664], [466, 678], [639, 900], [
       expect(link.y).toBeLessThan(stage.y);
     } else {
       // first in the list of writing, so the question runs straight into the lawn
-      expect(link.y).toBeGreaterThan(stage.y + stage.height);
+      // (without webgl a still stands here, and the page takes back 5vw of the bare ground under it)
+      expect(link.y).toBeGreaterThan(stage.y + stage.height - width * 0.05);
       await expect(page.locator('.home__writing li').first().getByRole('link')).toHaveAttribute('href', '/writing/the-honest-record/');
     }
     // at least a third of the first screen is lawn

@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import tailwindcss from '@tailwindcss/vite';
+import { rehypeCurl } from './src/lib/curl.ts';
 
 export default defineConfig({
   site: 'https://adrianlumley.co',
@@ -12,7 +13,7 @@ export default defineConfig({
   },
   markdown: {
     // Keep the established remark/rehype rendering pipeline and output.
-    processor: unified(),
+    processor: unified({ rehypePlugins: [rehypeCurl] }),
     shikiConfig: {
       theme: 'github-dark',
     },

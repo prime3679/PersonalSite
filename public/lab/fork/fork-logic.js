@@ -165,9 +165,38 @@ function firstCrossing(entries) {
   return null;
 }
 
-function truncateLabel(text, limit) {
-  const clean = cleanText(text, 80);
-  return clean.length > limit ? `${clean.slice(0, limit - 1)}.` : clean;
+// the whole name, on two lines if it needs them: three branches that begin the
+// same way have to stay three branches
+export function labelLines(name, limit) {
+  const lines = [''];
+  cleanText(name, 80).split(' ').forEach((word) => {
+    const line = lines[lines.length - 1];
+    if (line && line.length + 1 + word.length > limit) lines.push(word);
+    else lines[lines.length - 1] = line ? `${line} ${word}` : word;
+    while (lines[lines.length - 1].length > limit) {
+      const long = lines.pop();
+      lines.push(long.slice(0, limit), long.slice(limit));
+    }
+  });
+  return lines;
+}
+
+// beside the end of each branch, and clear of each other where branches end together
+export function branchLabels(entries, limit, lineHeight, bottom) {
+  const labels = entries
+    .map((entry) => ({ index: entry.index, lines: labelLines(entry.name, limit), y: entry.rightY }))
+    .sort((a, b) => a.y - b.y || a.index - b.index);
+  // two that touch each give way by half, until none do
+  for (let pass = 0; pass < 60; pass += 1) {
+    for (let i = 1; i < labels.length; i += 1) {
+      const [a, b] = [labels[i - 1], labels[i]];
+      const short = ((a.lines.length + b.lines.length) / 2) * lineHeight + 4 - (b.y - a.y);
+      if (short > 0) { a.y -= short / 2; b.y += short / 2; }
+    }
+  }
+  const under = labels[labels.length - 1].y - bottom;
+  if (under > 0) labels.forEach((label) => { label.y -= under; });
+  return labels;
 }
 
 function makeSvgElement(tag, attrs = {}) {
@@ -275,7 +304,19 @@ export function renderMapSvg(svg, input) {
       class: 'map-branch',
       'data-branch': String(entry.index),
     }));
-    appendSvgText(svg, truncateLabel(entry.name, width <= 420 ? 10 : 13), geometry.rightX + (width <= 420 ? 10 : 18), entry.rightY + 4, { class: 'branch-label' });
+  });
+
+  const compact = width <= 420;
+  const labelX = geometry.rightX + (compact ? 10 : 18);
+  branchLabels(geometry.entries, compact ? 15 : 14, 15, geometry.bottom + 12).forEach(({ index, lines, y }) => {
+    const label = makeSvgElement('text', { x: labelX, class: 'branch-label', 'data-branch': String(index) });
+    lines.forEach((line, i) => {
+      const part = makeSvgElement('tspan', { x: labelX, y: (y + 4 + (i - (lines.length - 1) / 2) * 15).toFixed(1) });
+      // read out as one name
+      part.textContent = i < lines.length - 1 ? `${line} ` : line;
+      label.append(part);
+    });
+    svg.append(label);
   });
 
   if (geometry.crossing) {
@@ -385,6 +426,12 @@ export function drawExportCanvas(canvas, input, now = new Date()) {
   ctx.bezierCurveTo(62, averagePullY - 4, 88, averagePullY + 3, geometry.leftX, averagePullY);
   ctx.stroke();
   geometry.entries.forEach((entry) => drawCanvasBranch(ctx, entry));
+  // there is room beside the map here, so each name fits on one line
+  ctx.font = '15px ui-monospace, "SF Mono", Menlo, monospace';
+  ctx.fillStyle = COLORS.graphite;
+  branchLabels(geometry.entries, 18, 18, geometry.bottom + 12).forEach(({ lines, y }) => {
+    ctx.fillText(lines.join(' '), geometry.rightX + 18, y + 5);
+  });
   if (geometry.crossing) {
     const [a, b] = geometry.crossing;
     const t = (a.leftY - b.leftY) / ((b.rightY - b.leftY) - (a.rightY - a.leftY));

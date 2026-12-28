@@ -90,7 +90,7 @@
       "dist/**",
       "node_modules/**"
     ],
-    "digest": "81384ea8d67631902b36a3b047ae8a511339137de19673d8e18c4eb939b99887"
+    "digest": "c4e8946fd5600fcfd7a782516829796a392f58aa30754f2c33ee34d6c21784ce"
   },
   "components": [
     {
@@ -105,7 +105,14 @@
       "name": "base document shell",
       "core": true,
       "paths": ["src/layouts/Base.astro", "src/data/csp.ts", "src/styles/global.css", "src/styles/essay.css", "src/styles/tokens.css"],
-      "responsibility": "Own the HTML document, content security policy, metadata defaults, structured data, accessibility entry points, design tokens and global styles (the record type system: one sans at body size in one ink on flat paper, italic labels, .rows tables, the single site-wide link and focus style), main slot, and the optional shared header and footer chrome (chrome={false} renders the homepage record without them)."
+      "responsibility": "Own the HTML document, content security policy, metadata defaults, structured data, accessibility entry points, design tokens and global styles (one sans in three sizes and one ink on flat ground, italic labels, a twelve column grid, the single site-wide link and focus style), main slot, and the optional shared header and footer chrome (chrome={false} renders the homepage record without them)."
+    },
+    {
+      "id": "homepage-park",
+      "name": "homepage park",
+      "core": true,
+      "paths": ["src/components/Park.astro", "src/park/", "public/park/", "scripts/park/"],
+      "responsibility": "Simulate people wearing a path across a lawn over 26 weeks in a worker, draw it with WebGL2 on a transparent canvas over the page, take the slider, play, draw, pave, and plant controls, share paths with the original park dimensions and planted trees, credit the model it is based on, and show a still when it cannot run."
     },
     {
       "id": "navigation-shell",
@@ -168,6 +175,7 @@
     "routes": [
       {"id": "home", "path": "/", "core": true, "kind": "page", "source": "src/pages/index.astro"},
       {"id": "about", "path": "/about/", "core": true, "kind": "page, including the work record", "source": "src/pages/about.astro"},
+      {"id": "sidequests", "path": "/sidequests/", "core": false, "kind": "noindex course note linked from about", "source": "src/pages/sidequests.astro"},
       {"id": "writing", "path": "/writing/", "core": true, "kind": "collection index", "source": "src/pages/writing.astro"},
       {"id": "lab", "path": "/lab/", "core": true, "kind": "page and static artifact index", "source": "src/pages/lab.astro"},
       {"id": "contact", "path": "/contact/", "core": true, "kind": "page and external form boundary", "source": "src/pages/contact.astro"},
@@ -203,13 +211,14 @@
     "dependency_policy": "Contribution-only architecture work does not mutate manifests or install dependencies."
   },
   "invariants": [
-    "The canonical public navigation order is writing, lab, about; contact is the email link in the footer and on about.",
+    "The canonical public navigation order is writing, lab, about. The contact link in the footer and on about opens the form.",
     "The adrian lumley wordmark does not wrap and all three nav links sit on its row at every width; there is no hamburger or mobile menu. Dark mode follows prefers-color-scheme; there is no theme toggle and no easter-egg script.",
     "Old /blog/ URLs continue to redirect or alias to writing.",
     "Base.astro remains the shared document shell for primary Astro pages.",
     "Writing publication state and ordering flow through getPublishedPosts.",
     "RSS guids stay on postGuidPath. .hermes/verifiers/canonical-links.mjs rejects a shipped page path that would 308 in an href, a refresh, an RSS link, a sitemap loc, or a JSON-LD url.",
-    "The site has two type languages, each whole on its own pages: the record (homepage and connected pages: one sans at body size and weight 400, one ink on flat paper, the page title as the only size jump, italic labels, no entrance animation); essays (/writing/<slug>/: Newsreader title and prose via src/styles/essay.css, the only route that imports or preloads the serif; the writing index stays a record table with its tag filter). Lab tools under public/lab/ keep their own look and each links back to /lab/. No page mixes two.",
+    "The site has two type languages: the sans (homepage and connected pages: Schibsted Grotesk at weight 400 in three sizes, one ink on flat ground, italic labels, no entrance animation on text) and the essays (/writing/<slug>/: Literata title and prose via src/styles/essay.css, the only route that imports or preloads the serif; the writing index stays in the sans and shows tag filters above three essays; the essay margin wears where it is read, in the page only, with nothing stored or sent). Lab tools under public/lab/ keep their own look and each links back to /lab/.",
+    "The path across the homepage lawn is computed by src/park/sim.ts and never drawn; the lawn falls back to a still image without WebGL2 or script, and holds still under reduced motion.",
     "The public surface follows the lowercase editorial and protected-language rules in AGENTS.md.",
     "Cloudflare Workers Assets on adrianlumley.co/* is the only production runtime; a push publishes nothing, and a release is an explicit Cloudflare deploy.",
     "The www.adrianlumley.co/* redirect is deployed as a separate Worker, and deploy:cloudflare:all performs both Cloudflare deployments.",

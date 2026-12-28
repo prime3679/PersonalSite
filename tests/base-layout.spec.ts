@@ -56,7 +56,7 @@ test.describe('base layout seo', () => {
       jobTitle: 'Director of Product Management',
       homeLocation: { '@type': 'City', name: 'New York City' },
       contactPoint: { '@type': 'ContactPoint', url: 'https://adrianlumley.co/contact/' },
-      description: 'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, and EA Sports.',
+      description: 'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, Hyperscience, and EA Sports.',
       knowsAbout: [
         'Product management',
         'Enterprise AI adoption',
@@ -129,7 +129,7 @@ test('the public profile and text guide agree without JavaScript', async ({ brow
     expect(profile.url).toBe('https://adrianlumley.co/about/');
     expect(profile.mainEntity['@id']).toBe(person['@id']);
     const invitation = page.getByRole('region', { name: 'compare notes' });
-    await expect(invitation.getByRole('link', { name: 'email me' })).toHaveAttribute('href', '/contact/');
+    await expect(invitation.getByRole('link', { name: 'contact' })).toHaveAttribute('href', '/contact/');
     const guide = page.locator('link[type="text/plain"]');
     await expect(guide).toHaveAttribute('href', '/llms.txt');
     const response = await request.get('/llms.txt');

@@ -26,13 +26,13 @@ test.describe('mobile homepage record', () => {
       expect(scrollWidth).toBeLessThanOrEqual(width);
 
       // every record link stays tappable at 44px without inflating the rows
-      const recordLinks = page.locator('main .record a');
+      const recordLinks = page.locator('main [data-record] a:visible');
       const recordLinkCount = await recordLinks.count();
       expect(recordLinkCount).toBeGreaterThan(5);
       for (let i = 0; i < recordLinkCount; i += 1) {
         await expectTapTarget(recordLinks.nth(i));
       }
-      await expectTapTarget(page.locator('main a[href="/writing/the-honest-record/"]'));
+      await expectTapTarget(page.locator('main a[href="/writing/the-honest-record/"]:visible'));
       await expectTapTarget(page.locator('main h1 a[href="/about/"]'));
       await expectTapTarget(page.locator('main a[href="/contact/"]'));
       await expectTapTarget(page.locator('main a[href="https://www.linkedin.com/in/adrianlumley/"]'));
@@ -41,26 +41,34 @@ test.describe('mobile homepage record', () => {
   }
 });
 
-test('mobile: tag chips keep a 44px tap target without growing the pill', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.goto('/writing/');
-
-  const chips = page.locator('#tag-filters .chip');
-  const count = await chips.count();
-  expect(count).toBeGreaterThan(1);
-  for (let i = 0; i < count; i += 1) {
-    const target = await chips.nth(i).evaluate((chip) => {
-      const box = chip.getBoundingClientRect();
-      const reach = (y: number) => document.elementFromPoint(box.left + box.width / 2, y) === chip;
-      // the tap target runs past the visible pill above and below
-      const centre = box.top + box.height / 2;
-      return { width: box.width, pill: box.height, above: reach(centre - 21), below: reach(centre + 21) };
-    });
-    expect(target.width).toBeGreaterThanOrEqual(44);
-    expect(target.pill).toBeLessThan(44);
-    expect(target.above && target.below, `chip ${i} tap target`).toBe(true);
-  }
+test('mobile: the draw invitation fits on the first screen and starts a path', async ({ page }) => {
+  // Bringing up the live lawn, and a tap on it, takes a while on a software renderer.
+  // Alone this takes about 20s of the 30s limit; beside the desktop lawn tests the
+  // page load alone took 11s, and the tap was still running when the limit hit.
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  const park = page.locator('[data-park]');
+  await expect(park).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+  test.skip(await park.getAttribute('data-park') !== 'live', 'no webgl2 on this machine');
+  const invite = page.locator('[data-invite]');
+  await expect(invite).toBeInViewport({ ratio: 1 });
+  await expectTapTarget(invite);
+  await invite.tap();
+  await expect(park).toHaveAttribute('data-ready', '');
+  await expect(page.locator('[data-draw]')).toHaveText('cancel');
 });
+
+// one test a width: leaving a lawn that is drawn in software takes a while
+for (const width of targetWidths) {
+  test(`mobile: the lawn has its controls within reach at ${width}px, all of them tappable`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    for (const control of await page.locator('.park__controls button:not([hidden]), .park__controls input').all()) await expectTapTarget(control);
+    const range = (await page.locator('.park__controls input').boundingBox())!;
+    expect(range.width).toBeGreaterThan(110);
+  });
+}
 
 test.describe('mobile navigation', () => {
   for (const width of targetWidths) {

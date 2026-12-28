@@ -28,7 +28,8 @@ test('about page carries the work record, one row per role', async ({ page }) =>
   await expect(work.getByText(/partnerships with Apple, Google, Tesla, ESPN, and Fox/)).toBeVisible();
   await expect(work.getByText(/what makes AI adoption stick after the first rollout/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'open to' })).toHaveCount(0);
-  await expect(page.locator('main')).not.toContainText(/advisory|consulting|past the pilot/i);
+  await expect(page.locator('main')).toContainText('Lumley & Associates is my holding company for advisory work, experiments, and side projects.');
+  await expect(page.locator('main')).not.toContainText(/consulting|past the pilot/i);
 });
 
 test('/work/#<company> keeps its anchor on the about page', async ({ page }) => {

@@ -1,0 +1,34 @@
+---
+// a picture of a lab tool, made by using it (scripts/lab/capture.mjs). the
+// link under it says where it goes, so this one stays out of the tab order.
+interface Props {
+  name: string;
+  href: string;
+  eager?: boolean;
+}
+const { name, href, eager = false } = Astro.props;
+const at = (kind: string) => [800, 1600].map((w) => `/images/lab/${name}-${w}.${kind} ${w}w`).join(', ');
+const sizes = '(min-width: 64rem) 46rem, (min-width: 52rem) 70vw, 92vw';
+---
+
+<a class="shot" href={href} tabindex="-1" aria-hidden="true">
+  <picture>
+    <source type="image/avif" srcset={at('avif')} sizes={sizes} />
+    <img
+      src={`/images/lab/${name}-1600.webp`}
+      srcset={at('webp')}
+      sizes={sizes}
+      width="1600"
+      height="1000"
+      alt=""
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+    />
+  </picture>
+</a>
+
+<style>
+  .shot { display: block; margin-bottom: var(--s2); }
+  .shot img { display: block; width: 100%; height: auto; border-radius: var(--radius); }
+  @media (prefers-color-scheme: dark) { .shot img { filter: brightness(.86); } }
+</style>

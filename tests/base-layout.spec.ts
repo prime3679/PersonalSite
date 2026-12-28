@@ -129,7 +129,7 @@ test('the public profile and text guide agree without JavaScript', async ({ brow
     expect(profile.url).toBe('https://adrianlumley.co/about/');
     expect(profile.mainEntity['@id']).toBe(person['@id']);
     const invitation = page.getByRole('region', { name: 'compare notes' });
-    await expect(invitation.getByRole('link', { name: 'email me' })).toHaveAttribute('href', '/contact/');
+    await expect(invitation.getByRole('link', { name: 'contact' })).toHaveAttribute('href', '/contact/');
     const guide = page.locator('link[type="text/plain"]');
     await expect(guide).toHaveAttribute('href', '/llms.txt');
     const response = await request.get('/llms.txt');

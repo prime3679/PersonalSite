@@ -152,6 +152,15 @@ const footerLinks = [
   /* The work record follows the experiment on a phone. */
   .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: var(--s6) 0 0; align-content: start; }
   .home__ledger dd { margin: 0; }
+  /* without webgl the still picture takes back 5vw of the ground under it, which
+     the removed listening block used to absorb. give that back so the work record
+     starts below the lawn. */
+  @media (max-width: 58.999rem) {
+    .home__top:has(:global([data-park='still'])) .home__ledger { margin-top: calc(var(--s6) + 5vw); }
+  }
+  @media (scripting: none) and (max-width: 58.999rem) {
+    .home__ledger { margin-top: calc(var(--s6) + 5vw); }
+  }
 
   .home__foot {
     display: grid;

@@ -1,0 +1,30 @@
+---
+// one of the park's trees, standing at the edge of an inner page. a still
+// from the same renderer (scripts/park/stills.mjs), transparent, so its shade
+// falls on the page. decoration only.
+interface Props {
+  name: 'maple' | 'locust' | 'cherry';
+}
+const { name } = Astro.props;
+---
+
+<picture class="tree" aria-hidden="true">
+  <source srcset={`/park/${name}-night.avif`} media="(prefers-color-scheme: dark)" type="image/avif" />
+  <source srcset={`/park/${name}-night.webp`} media="(prefers-color-scheme: dark)" type="image/webp" />
+  <source srcset={`/park/${name}.avif`} type="image/avif" />
+  <img src={`/park/${name}.webp`} alt="" width="640" height="640" decoding="async" fetchpriority="low" />
+</picture>
+
+<style>
+  .tree {
+    position: absolute;
+    z-index: -1;
+    top: clamp(9rem, 15vw, 14rem);
+    /* clear of the text column, and off the page edge when there is no room */
+    left: max(calc(25% + 48rem), calc(100% - 28rem));
+    width: 40rem;
+    pointer-events: none;
+  }
+  .tree img { display: block; width: 100%; height: auto; max-width: none; }
+  @media (max-width: 74rem) { .tree { display: none; } }
+</style>

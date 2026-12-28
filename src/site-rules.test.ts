@@ -47,7 +47,8 @@ beforeAll(() => {
     const build = spawnSync('npm', ['run', 'build'], { cwd: root, encoding: 'utf8' });
     if (build.status !== 0) throw new Error(`build failed: ${build.stderr}`);
   }
-});
+  // a full build shares the machine with the lawn simulation's tests
+}, 60_000);
 
 describe('site rules on the real build', () => {
   for (const rule of rules) {
@@ -124,6 +125,12 @@ const cases: Record<string, Case[]> = {
     ['an em dash entity', edit('writing/index.html', (t) =>
       t.replace('not on a schedule.', 'not on a schedule&mdash;ever.')), /writing\/index\.html: em dash/],
     ['a numeric em dash entity in llms.txt', edit('llms.txt', (t) => t + '\nnote &#8212; here\n'), /llms\.txt: em dash/],
+    ['an em dash in a stylesheet', (dist) => {
+      writeFileSync(join(dist, 'emdash.css'), 'a{content:"\u2014"}\n');
+    }, /emdash\.css: em dash/],
+    ['an em dash in a script', (dist) => {
+      writeFileSync(join(dist, 'emdash.js'), 'console.log("\u2014")\n');
+    }, /emdash\.js: em dash/],
   ],
   links: [
     ['a link to a page that does not exist', edit('index.html', (t) =>
@@ -141,7 +148,7 @@ const cases: Record<string, Case[]> = {
   ],
   'field-contrast': [
     ['the contact field border goes back to --line-strong', edit('contact/index.html', (t) =>
-      t.replace('border:1px solid var(--field-line)', 'border:1px solid var(--line-strong)')), /contact\/index\.html: contact field border var\(--line-strong\) is 1\.46:1 against --paper in light mode/],
+      t.replace('border:1px solid var(--field-line)', 'border:1px solid var(--line-strong)')), /contact\/index\.html: contact field border var\(--line-strong\) is 1\.53:1 against --paper in light mode/],
   ],
 };
 

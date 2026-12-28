@@ -14,11 +14,12 @@ test.describe('system dark mode', () => {
         header: getComputedStyle(document.querySelector('header.site-header')!).backgroundColor,
       }));
       const expected = scheme === 'dark'
-        ? { paper: 'rgb(22, 19, 14)', ink: 'rgb(234, 228, 215)' }
-        : { paper: 'rgb(247, 243, 234)', ink: 'rgb(28, 24, 20)' };
+        ? { paper: 'rgb(16, 22, 26)', ink: 'rgb(227, 231, 223)' }
+        : { paper: 'rgb(230, 232, 225)', ink: 'rgb(26, 33, 28)' };
       expect(colors.paper).toBe(expected.paper);
       expect(colors.ink).toBe(expected.ink);
-      expect(colors.header).toBe(expected.paper);
+      // the header is not a bar of its own; it sits on the page
+      expect(colors.header).toBe('rgba(0, 0, 0, 0)');
 
       await expect(page.locator('[data-theme-toggle]')).toHaveCount(0);
       expect(await page.evaluate(() => {

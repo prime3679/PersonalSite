@@ -243,15 +243,6 @@ test('homepage links share one ink and one hairline underline; labels alone are 
   expect(after.box).toEqual(before.box);
 });
 
-test('the lawn leads to the listening example on about', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'what happens when you park the car?' }).click();
-  await expect(page).toHaveURL(/\/about\/#parked$/);
-  await expect(page.locator('#parked')).toBeInViewport();
-  await expect(page.locator('#parked')).toContainText('SiriusXM');
-  await expect(page.locator('main')).toContainText('Lumley & Associates');
-});
-
 test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ page }) => {
   await page.goto('/');
   const main = page.locator('main');

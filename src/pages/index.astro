@@ -59,13 +59,6 @@ const footerLinks = [
 
     <Park />
 
-    <div class="home__after">
-      <div class="home__story">
-        <h2 class="title"><a href="/about/#parked">what happens when you park the car?</a></h2>
-        <p>at SiriusXM, i wanted to know whether you’d keep listening when you got out.</p>
-      </div>
-    </div>
-
     <dl class="home__ledger">
       <dt class="label">currently</dt>
       <dd>{currentRole.company}.</dd>
@@ -119,16 +112,13 @@ const footerLinks = [
 
 <style>
   /* words sit above the trees and shadows that reach past the lawn */
-  .home__lede, .home__ledger, .home__latest, .home__after, .home__index, .home__foot { position: relative; z-index: 1; }
+  .home__lede, .home__ledger, .home__latest, .home__index, .home__foot { position: relative; z-index: 1; }
   .home__top {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     padding: clamp(var(--s5), 3.2vw, var(--s7)) var(--gutter) 0;
   }
   .home__top > :global(.park) { margin-inline: calc(-1 * var(--gutter)); }
-  .home__story { max-inline-size: 29rem; }
-  .home__story p { margin-top: var(--s2); }
-  .home__after { margin-block: var(--s6); }
   .home__lab span { display: block; }
   @media (min-width: 59rem) {
     .home__lab ul { grid-template-columns: max-content 1fr; column-gap: var(--s5); }
@@ -145,7 +135,7 @@ const footerLinks = [
   /* every link keeps a 44px tap target without changing the row rhythm: the
      padding is paid back with a matching negative margin. */
   .home__lede a { padding-block: .5rem; }
-  .home__latest a, .home__story a, .home__index a, .home__links a {
+  .home__latest a, .home__index a, .home__links a {
     display: inline-block;
     min-width: 44px;
     padding: .75rem .3rem;
@@ -160,7 +150,7 @@ const footerLinks = [
   .home__index ul { list-style: none; margin: var(--s5) 0 0; padding: 0; display: grid; gap: var(--s3); }
   .home__lab ul { row-gap: var(--s4); }
   /* The work record follows the experiment on a phone. */
-  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: 0; align-content: start; }
+  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: var(--s6) 0 0; align-content: start; }
   .home__ledger dd { margin: 0; }
 
   .home__foot {
@@ -187,7 +177,6 @@ const footerLinks = [
     /* a title that does wrap still lines up by its first line */
     .home__latest h2 a { display: inline; }
     .home__top > :global(.park), .home__index, .home__foot { grid-column: 1 / -1; }
-    .home__after { grid-column: 7 / 13; margin-block: var(--s5) 0; }
     .home__ledger { grid-area: 2 / 1 / 3 / 10; margin-top: var(--s4); grid-template-columns: repeat(3, max-content) minmax(0, 1fr); column-gap: var(--s2); }
     .home__ledger dt:not(:first-child) { margin-inline-start: var(--s4); }
     /* one baseline runs across the top of the page */

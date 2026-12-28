@@ -3,8 +3,9 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scaffoldMarkers = ['homepage / hero', 'lab / flagship card', 'signal room / episode log', 'OpenClaw'];
-const retiredNames = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'trust layer'];
+const retiredNames = ['operator stack', 'familyos', 'bishop-bench', 'mission control', 'signal room', 'rogue', 'trust layer', 'past the pilot'];
 const retiredCheckoutHosts = ['buy.stripe.com'];
+const retiredHosts = ['pastthepilot.adrianlumley.co'];
 const retiredSlugFragments = ['-connector'];
 
 export function surfaceFailures(entries) {
@@ -16,7 +17,7 @@ export function surfaceFailures(entries) {
       const needle = term === 'OpenClaw' ? term : term.toLowerCase();
       if (haystack.includes(needle)) failures.push(`${rel}: forbidden marker '${term}'`);
     }
-    for (const term of [...retiredNames, ...retiredCheckoutHosts, ...retiredSlugFragments]) {
+    for (const term of [...retiredNames, ...retiredCheckoutHosts, ...retiredHosts, ...retiredSlugFragments]) {
       if (lower.includes(term)) failures.push(`${rel}: retired primary-surface marker '${term}'`);
     }
   }
@@ -26,7 +27,7 @@ export function surfaceFailures(entries) {
 function files(path) {
   const stat = statSync(path);
   if (stat.isDirectory()) return readdirSync(path).flatMap((entry) => files(join(path, entry)));
-  return /\.(html|xml|css|js)$/.test(path) ? [path] : [];
+  return /\.(html|xml|css|js|txt)$/.test(path) ? [path] : [];
 }
 
 function repoRelative(root, file) {

@@ -23,6 +23,9 @@ function withDist(write: (dist: string) => void) {
   }
 }
 
+const pulledGuide = '- [Past the pilot](https://pastthepilot.adrianlumley.co): In December 2026, I found public evidence of use for 13 of 25 enterprise AI deployments. I couldn’t corroborate any reported outcomes.';
+const keptOutcomes = '18% more daily sessions. 12% less voluntary churn. 60+ markets. 35% faster localization. 90% customer satisfaction. 86% weekly retention.';
+
 const retiredLab = [
   '<section id="rogue">',
   '<h2 id="rogue-h">rogue</h2>',
@@ -59,6 +62,29 @@ describe('public surface scan', () => {
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("dist/lab/index.html: retired primary-surface marker 'rogue'");
+  });
+
+  it('rejects the past the pilot guide line and keeps the outcome stats', () => {
+    const failures = surfaceFailures([{ rel: 'dist/llms.txt', text: pulledGuide }]).join('\n');
+    expect(failures).toContain("dist/llms.txt: retired primary-surface marker 'past the pilot'");
+    expect(failures).toContain("dist/llms.txt: retired primary-surface marker 'pastthepilot.adrianlumley.co'");
+    expect(surfaceFailures([{ rel: 'dist/about/index.html', text: keptOutcomes }])).toEqual([]);
+  });
+
+  it('exits 1 when dist/llms.txt carries the past the pilot line', () => {
+    const result = withDist((dist) => {
+      writeFileSync(join(dist, 'llms.txt'), pulledGuide);
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("dist/llms.txt: retired primary-surface marker 'past the pilot'");
+  });
+
+  it('exits 0 when the text guide keeps the outcome stats', () => {
+    const result = withDist((dist) => {
+      writeFileSync(join(dist, 'llms.txt'), keptOutcomes);
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('public surface scan passed');
   });
 
   it('exits 0 when the lab page names only the surviving tools', () => {

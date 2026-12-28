@@ -5,11 +5,13 @@ import Eyebrow from '../components/Eyebrow.astro';
 ---
 
 <Base title="404" description="page not found." noindex>
-  <PageIntro title="lost the signal" standfirst="this page doesn't exist. moved, renamed, or never built. no hard feelings.">
-    <Eyebrow slot="pretitle">error 404</Eyebrow>
+  <PageIntro title="no path here" standfirst="nobody has walked this way yet. or they did, and the grass grew back.">
+    <Eyebrow slot="pretitle">404</Eyebrow>
   </PageIntro>
 
-  <p class="links">
-    <a href="/">back home</a> · <a href="/lab/">the lab</a> · <a href="/writing/">writing</a>
-  </p>
+  <div class="page-body">
+    <p class="links">
+      <a href="/">the lawn</a> · <a href="/lab/">the lab</a> · <a href="/writing/">writing</a>
+    </p>
+  </div>
 </Base>

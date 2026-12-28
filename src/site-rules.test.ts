@@ -47,7 +47,8 @@ beforeAll(() => {
     const build = spawnSync('npm', ['run', 'build'], { cwd: root, encoding: 'utf8' });
     if (build.status !== 0) throw new Error(`build failed: ${build.stderr}`);
   }
-});
+  // a full build shares the machine with the lawn simulation's tests
+}, 60_000);
 
 describe('site rules on the real build', () => {
   for (const rule of rules) {

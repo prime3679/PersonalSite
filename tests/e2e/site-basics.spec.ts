@@ -55,7 +55,7 @@ test('scrubbed pages are gone, not redirected', async ({ page }) => {
 test('a 404 is a page, not a null body', async ({ page }) => {
   const response = await page.goto('/this-route-does-not-exist/');
   expect(response!.status()).toBe(404);
-  await expect(page.locator('main h1')).toHaveText('lost the signal');
+  await expect(page.locator('main h1')).toHaveText('no path here');
   await expect(page.locator('main a[href="/"]')).toBeVisible();
 });
 
@@ -64,8 +64,8 @@ test('internal links carry the canonical trailing slash so no click pays a redir
     await page.goto(path);
     const slashless = await page.locator('a[href^="/"]').evaluateAll((links) =>
       links
-        .map((a) => a.getAttribute('href')!.split('?')[0])
-        .filter((href) => !href.startsWith('/#') && href !== '/' && !/\.[a-z]+$/.test(href) && !href.endsWith('/')),
+        .map((a) => (a as HTMLAnchorElement).pathname)
+        .filter((href) => !/\.[a-z]+$/.test(href) && !href.endsWith('/')),
     );
     expect(slashless, `${path} links without a trailing slash`).toEqual([]);
   }

@@ -4,7 +4,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Geist Variable', 'Geist', 'system-ui', 'sans-serif'],
+        sans: ['Schibsted Grotesk Variable', 'Schibsted Grotesk', 'system-ui', 'sans-serif'],
         mono: ['Geist Mono Variable', 'Geist Mono', 'ui-monospace', 'monospace'],
       },
       colors: {

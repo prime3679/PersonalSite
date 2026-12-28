@@ -6,7 +6,7 @@
 //   node scripts/site-rules/check.mjs            # all rules
 //   node scripts/site-rules/check.mjs writing    # one rule
 //
-// Rules: writing, past-the-pilot, x-handle, hyperscience, apple, em-dash, links
+// Rules: writing, past-the-pilot, x-handle, hyperscience, apple, em-dash, links, field-contrast
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix, relative, resolve, sep } from 'node:path';
 
@@ -328,6 +328,74 @@ export function linkFailures(files) {
   return failures;
 }
 
+function luminance(hex) {
+  const channels = [0, 2, 4].map((index) => {
+    const channel = Number.parseInt(hex.slice(index + 1, index + 3), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(foreground, background) {
+  const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function customProperties(css) {
+  const values = new Map();
+  for (const match of css.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\b/g)) {
+    values.set(match[1], match[2].toLowerCase());
+  }
+  return values;
+}
+
+function colorSchemes(css) {
+  const [lightCss, darkCss = ''] = css.split(/@media\s*\(prefers-color-scheme:\s*dark\)/);
+  const light = customProperties(lightCss);
+  const dark = new Map(light);
+  for (const [name, value] of customProperties(darkCss)) dark.set(name, value);
+  return { light, dark };
+}
+
+function fieldBorderToken(css) {
+  const rule = css.match(/\.field-input\s*\{([^}]*)\}/);
+  if (!rule) return null;
+  const border = rule[1].match(/(?:^|[;{])\s*border\s*:\s*([^;]+)/);
+  const token = border?.[1].match(/var\(\s*(--[a-z0-9-]+)\s*\)/);
+  return token ? token[1] : null;
+}
+
+export function fieldContrastFailures(files) {
+  const failures = [];
+  let sawField = false;
+  for (const [rel, text] of textFiles(files)) {
+    if (!rel.endsWith('.html') || !text.includes('.field-input')) continue;
+    sawField = true;
+    const token = fieldBorderToken(text);
+    if (!token) {
+      failures.push(`field-contrast: dist/${rel}: .field-input border must use var(--field-line), at least 3:1 against --paper (WCAG 1.4.11)`);
+      continue;
+    }
+    const schemes = colorSchemes(text);
+    for (const mode of ['light', 'dark']) {
+      const paper = schemes[mode].get('--paper');
+      const line = schemes[mode].get(token);
+      if (!paper || !line) {
+        failures.push(`field-contrast: dist/${rel}: contact field border var(${token}) has no ${mode} hex against --paper. Set --field-line to at least 3:1 (WCAG 1.4.11)`);
+        continue;
+      }
+      const ratio = contrastRatio(line, paper);
+      if (ratio < 3) {
+        failures.push(`field-contrast: dist/${rel}: contact field border var(${token}) is ${ratio.toFixed(2)}:1 against --paper in ${mode} mode. Use --field-line at least 3:1 (WCAG 1.4.11)`);
+      }
+    }
+  }
+  if (!sawField) {
+    failures.push('field-contrast: dist/ has no .field-input rule. Contact fields need a border at least 3:1 against --paper (WCAG 1.4.11)');
+  }
+  return failures;
+}
+
 export const RULES = {
   writing: writingFailures,
   'past-the-pilot': pastThePilotFailures,
@@ -336,6 +404,7 @@ export const RULES = {
   apple: appleFailures,
   'em-dash': emDashFailures,
   links: linkFailures,
+  'field-contrast': fieldContrastFailures,
 };
 
 export function runRules(dist, names = Object.keys(RULES)) {

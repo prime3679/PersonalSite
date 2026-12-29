@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A standalone architecture map for the PersonalSite repository.">
-  <meta name="architecture-contract-sha256" content="c0ece1347078afde119af1e1b204bdca813623522da100525abb28164692e4df">
+  <meta name="architecture-contract-sha256" content="bd4abd139c43e3c6dcd8b9b9e3f5a819c2e6c3f94064af50a64d6615eb594fe7">
   <title>PersonalSite architecture map</title>
   <style>
     :root {
@@ -513,7 +513,7 @@
       <ol class="path-list">
         <li><code>REVIEW.md</code><span>short onboarding brief and work classification</span></li>
         <li><code>AGENTS.md</code><span>highest-precedence public-site doctrine and verification requirements</span></li>
-        <li><code>CLAUDE.md</code><span>repository structure, content conventions, and deployment context</span></li>
+        <li><code>CLAUDE.md</code><span>imports <code>AGENTS.md</code> for Claude Code; holds no rules of its own</span></li>
         <li><code>docs/zero-context-contribution.md</code><span>authority precedence, boundaries, and contribution procedure</span></li>
         <li><code>.agent/contribution-contract.json</code><span>enforceable contribution and verification contract</span></li>
         <li><code>.agent/architecture.json</code><span>machine-readable implementation map, interfaces, flows, invariants, and source fingerprint</span></li>

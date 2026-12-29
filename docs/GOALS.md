@@ -14,7 +14,7 @@ No numeric targets have been set by Adrian. Where none exists, this file says "n
 | Every check passes before deploy | `npm run deploy:gate` | All pass, none skipped | Not measured in this draft |
 | Live matches what was shipped | Fetch the live URL after deploy and compare | Match | Not measured in this draft |
 | Visitors reach the work record, writing and contact | `npm run test:journey` mobile journey | Pass | Not measured in this draft |
-| Search and AI visibility | Monthly AEO rerun (evening note 2026-12-18) | no target set | 43/100 on 2026-12-18 (Kylon cross-check, judged not worth running regularly) |
+| Search and AI visibility | Periodic AI answer-engine check | no target set | baseline recorded privately |
 
 ## Subsystems
 

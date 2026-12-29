@@ -14,7 +14,7 @@ Each line cites its source. Lines marked **(draft assumption)** were inferred an
 3. **Writing shows only essays he wrote himself in his own voice.** The Trust Layer connector teardowns were pulled. Source: memory, adrianlumley.co content; PR #102.
 4. **Past the Pilot stays off the whole site.** Adrian took it off on 2026-12-12. Source: AGENTS.md; PR #110.
 5. **No paid offer, checkout link, or advisory pitch.** Source: AGENTS.md.
-6. **Account separation.** @0h_adrian and x.com/0h_adrian are never linked or named. Source: AGENTS.md site rules.
+6. **Account separation.** Adrian's personal X account is never linked or named. Source: AGENTS.md site rules.
 7. **Career record follows his decisions.** Hyperscience is back between Disney/ESPN and EA Sports; Apple appears only as a SiriusXM partner, never as an employer. Source: Adrian, 2026-12-15, AGENTS.md.
 8. **Quiet, confident design.** One sans, one ink, one grid; lowercase UI copy; no fade-in; no mockup scaffolding. Source: AGENTS.md; .impeccable.md.
 9. **Zero em dashes in shipped copy.** Source: AGENTS.md.

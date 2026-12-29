@@ -1,33 +1,41 @@
 # agents guide for adrianlumley.co
 
-This repo is Adrian Lumley's public personal site. Treat it as a premium editorial/product-leader surface, not a terminal dashboard.
+This repo is Adrian Lumley's public personal site. Treat it as a premium editorial/product-leader surface, not a terminal dashboard. This is the one guide: `CLAUDE.md` only imports it, so every agent gets the same rules.
 
 ## stack
-- Astro + TypeScript
-- source pages: `src/pages/`
-- content: `src/content/`
-- global styles: `src/styles/tokens.css`, `src/styles/global.css`
+- Astro + TypeScript, Tailwind CSS plus tokens in `src/styles/tokens.css` and `src/styles/global.css`
+- source pages: `src/pages/`; content: `src/content/` (writing posts live in `src/content/blog/`)
 - the lawn on the homepage: `src/park/` (tests: `src/park/sim.test.ts`, `src/park/path.test.ts`, `tests/e2e/park.spec.ts`)
+- the worn margin of an essay: `src/components/Trail.astro`, `src/lib/trail.ts`
+- lab tools: `public/lab/<slug>/`, self-contained HTML
 - tests: Vitest and Playwright
-
-For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill at `.agents/skills/modern-web-guidance` and prefer accessible, Baseline-supported platform features.
+- component, route and data-flow map: `.agent/architecture.json`
 
 ## canonical public nav
-The only public nav labels, in order:
+Defined once in `src/data/nav.ts`, rendered by the header and the footer. The only public labels, in order:
 
 ```text
 writing · lab · about
 ```
 
-Three items fit on one row at 320px, so there is no hamburger or mobile menu. The `adrian lumley` wordmark must not wrap. Use `contact` for links to the form in the footer and on about.
+Three items fit on one row at 320px, so there is no hamburger or mobile menu. The `adrian lumley` wordmark must not wrap. Use `contact` for links to the form in the footer and on about. Do not hardcode other nav labels in pages.
 
 ## homepage
-One line, one lawn, then the record; not an app shell. It renders through `Base` with `chrome={false}`: no header, wordmark, or site footer. Text is there from the first paint with no fade-in. Dark mode follows the system setting, shows the same park at night, and must never leave light ink on light ground. There is no theme toggle and no easter-egg script. Keep the work in the lede. From 59rem, currently/past sits below the lede with the featured essay beside it. On smaller screens the drawing invitation comes first, the work record follows the lawn, and the featured essay leads the writing list. Use `src/data/career.ts` for the record. The lab rows link to the three tools: meeting price tag, fork, and ink field. Adrian took past the pilot off the whole site on 2026-12-12; do not add it back. Do not restore a name-hero or add a contact pitch.
-
-The lawn (`src/components/Park.astro`, `src/park/`) is a small simulation of a desire path: the planned way goes around, people cut across, the grass wears, others follow. That path is computed, never drawn. A visitor can draw one of their own, and the line under the lawn says how many still use it at six months, measured from the simulation; or pave where people walked. `copy link` puts the drawn line, any planted trees and the park dimensions in the address (`#path=`), so it opens already laid, with the same result, for whoever gets it; nothing is stored. The model is a simple version of Helbing, Keltsch and Molnár (1997), and the credit right under the answer stays. It falls back to a still without WebGL2 or script and holds still under reduced motion. Keep trees and lamps off the caption and controls. After changing how it looks, re-export the stills with `scripts/park/stills.mjs`.
+One line, one lawn, then the record; not an app shell. No header, wordmark, site footer, name-hero, contact pitch, theme toggle or fade-in. The path on the lawn is computed, never drawn, and nothing a visitor draws is stored or sent. **Read `docs/homepage.md` before changing it.**
 
 ## type and layout on every page
-One sans (Schibsted Grotesk) at weight 400 in three sizes, one ink on one flat ground, italic `.label`s for section names and keys, one twelve column grid, one link style. No uppercase or mono display text, no fade-in. Essays (`/writing/<slug>/`) read in Literata, title and prose; the writing index stays in the sans. Keep tag links working and show filters only above three essays. Never mix the two in one text. The margin of an essay wears where it is read (`src/components/Trail.astro`, `src/lib/trail.ts`), and one line at the end says where the reader stayed longest, if anywhere stood out. It must never store or send anything.
+Two faces, never mixed in one text: Schibsted Grotesk for the whole site, Literata for essays only (`src/styles/essay.css`, the only route that loads it). Geist Mono for code. Lab tools keep their own look.
+
+The page is pavement: flat, one ground colour, one ink. Every page shares one grid and one type system:
+- three sizes and no more: body (`--text-body`), title (`--text-title`), display (`--text-display`), all weight 400
+- inner pages hang a page title and italic `.label`s in the left column and the text in the right one; below 60rem they stack
+- section names, ledger keys, and eyebrows are italic `.label`s at body size; nothing uppercase, nothing tracked, nothing in mono outside code
+- no reveal or fade-in animation on text, no view-transition crossfade, no hover lift
+- one link style everywhere: ink, a hairline underline clear of the descenders (`--link-offset`)
+- the earth colour (`--worn`) belongs to the path: the slider, a rule in an essay, the margin of an essay where it has been read. it is not an accent to spread around
+- a single tree still may stand at the edge of an inner page (`PageTree.astro`); decoration, empty alt, never over text
+
+Essays (`/writing/<slug>/`) read in Literata, title and prose, inside the same chrome (`src/styles/essay.css`, essay route only). The dated writing index honors `?tag=` deep links. Show the tag filter and per-post tags when there are more than three essays. Omit reading times. The margin wears where the reader stays (`src/lib/trail.ts`) and a line at the end says where that was longest; nothing about it is stored or sent, and the page says so.
 
 ## public-surface rules
 - all UI copy should be lowercase unless proper nouns require otherwise
@@ -41,6 +49,16 @@ One sans (Schibsted Grotesk) at weight 400 in three sizes, one ink on one flat g
 - Hyperscience is listed in the career record again, between Disney/ESPN and EA Sports (Adrian, 2026-12-15: "We should put Hyperscience back"). It was taken off on 2026-11-10.
 - Apple may appear as a SiriusXM partner (Adrian, 2026-12-15: "At SXM we did partnerships with apple, Google, Tesla, ESPN and fox"), but Apple is still not listed as an employer or role
 - the Trust Layer series is retired: no Claude connector teardown essays (Gmail, Drive, Slack, Calendar) and no Trust Layer references
+- keep public family details generic if encountered
+- do not invent metrics or work outcomes
+
+## lab
+The Lab page (`src/pages/lab.astro`) is intentionally lean, in this order:
+- one short section per surviving tool: fork, meeting price tag (with a link to its essay), ink field
+- no toy cards, no stat tiles, no Operator Stack, no "also built" list
+- the homepage lab rows link to these three tools; keep their hrefs pointing at live `public/lab/` pages. past the pilot is off the site entirely (Adrian, 2026-12-12)
+- every page under `public/lab/` carries a visible `back to lab` link in its own type and ink
+- the site is for people evaluating Adrian's work: add a tool only if it says something about how he builds or thinks
 
 ## routes that matter
 - `/`
@@ -49,23 +67,13 @@ One sans (Schibsted Grotesk) at weight 400 in three sizes, one ink on one flat g
 - `/about/` (includes the work record)
 - `/contact/`
 - `/privacy/` (footer link)
+- `/rss.xml`
 
 Old `/blog/`, `/work/`, `/services/`, and `/now/` URLs must keep redirecting instead of 404ing.
 
-## verification commands
-Run these before pushing public-site changes:
+Legacy routes may exist for compatibility, but they must not re-enter the primary public surface unless Adrian explicitly asks.
 
-```bash
-npm run check
-npm run build
-npx vitest run
-npx playwright test tests/mobile/mobile-nav.spec.ts tests/header.spec.ts tests/e2e/homepage.spec.ts --project=mobile-chrome --project=chromium
-node .hermes/verifiers/public-surface-scan.mjs
-node .hermes/verifiers/canonical-links.mjs
-node .hermes/verifiers/mobile-homepage.mjs
-```
-
-## test commands for agents
+## checks
 One command runs every check, in order, and stops at the first failure without deploying anything:
 
 ```bash
@@ -110,7 +118,7 @@ For homepage/header/mobile changes verify 320, 375, 390, and 414px widths:
 - never report done at commit or push only; after an authorized production deploy, wait for it to complete and verify the live URL in browser or via fetch before declaring live
 
 ## zero-context contribution
-For fresh-agent contribution work, read `REVIEW.md` first, then this file, `CLAUDE.md`, and `docs/zero-context-contribution.md`. Before implementation, read `.agent/contribution-contract.json` and `.agent/architecture.json`.
+For fresh-agent contribution work, read `REVIEW.md` first, then this file and `docs/zero-context-contribution.md`. Before implementation, read `.agent/contribution-contract.json` and `.agent/architecture.json`.
 
 The repo-owned contract lives at `.agent/contribution-contract.json`, and the local gate lives at `.agent/contribution_gate.py`.
 

@@ -4,7 +4,7 @@ Fresh agents should read this file first, then `AGENTS.md`, `CLAUDE.md`, and `do
 
 ## authority
 - `AGENTS.md` sets public-site doctrine and verification requirements
-- `CLAUDE.md` adds repo structure and deployment context
+- `CLAUDE.md` only imports `AGENTS.md` for Claude Code
 - `.agent/contribution-contract.json` defines the enforceable contribution contract
 - `.agent/architecture.json` describes the implementation architecture; `docs/architecture.html` is its synchronized human map
 - `docs/zero-context-contribution.md` explains how to apply the standard

@@ -113,7 +113,7 @@ const cases: Record<string, Case[]> = {
   ],
   apple: [
     ['Apple is listed as an employer', edit('index.html', (t) =>
-      t.replace('EA Sports.', 'EA Sports, Apple.')), /index\.html: Apple appears outside the SiriusXM partnerships line/],
+      t.replace('EA Sports,</span>', 'EA Sports, Apple,</span>')), /index\.html: Apple appears outside the SiriusXM partnerships line/],
     ['Apple is named in llms.txt outside the partnerships line', edit('llms.txt', (t) =>
       t + '\n- Previously at Apple.\n'), /llms\.txt: Apple appears outside/],
     ['Apple appears in a meta description', edit('about/index.html', (t) =>

@@ -23,7 +23,10 @@ For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill 
 - `src/content/blog/` , writing posts, still used as the content collection
 - `src/lib/og-image.ts` and `src/pages/og/` , generated 1200x630 OG cards
 - `src/styles/tokens.css`, `global.css` , tokens, typography, the twelve column grid, reduced-motion rules
-- `src/components/Park.astro` and `src/park/` , the lawn on the homepage: `sim.ts` (who walks where, the wear it leaves, and how many used the path), `path.ts` (from a drawn line to paving), `crowd.ts` and `figure.ts` (people, dogs, lamps), `layout.ts` (where trees stand), `scene.ts` and `shaders.ts` (WebGL2)
+- `src/components/Park.astro` and `src/park/` , the lawn on the homepage: `sim.ts` (who walks where, the wear it leaves, and how many used the path), `path.ts` (from a drawn line to paving), `season.ts` (what the day of the year does to the look), `crowd.ts` and `figure.ts` (people, dogs, lamps, footprints), `bout.ts` (the two people sparring), `layout.ts` (where trees stand), `scene.ts` and `shaders.ts` (WebGL2)
+- `src/components/Record.astro` and `src/data/career.ts` , his launches and whether each is still live
+- `src/pages/resume.astro`, `src/data/resume.ts` and `scripts/resume/pdf.mjs` , the résumé: page, print and pdf from one source
+- `src/lib/stayed.ts` , the last line of the homepage: how long the reader stayed with each part
 - `src/components/Trail.astro` and `src/lib/trail.ts` , the margin of an essay, worn where it is read
 - `scripts/park/` , how the trees were path traced (Blender), packed, and exported as stills; nothing here runs at build time
 - `public/lab/<slug>/` , self-contained HTML demos and toys
@@ -57,9 +60,13 @@ The page is pavement: flat, one ground colour, one ink. Every page shares one gr
 Essays (`/writing/<slug>/`) read in Literata, title and prose, inside the same chrome (`src/styles/essay.css`, essay route only). The dated writing index honors `?tag=` deep links. Show the tag filter and per-post tags when there are more than three essays. Omit reading times. The margin wears where the reader stays (`src/lib/trail.ts`) and a line at the end says where that was longest; nothing about it is stored or sent, and the page says so.
 
 ## Homepage Rules
-The homepage is one line, one lawn, then the record:
+The homepage is one question, answered three times: by the lawn for a park, by the record for his own launches, by the last line for the reader:
 - no site header, wordmark, or site footer on `/`
-- the lede names the work (enterprise AI adoption) and asks what people still use six months after launch. from 59rem, currently/past sits below the lede with the featured essay alongside. on smaller screens show a drawing invitation above the lawn and currently/past below the lawn, and lead the writing list with the featured essay. writing and lab link to their indexes and sit side by side from 40rem
+- the lede names the work (enterprise AI adoption) and asks what people still use six months after launch. currently/past and the shortcuts (work, résumé, writing, lab, contact) come before the lawn at every width, and the résumé link is always on the first screen. from 59rem the shortcuts are a column beside the lede. on smaller screens they are one row, with a drawing invitation under them
+- after the lawn: the record, writing, lab, off the clock, compare notes, the last line, in that order at every width
+- the record (`src/components/Record.astro`) runs newest first, one fact a row, and says for each job whether the thing is still live. every yes links to a public page that shows it. `checked` in `src/data/career.ts` is the day somebody last opened them all: open them again before you change it. where nobody outside can tell, it says that. for the current job, the title and one line, nothing else
+- writing shows a line from each essay, word for word (`excerpt`), and lab shows each tool's picture. both headings link to their indexes
+- the last line (`src/lib/stayed.ts`) says roughly how long the reader stayed with each part, or nothing for someone passing through. it is counted in the browser and never stored or sent, and the privacy page says so
 - the lawn answers the question: the planned way goes around, people cut across, and over 26 weeks the grass wears into a path. the path is computed, never drawn. do not hard-code where it goes (`src/park/sim.test.ts` holds this)
 - a visitor can draw a path and see who still uses it at six months, or pave where people walked. the paving is the page showing through the grass, never a texture. every figure on the line under the lawn is measured from the simulation on screen (`share()` in `sim.ts`), and `a simulation` stays beside it (`src/park/path.test.ts` holds this)
 - `copy link` writes the line and planted trees in thousandths of the lawn and the park dimensions in millimetres (`#path=…&trees=…&park=…`, `parkLink()` and `readPark()` in `path.ts`). the result stays the same across screens. older links use a common layout. the address keeps up with edits. nothing is stored and analytics leave the hash out (`data-exclude-hash`)
@@ -68,10 +75,13 @@ The homepage is one line, one lawn, then the record:
 - nothing may hang over the caption or the controls: trees stay off the lower right of the lawn, and wherever the lawn is wider than it is tall the words sit under its right half (`tests/e2e/park.spec.ts` looks at the pixels)
 - the lawn is drawn at the full resolution of the screen, up to 3 pixels to a css pixel, and at less only while the machine cannot keep up (`src/park/pace.ts`, held by `pace.test.ts`). change its size before a frame is drawn, never after, or that frame is empty
 - the year runs on the clock, not on frames: a slow machine shows fewer pictures of it, not a longer one. when everything stops a few more frames are drawn, because safari can drop the first
+- it opens on the visitor's own date and runs six months on: snow in January, then a thaw that starts where people walk, mud, blossom and July (`src/park/season.ts`). the season is only a look. it never reaches the simulation or a figure (`season.test.ts` holds this), and the captions say snow only when there is snow. any test or script that looks at colours pins the date
+- the winter trees and the summer ones are separate sheets, and the ones the opening needs load first (`dress()` in `src/park/index.ts`). the ground is white from the first paint when it will open white (`data-snow`)
+- two people spar on the most open ground (`src/park/bout.ts`). the one in the red gloves is Adrian, and off the clock says so. they wear the grass by the same rule as everyone else, make way for a path, and are left out of every figure (`bout.test.ts` holds this)
 - every light in the scene comes from one sun vector (`SUN` in `src/park/shaders.ts`, the same angles as `scripts/park/tree.py`)
 - without WebGL2, without script, or if a file fails (the script itself included), the same moment shows as a still. reduced motion opens at six months, holding still
 - every park and lab picture ships as avif with a webp beside it, and the lawn itself falls back to webp (`sheet()` in `src/park/index.ts`): never add one without the other
-- after changing how the park looks, re-export the stills: `npx astro dev --port 4410`, then `node scripts/park/stills.mjs`
+- after changing how the park looks, re-export the stills: `npx astro dev --port 4410`, then `node scripts/park/stills.mjs`. they are always taken from the same date, so six months in is October
 - dark mode follows the visitor's system setting (`prefers-color-scheme` in `tokens.css`): the same park at night. never light ink on light ground. there is no toggle and no easter-egg script
 - no name-hero, no contact pitch
 
@@ -80,6 +90,7 @@ The homepage is one line, one lawn, then the record:
 - `/writing/`
 - `/lab/`
 - `/about/` (includes the work record; `/work/` redirects to `/about/#work`)
+- `/resume/` (and `/adrian-lumley-resume.pdf`)
 - `/contact/`
 - `/privacy/` (footer link)
 - `/rss.xml`
@@ -95,11 +106,12 @@ Legacy/support routes may exist for compatibility or toys, but they must not re-
 - Rogue is retired; no public Rogue references or running-agent claims
 - no public Bishop or Mission Control references; the Signal Room serial that carried them is retired
 - no paid offer, checkout link, or advisory pitch: the Past the Pilot offer pages are retired (past the pilot, including the lab's ledger, is off the site entirely as of 2026-12-12; the pastthepilot subdomain is separate and untouched)
-- Hyperscience is listed in the career record again, between Disney/ESPN and EA Sports (Adrian, 2026-12-15: "We should put Hyperscience back"). It was taken off on 2026-11-10.
+- Hyperscience is listed in the career record again (Adrian, 2026-12-15: "We should put Hyperscience back"). It was taken off on 2026-11-10. Every list of his jobs runs newest first.
 - Apple may appear as a SiriusXM partner (Adrian, 2026-12-15: "At SXM we did partnerships with apple, Google, Tesla, ESPN and fox"), but Apple is still not listed as an employer or role
 - the Trust Layer series is retired: no Claude connector teardown essays (Gmail, Drive, Slack, Calendar) and no Trust Layer references
 - keep public family details generic if encountered
-- do not invent metrics or work outcomes
+- do not invent metrics or work outcomes. figures live on `/resume/`, and none is added or changed there without Adrian
+- the résumé carries no phone number, address or email, on the page, on paper or in the pdf. after changing `src/data/resume.ts` or the page, reprint it: `npx astro dev --port 4410`, then `node scripts/resume/pdf.mjs`
 
 ## Lab Rules
 The Lab page (`src/pages/lab.astro`) is intentionally lean, in this order:

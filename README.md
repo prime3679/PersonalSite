@@ -8,6 +8,7 @@ A personal site and writing home for:
 - writing
 - small lab projects / demos
 - about, with the work record
+- a résumé, on the page and as a pdf
 
 This repo is active. Cloudflare Workers Assets is the production runtime. Nothing deploys on push.
 
@@ -24,7 +25,7 @@ This repo is active. Cloudflare Workers Assets is the production runtime. Nothin
 
 ```text
 src/
-  pages/        # site pages (home, writing, lab, about, contact) plus redirect stubs
+  pages/        # site pages (home, writing, lab, about, résumé, contact) plus redirect stubs
   layouts/      # shared page layout
   components/   # shared UI like the header
   content/blog/ # blog posts via Astro Content Collections

@@ -90,7 +90,7 @@
       "dist/**",
       "node_modules/**"
     ],
-    "digest": "c4e8946fd5600fcfd7a782516829796a392f58aa30754f2c33ee34d6c21784ce"
+    "digest": "336f79645cbd1dcf0482d6784b4d533ab889da53edc29cc7c86ec9aa3c9fa4bf"
   },
   "components": [
     {
@@ -112,7 +112,7 @@
       "name": "homepage park",
       "core": true,
       "paths": ["src/components/Park.astro", "src/park/", "public/park/", "scripts/park/"],
-      "responsibility": "Simulate people wearing a path across a lawn over 26 weeks in a worker, draw it with WebGL2 on a transparent canvas over the page, take the slider, play, draw, pave, and plant controls, share paths with the original park dimensions and planted trees, credit the model it is based on, and show a still when it cannot run."
+      "responsibility": "Simulate people wearing a path across a lawn over 26 weeks in a worker, draw it with WebGL2 on a transparent canvas over the page in the season of the visitor's date (which never reaches the simulation), take the slider, play, draw, pave, and plant controls, share paths with the original park dimensions and planted trees, credit the model it is based on, and show a still when it cannot run."
     },
     {
       "id": "navigation-shell",
@@ -169,12 +169,20 @@
       "core": true,
       "paths": ["package.json", "wrangler.toml", "wrangler.www.toml", ".github/workflows/test.yml", "astro.config.mjs", "src/canonical-worker.js", "src/www-redirect.js"],
       "responsibility": "Deploy dist through wrangler.toml and the canonical Worker to the authoritative adrianlumley.co Workers Assets runtime (assets.not_found_handling = 404-page serves the built 404 page), and deploy the separate www redirect Worker through wrangler.www.toml. Nothing deploys on push; the Tests workflow verifies pull requests and pushes to main."
+    },
+    {
+      "id": "career-record-and-resume",
+      "name": "career record and résumé",
+      "core": true,
+      "paths": ["src/data/career.ts", "src/data/resume.ts", "src/components/Record.astro", "scripts/resume/", "public/adrian-lumley-resume.pdf"],
+      "responsibility": "Keep one account of his jobs for the homepage, about and llms.txt, with a dated public link for each launch that is still live, and one résumé for the page, paper and the pdf, which a unit test keeps in step."
     }
   ],
   "interfaces": {
     "routes": [
       {"id": "home", "path": "/", "core": true, "kind": "page", "source": "src/pages/index.astro"},
       {"id": "about", "path": "/about/", "core": true, "kind": "page, including the work record", "source": "src/pages/about.astro"},
+      {"id": "resume", "path": "/resume/", "core": true, "kind": "page, also printed as the pdf", "source": "src/pages/resume.astro"},
       {"id": "sidequests", "path": "/sidequests/", "core": false, "kind": "noindex course note linked from about", "source": "src/pages/sidequests.astro"},
       {"id": "writing", "path": "/writing/", "core": true, "kind": "collection index", "source": "src/pages/writing.astro"},
       {"id": "lab", "path": "/lab/", "core": true, "kind": "page and static artifact index", "source": "src/pages/lab.astro"},

@@ -1,63 +1,57 @@
 ---
 import Base from '../layouts/Base.astro';
 import Park from '../components/Park.astro';
+import Record from '../components/Record.astro';
+import ToolShot from '../components/ToolShot.astro';
 import { currentRole, pastRoles } from '../data/career';
+import { siteMetadata } from '../data/siteMetadata';
 import { getPublishedPosts, postHref } from '../lib/content';
 import { formatMonthYear } from '../lib/format';
 
-// homepage: one line, one lawn, then the record.
+// homepage: one question, answered three times.
 //
 // the lede asks what people still use six months after launch. the lawn under
-// it is the answer: a planned way around, and the way people actually went.
-// the page is the pavement, so the park has no frame. below it the record is
-// typographic and needs no script.
-//
-// the latest essay stands beside the lede where there is room for it. on a
-// phone it would come between the question and the lawn, so there it leads the
-// list of writing instead. it is in the page twice and shown once.
+// it answers for a park, the record after it answers for his own launches, and
+// the page itself answers for whoever is reading it. who he is and where he has
+// worked come first, because that is all some people came for, and the short
+// list beside it cuts across to the rest.
 //
 // there is no site header or footer here (chrome={false}): everything the nav
 // would reach is already on the page.
 
-const posts = await getPublishedPosts();
-const [latest, ...earlier] = posts;
-const archive = earlier.slice(0, 2);
-
+const posts = (await getPublishedPosts()).slice(0, 3);
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
-const displayTitle = (post: (typeof posts)[number]) => post.data.shortTitle ?? post.data.title;
 
 const lab = [
-  { title: 'Meeting price tag', hint: 'watch the cost climb', href: '/lab/meeting-cost/' },
-  { title: 'Fork', hint: 'compare three futures', href: '/lab/fork/' },
-  { title: 'Ink field', hint: 'pour ink and make a print', href: '/lab/ink-field/' },
+  { name: 'meeting-cost', title: 'Meeting price tag', hint: 'watch the cost climb', href: '/lab/meeting-cost/' },
+  { name: 'fork', title: 'Fork', hint: 'compare three futures', href: '/lab/fork/' },
+  { name: 'ink-field', title: 'Ink field', hint: 'pour ink and make a print', href: '/lab/ink-field/' },
+];
+
+const cuts = [
+  { label: 'work', href: '#work' },
+  { label: 'résumé', href: '/resume/' },
+  { label: 'writing', href: '#writing' },
+  { label: 'lab', href: '#lab' },
+  { label: 'contact', href: '/contact/' },
 ];
 
 const footerLinks = [
   { label: 'contact', href: '/contact/' },
-  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/adrianlumley/', external: true },
-  { label: 'GitHub', href: 'https://github.com/prime3679', external: true },
+  { label: 'LinkedIn', href: siteMetadata.social[0], external: true },
+  { label: 'GitHub', href: siteMetadata.social[1], external: true },
   { label: 'about', href: '/about/' },
 ];
 ---
 
 <Base
-  description="Adrian Lumley is a product director in New York City. His writing and projects explore what people keep using after an enterprise AI rollout."
+  description="Adrian Lumley is a product director in New York City working on enterprise AI adoption. What he launched, whether people still use it, and what he writes and builds."
   ogImage="/og/home.png"
   chrome={false}
   mainClass="home"
 >
   <div data-record class="home__top">
     <h1 class="home__lede display">I’m <a href="/about/">Adrian Lumley</a>, a product director in <span class="home__whole">New York City</span> working on enterprise AI adoption. <span class="home__question">Six months after launch, what do people still use?</span></h1>
-
-    {latest && (
-      <article class="home__latest" data-record-feature="beside">
-        <h2 class="title"><a href={postHref(latest.id)}>{latest.data.title}</a></h2>
-        <p><time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time></p>
-        <p>{latest.data.excerpt ?? latest.data.description}</p>
-      </article>
-    )}
-
-    <Park />
 
     <dl class="home__ledger">
       <dt class="label">currently</dt>
@@ -66,35 +60,53 @@ const footerLinks = [
       <dd>{pastRoles.map((role, index) => <><span class="home__whole">{role.company}{index < pastRoles.length - 1 ? ',' : '.'}</span>{' '}</>)}</dd>
     </dl>
 
-    <div class="home__index">
-      <section class="home__writing" aria-labelledby="writing-h">
-        <h2 id="writing-h" class="label"><a href="/writing/">writing</a></h2>
-        <ul>
-          {latest && (
-            <li class="home__first" data-record-feature="list">
-              <h3 class="title"><a href={postHref(latest.id)}>{latest.data.title}</a></h3>
-              <time datetime={isoDate(latest.data.date)}>{formatMonthYear(latest.data.date)}</time>
-              <p>{latest.data.excerpt ?? latest.data.description}</p>
-            </li>
-          )}
-          {archive.map((post) => (
-            <li>
-              <h3 class="title"><a href={postHref(post.id)}>{displayTitle(post)}</a></h3>
+    <nav class="home__cuts" aria-label="cut across">
+      <p class="label" aria-hidden="true">cut across</p>
+      <ul>{cuts.map((cut) => <li><a href={cut.href}>{cut.label}</a></li>)}</ul>
+    </nav>
+
+    <Park />
+
+    <div class="home__record"><Record /></div>
+
+    <section id="writing" class="home__writing" aria-labelledby="writing-h">
+      <h2 id="writing-h" class="label"><a href="/writing/">writing</a></h2>
+      <ul>
+        {posts.map((post) => (
+          <li>
+            <p class="title">“{post.data.excerpt ?? post.data.description}”</p>
+            <div>
+              <h3><a href={postHref(post.id)}>{post.data.shortTitle ?? post.data.title}</a></h3>
               <time datetime={isoDate(post.data.date)}>{formatMonthYear(post.data.date)}</time>
-            </li>
-          ))}
-        </ul>
-      </section>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
 
-      <section class="home__lab" aria-labelledby="lab-h">
-        <h2 id="lab-h" class="label"><a href="/lab/">lab</a></h2>
-        <ul>
-          {lab.map((item) => <li><a href={item.href}>{item.title}</a> <span>{item.hint}</span></li>)}
-        </ul>
-      </section>
-    </div>
+    <section id="lab" class="home__lab" aria-labelledby="lab-h">
+      <h2 id="lab-h" class="label"><a href="/lab/">lab</a></h2>
+      <ul>
+        {lab.map((item) => (
+          <li>
+            <ToolShot name={item.name} href={item.href} sizes="(min-width: 59rem) 30vw, (min-width: 40rem) 45vw, 40vw" />
+            <div>
+              <h3><a href={item.href}>{item.title}</a></h3>
+              <p>{item.hint}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
 
-    <div class="home__foot">
+    <section class="home__off" aria-labelledby="off-h">
+      <h2 id="off-h" class="label">off the clock</h2>
+      <p class="title">Muay Thai and jiu-jitsu. still getting hit. still showing up.</p>
+    </section>
+
+    <section class="home__notes" aria-labelledby="notes-h">
+      <h2 id="notes-h" class="label">compare notes</h2>
+      <p>{siteMetadata.conversation}</p>
       <p class="home__links">
         {footerLinks.map((link, index) => (
           <>
@@ -106,93 +118,81 @@ const footerLinks = [
           </>
         ))}
       </p>
-    </div>
+    </section>
   </div>
 </Base>
 
 <style>
   /* words sit above the trees and shadows that reach past the lawn */
-  .home__lede, .home__ledger, .home__latest, .home__index, .home__foot { position: relative; z-index: 1; }
+  .home__top > :not(:global(.park)) { position: relative; z-index: 1; }
   .home__top {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    padding: clamp(var(--s5), 3.2vw, var(--s7)) var(--gutter) 0;
+    padding: clamp(var(--s5), 3.2vw, var(--s7)) var(--gutter) var(--s8);
   }
   .home__top > :global(.park) { margin-inline: calc(-1 * var(--gutter)); }
-  .home__lab span { display: block; }
-  @media (min-width: 59rem) {
-    .home__lab ul { grid-template-columns: max-content 1fr; column-gap: var(--s5); }
-    .home__lab li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; justify-items: start; }
-  }
+  .home__top ul { list-style: none; margin: 0; padding: 0; }
+  .home__top section[id] { scroll-margin-top: var(--s5); }
+
   .home__lede { max-width: 25em; text-wrap: balance; }
   /* the question starts its own line at every width */
   .home__question { display: block; }
   /* names that do not break across a line */
   .home__whole { white-space: nowrap; }
-  .home__latest { display: none; }
-  .home__first p { max-width: 24rem; margin-top: var(--s1); }
+
+  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: var(--s4) 0 0; align-content: start; }
+  .home__ledger dd { margin: 0; }
+
+  /* the way across: past the lawn, straight to what you came for */
+  .home__cuts { margin-top: var(--s3); }
+  .home__cuts .label { display: none; }
+  .home__cuts ul { display: flex; flex-wrap: wrap; justify-content: space-between; max-width: 24rem; }
+
+  .home__record, .home__writing, .home__lab, .home__off, .home__notes { margin-top: clamp(var(--s8), 7.5vw, 7rem); }
+  .home__writing ul, .home__lab ul { display: grid; gap: var(--s6); margin-top: var(--s5); }
+  .home__writing .title { text-wrap: pretty; max-width: 24em; }
+  .home__writing div { margin-top: var(--s2); }
+  .home__lab li { display: grid; grid-template-columns: 40% minmax(0, 1fr); gap: var(--s4); align-items: start; }
+  .home__lab :global(.shot) { margin: 0; }
+  .home__off .title, .home__notes > p { margin-top: var(--s3); max-width: 30rem; }
 
   /* every link keeps a 44px tap target without changing the row rhythm: the
      padding is paid back with a matching negative margin. */
   .home__lede a { padding-block: .5rem; }
-  .home__latest a, .home__index a, .home__links a {
+  .home__cuts a, .home__writing a, .home__lab h2 a, .home__lab h3 a, .home__links a {
     display: inline-block;
     min-width: 44px;
     padding: .75rem .3rem;
     margin: -.75rem -.3rem;
   }
+  .home__cuts a { margin-block: 0; }
 
-  .home__index {
-    display: grid;
-    gap: var(--s7) var(--gutter);
-    padding-top: var(--s7);
-  }
-  .home__index ul { list-style: none; margin: var(--s5) 0 0; padding: 0; display: grid; gap: var(--s3); }
-  .home__lab ul { row-gap: var(--s4); }
-  /* The work record follows the experiment on a phone. */
-  .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: var(--s6) 0 0; align-content: start; }
-  .home__ledger dd { margin: 0; }
-  /* without webgl the still picture takes back 5vw of the ground under it, which
-     the removed listening block used to absorb. give that back so the work record
-     starts below the lawn. */
-  @media (max-width: 58.999rem) {
-    .home__top:has(:global([data-park='still'])) .home__ledger { margin-top: calc(var(--s6) + 5vw); }
-  }
-  @media (scripting: none) and (max-width: 58.999rem) {
-    .home__ledger { margin-top: calc(var(--s6) + 5vw); }
+  @media (min-width: 40rem) and (max-width: 58.999rem) {
+    .home__writing ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s6); }
+    .home__lab ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s6); }
+    .home__lab li { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
   }
 
-  .home__foot {
-    display: grid;
-    gap: var(--s4) var(--gutter);
-    padding-block: var(--s7);
-  }
-
-  @media (min-width: 40rem) {
-    .home__index { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
-    .home__writing { grid-column: 1 / 8; }
-    .home__lab { grid-column: 8 / 13; }
-  }
-
-  /* the narrowest page on which the essay's title keeps to one line beside the lede */
   @media (min-width: 59rem) {
-    .home__top, .home__index, .home__foot { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
+    .home__top { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s5); }
+    .home__top > :global(*) { grid-column: 1 / -1; }
     /* the question fits its line at every width up here */
-    .home__lede { grid-column: 1 / 10; font-size: min(var(--text-display), 3.1vw); }
-    .home__latest { grid-area: 1 / 10 / 3 / 13; display: grid; gap: var(--s1); align-content: start; }
-    .home__first { display: none; }
-    /* firefox sets the title a little wider: let it into the margin before it wraps */
-    .home__latest h2 { margin-inline-end: calc(-.5 * var(--gutter)); }
-    /* a title that does wrap still lines up by its first line */
-    .home__latest h2 a { display: inline; }
-    .home__top > :global(.park), .home__index, .home__foot { grid-column: 1 / -1; }
-    .home__ledger { grid-area: 2 / 1 / 3 / 10; margin-top: var(--s4); grid-template-columns: repeat(3, max-content) minmax(0, 1fr); column-gap: var(--s2); }
+    .home__lede { grid-column: 1 / 11; font-size: min(var(--text-display), 3.1vw); }
+    .home__ledger { grid-area: 2 / 1 / 3 / 11; grid-template-columns: repeat(3, max-content) minmax(0, 1fr); column-gap: var(--s2); }
     .home__ledger dt:not(:first-child) { margin-inline-start: var(--s4); }
+    .home__cuts { grid-area: 1 / 11 / 3 / 13; margin-top: 0; }
+    .home__cuts .label { display: block; }
+    .home__cuts ul { display: block; }
+    .home__cuts a { padding-block: 0; }
     /* one baseline runs across the top of the page */
-    .home__lede, .home__latest { align-self: first baseline; }
-    .home__writing { grid-column: 1 / 7; }
-    .home__lab { grid-column: 7 / 13; }
-    .home__links { grid-column: 1 / 7; }
+    .home__lede, .home__cuts { align-self: first baseline; }
+
+    /* three of each, in columns: the lines are as long as they are, the names under them line up */
+    .home__writing ul, .home__lab ul { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--s5); row-gap: 0; }
+    .home__writing li { display: grid; grid-row: span 2; grid-template-rows: auto auto; grid-template-rows: subgrid; row-gap: var(--s3); padding-inline-end: var(--s5); }
+    .home__writing div { margin-top: 0; }
+    .home__lab li { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+    .home__off { grid-column: 1 / 7; }
+    .home__notes { grid-column: 7 / 13; }
   }
-  @media (min-width: 60rem) { .home__index { padding-top: var(--s8); } }
 </style>

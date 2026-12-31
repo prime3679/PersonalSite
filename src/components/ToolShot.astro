@@ -1,14 +1,15 @@
 ---
 // a picture of a lab tool, made by using it (scripts/lab/capture.mjs). the
-// link under it says where it goes, so this one stays out of the tab order.
+// link beside it says where it goes, so this one stays out of the tab order.
 interface Props {
   name: string;
   href: string;
   eager?: boolean;
+  /** how wide it stands, for the browser choosing a file */
+  sizes?: string;
 }
-const { name, href, eager = false } = Astro.props;
+const { name, href, eager = false, sizes = '(min-width: 64rem) 46rem, (min-width: 52rem) 70vw, 92vw' } = Astro.props;
 const at = (kind: string) => [800, 1600].map((w) => `/images/lab/${name}-${w}.${kind} ${w}w`).join(', ');
-const sizes = '(min-width: 64rem) 46rem, (min-width: 52rem) 70vw, 92vw';
 ---
 
 <a class="shot" href={href} tabindex="-1" aria-hidden="true">

@@ -1,6 +1,6 @@
 """Path-trace one tree from directly above.
 
-    python3 scripts/park/tree.py <species> <seed> <outdir> [--preview]
+    python3 scripts/park/tree.py <species> <seed> <outdir> [--preview] [--bare]
 
 Writes three images per tree, all lit by the same sun so any tree can stand
 next to any other:
@@ -8,6 +8,9 @@ next to any other:
     <name>-light.png   how much light each leaf sends up (grey, alpha = canopy)
     <name>-leaf.png    one random number per leaf, so leaves can turn one by one
     <name>-shade.png   the sun the tree keeps off the ground
+
+With --bare the leaves are left off and the files are called <name>-bare-*. The
+same seed grows the same boughs, so the winter tree stands inside the summer one.
 
 Needs `pip install bpy` (Blender as a module). Nothing here runs at build time;
 scripts/park/pack.py turns the output into the files the site ships.
@@ -236,10 +239,12 @@ def render(path, spp):
 def main():
     species, seed, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]
     preview = '--preview' in sys.argv
+    bare = '--bare' in sys.argv
     q = .5 if preview else 1.0
     bpy.ops.wm.read_factory_settings(use_empty=True)
     leaves, limbs, s = build(species, seed)
-    name = f'{species}-{seed}'
+    name = f'{species}-{seed}' + ('-bare' if bare else '')
+    leaves.hide_render = bare
     os.makedirs(out, exist_ok=True)
     frame = 2 * (s['R'] * (1 + s['lob'] * 1.6) + .7)
     sc, cam = scene(frame, int(round(frame * PX_PER_M * q)), sky=.46)

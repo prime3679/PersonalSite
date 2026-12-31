@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { currentRole, pastRoles } from '../data/career';
+import { roles } from '../data/career';
 import { siteMetadata } from '../data/siteMetadata';
 import { getPublishedPosts, postHref } from '../lib/content';
 import { absoluteUrl } from '../lib/seo';
@@ -16,13 +16,14 @@ export const GET: APIRoute = async () => {
     '## Connect',
     '',
     `- [About](${about}): ${siteMetadata.conversation}`,
+    `- [Résumé](${absoluteUrl('/resume/')})`,
     `- [Contact form](${absoluteUrl('/contact/')})`,
     `- [LinkedIn](${siteMetadata.social[0]})`,
     `- [GitHub](${siteMetadata.social[1]})`,
     '',
     '## Work',
     '',
-    ...[currentRole, ...pastRoles].map(role => `- [${role.company}](${about}#${role.id}): ${role.summary}`),
+    ...roles.map(role => `- [${role.company}](${about}#${role.id}): ${role.title}, ${role.years}. ${role.summary}`),
     '',
     '## Personal projects',
     '',

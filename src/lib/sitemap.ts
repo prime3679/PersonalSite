@@ -6,6 +6,7 @@ import { join } from 'node:path';
 export const canonicalPublicAstroPaths = [
   '/',
   '/about/',
+  '/resume/',
   '/contact/',
   '/privacy/',
   '/lab/',

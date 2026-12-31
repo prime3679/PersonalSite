@@ -12,6 +12,7 @@ export const blogSchema = z.object({
   date: z.coerce.date(),
   updatedDate: z.coerce.date().optional(),
   published: z.boolean().optional().default(true),
+  /** a line from the essay itself, word for word: it stands in quotation marks on the homepage */
   excerpt: words.optional(),
   tags: z.array(z.string()).optional().default([]),
 });

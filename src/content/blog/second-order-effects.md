@@ -3,6 +3,7 @@ title: "Second-order effects in product organizations"
 date: 2026-03-09
 tags: ["systems", "product"]
 description: "One less feature got a release out on time. A quarter later, the same team had a harder time getting people to trust the roadmap."
+excerpt: "If you’d asked me on launch day how the decision worked out, I could have shown you a calendar."
 published: true
 ---
 

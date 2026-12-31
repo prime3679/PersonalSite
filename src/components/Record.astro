@@ -1,0 +1,54 @@
+---
+// the question at the top of the homepage, put to his own launches. every "yes"
+// links to a page anyone can open, and `checked` says when that was last done.
+import { checked, pastRoles, roles, type Answer } from '../data/career';
+
+const day = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(checked).toLowerCase();
+const split = ({ text, link }: Answer) => {
+  if (!link) return { before: text, words: '', href: '', after: '' };
+  const [before, after] = text.split(link.words);
+  return { before, words: link.words, href: link.href, after };
+};
+---
+
+<section id="work" class="record" aria-labelledby="work-h">
+  <div class="record__head">
+    <h2 id="work-h" class="title">what do people still use? i should have to answer that too.</h2>
+    <p>still there isn’t the same as still used, but it’s the part anyone can check. last looked up on <time datetime={checked.toISOString().slice(0, 10)}>{day}</time>.</p>
+  </div>
+  <ol class="record__jobs">
+    {roles.map((role) => {
+      const { before, words, href, after } = split(role.still);
+      return (
+        <li id={role.id}>
+          <div class="record__who">
+            <h3 class="title">{role.company}</h3>
+            <p>{role.title}</p>
+            <p>{role.years}</p>
+          </div>
+          <p class="record__what">{role.summary}</p>
+          <p class="record__still"><span class="label">still there?</span> {before}{words && <a href={href} target="_blank" rel="noopener noreferrer">{words}</a>}{after}</p>
+        </li>
+      );
+    })}
+  </ol>
+  <p class="record__more">the longer version is my <a href="/resume/">résumé</a>. want the story behind one of these? ask me about {pastRoles.map((role, i) => <>{i === pastRoles.length - 1 && 'or '}<a href={`/contact/#${role.id}`}>{role.company}</a>{i < pastRoles.length - 1 ? ', ' : '.'}</>)}</p>
+</section>
+
+<style>
+  .record { position: relative; display: grid; gap: var(--s6); }
+  .record__head { display: grid; gap: var(--s2); }
+  .record__head p, .record__more { max-width: var(--measure); }
+  .record__jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s6); }
+  .record__jobs li { display: grid; gap: var(--s2); scroll-margin-top: var(--s6); }
+  .record__jobs p { max-width: var(--measure); }
+  .record a { padding-block: .75rem; }
+
+  @media (min-width: 59rem) {
+    /* three columns that line up from job to job: who, what, and is it still there */
+    .record, .record__jobs { row-gap: clamp(var(--s6), 3.4vw, var(--s7)); }
+    .record__head, .record__jobs li { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--s5); align-items: baseline; }
+    .record__head p { grid-column: 2 / -1; }
+    .record__more { margin-inline-start: calc((100% + var(--s5)) / 3); }
+  }
+</style>

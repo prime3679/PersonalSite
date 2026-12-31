@@ -1,0 +1,90 @@
+---
+import Base from '../layouts/Base.astro';
+import PageIntro from '../components/PageIntro.astro';
+import { siteMetadata } from '../data/siteMetadata';
+import { earlier, education, jobs, pdf, programs } from '../data/resume';
+
+// the same page is the screen version, the printed one, and (through
+// scripts/resume/pdf.mjs) the pdf, so there is one résumé and not three.
+const bare = (href: string) => href.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
+---
+
+<Base title="Résumé" description={`The résumé of Adrian Lumley, a product director in ${siteMetadata.city}: enterprise AI at Salesforce, and before that SiriusXM, Electronic Arts, Hyperscience, and Disney.`}>
+  <PageIntro title="résumé">
+    <Fragment slot="standfirst">ten years in product. a lot of first versions, and what happened to them after.</Fragment>
+  </PageIntro>
+
+  <div class="letterhead" aria-hidden="true">
+    <p class="display">{siteMetadata.author}</p>
+    <p>Product director in {siteMetadata.city}. Ten years in product, across enterprise AI and streaming, sports, and music.</p>
+    <p><a href={siteMetadata.url}>{bare(siteMetadata.url)}</a> · <a href={siteMetadata.social[0]}>{bare(siteMetadata.social[0]!)}</a> · <a href={siteMetadata.social[1]}>{bare(siteMetadata.social[1]!)}</a></p>
+  </div>
+
+  <div class="page-body take">
+    <p class="links"><a href={pdf} download>download the pdf</a> · <a href="/#work">are these still there?</a> · <a href="/contact/">contact</a></p>
+  </div>
+
+  <div class="resume">
+    {jobs.map((job) => (
+      <section class="band" id={job.id} aria-labelledby={`${job.id}-h`}>
+        <div class="band__name">
+          <h2 id={`${job.id}-h`} class="title">{job.employer}</h2>
+          <p>{job.dates}</p>
+        </div>
+        <div class="content-stack">
+          <div>{job.titles.map((title) => <h3>{title}</h3>)}</div>
+          <ul>{job.points.map((point) => <li>{point}</li>)}</ul>
+        </div>
+      </section>
+    ))}
+
+    <section class="band" aria-labelledby="earlier-h">
+      <div class="band__name">
+        <h2 id="earlier-h" class="title">Earlier</h2>
+        <p>{earlier.dates}</p>
+      </div>
+      <p class="measure">{earlier.text}</p>
+    </section>
+
+    <section class="band" aria-labelledby="education-h">
+      <h2 id="education-h" class="band__name title">Education</h2>
+      <ul class="list-plain">
+        {education.map((school) => <li>{school.what}, {school.where}, {school.year}</li>)}
+        {programs.map((program) => <li>{program}</li>)}
+      </ul>
+    </section>
+
+    <section class="band" aria-labelledby="builds-h">
+      <h2 id="builds-h" class="band__name title">Writes and builds</h2>
+      <p class="measure"><a href="/writing/">Essays</a> on product and AI, and small tools: <a href="/lab/meeting-cost/">Meeting price tag</a>, <a href="/lab/fork/">Fork</a>, and <a href="/lab/ink-field/">Ink field</a>.</p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .letterhead { display: none; }
+  .band__name { padding-inline-end: var(--s5); }
+  .resume ul:not(.list-plain) { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+  .resume section { scroll-margin-top: var(--s6); }
+
+  @media print {
+    @page { size: letter; margin: .55in .65in; }
+    /* one page, in black, with the addresses written out */
+    :global(:root) { --paper: #fff; --ink: #000; --ink-rgb: 0 0 0; }
+    :global(html), :global(body) { background: none; }
+    :global(body) { display: block; font-size: 9.3pt; line-height: 1.38; }
+    :global(.site-header), :global(.site-footer), :global(.page-header), .take { display: none !important; }
+    :global(.site-main) { padding: 0; overflow: visible; }
+    .letterhead { display: grid; gap: 2pt; margin-bottom: 13pt; }
+    .letterhead .display { font-size: 21pt; margin-bottom: 1pt; }
+    .title { font-size: 10.6pt; letter-spacing: 0; }
+    .band { display: grid; grid-template-columns: 1.75in minmax(0, 1fr); column-gap: .2in; margin-top: 9.5pt; align-items: baseline; break-inside: avoid; }
+    .band > * { grid-column: 2; }
+    .band > .band__name { grid-column: 1; padding: 0; }
+    .content-stack, .list-plain, .measure { max-width: none; }
+    .content-stack { gap: 3pt; }
+    .resume ul:not(.list-plain), .list-plain { gap: 2pt; }
+    .resume h3 { font-weight: 500; }
+    a { text-decoration-thickness: .4pt; }
+  }
+</style>

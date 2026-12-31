@@ -6,6 +6,10 @@ import sharp from 'sharp';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
+// the lawn opens on today's date. here it is always late April, so six months in is October
+const TODAY = new Date(2026, 3, 23, 12);
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(TODAY); });
+
 const park = (page: Page) => page.locator('[data-park]');
 
 async function live(page: Page) {
@@ -321,14 +325,12 @@ test.describe('the lawn, live', () => {
 
   test('nothing on the canvas gets between a visitor and a link', async ({ page }) => {
     await live(page);
-    for (const name of ['Adrian Lumley', 'The honest record', 'Your meetings are a budget line', 'contact']) {
-      const link = page.getByRole('main').getByRole('link', { name, exact: true });
-      await link.scrollIntoViewIfNeeded();
-      expect(await link.evaluate((node) => {
-        const box = node.getClientRects()[0]!;
-        return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
-      }), name).toBe(true);
-    }
+    const covered = await page.locator('main a').evaluateAll((links) => links.filter((node) => {
+      node.scrollIntoView({ block: 'center' });
+      const box = node.getClientRects()[0];
+      return box && !node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    }).map((node) => node.textContent));
+    expect(covered).toEqual([]);
   });
 });
 
@@ -352,6 +354,77 @@ test.describe('the lawn, moving', () => {
     const held = await week();
     await page.waitForTimeout(2500);
     expect(await week()).toBe(held);
+  });
+});
+
+test.describe('the lawn, on the day it is opened', () => {
+  test.slow();
+  const NEW_YEAR = new Date(2027, 0, 1, 9);
+  /** how much of the middle of the lawn is white, and how green the rest of it is */
+  const ground = async (page: Page) => {
+    const stage = page.locator('.park__stage');
+    await stage.scrollIntoViewIfNeeded();
+    const { width, height } = (await stage.boundingBox())!;
+    const shot = await stage.screenshot();
+    const { data, info } = await sharp(shot).resize(Math.round(width)).extract({ left: Math.round(width * 0.42), top: Math.round(height * 0.2), width: Math.round(width * 0.16), height: Math.round(height * 0.6) }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let [white, green] = [0, 0];
+    for (let i = 0; i < data.length; i += info.channels) {
+      if (Math.min(data[i]!, data[i + 1]!, data[i + 2]!) > 150) white += 1;
+      green += data[i + 1]! - data[i + 2]!;
+    }
+    const all = data.length / info.channels;
+    return { white: white / all, green: green / all };
+  };
+
+  test('is white from the first paint on new year’s day, and on no day in April', async ({ page }) => {
+    for (const [day, snow] of [[NEW_YEAR, true], [TODAY, false]] as const) {
+      await page.clock.setFixedTime(day);
+      await page.goto('/', { waitUntil: 'commit' });
+      await expect(park(page)).toHaveAttribute('data-park', /./);
+      expect(await park(page).evaluate((node) => node.hasAttribute('data-snow'))).toBe(snow);
+    }
+  });
+
+  test('has snow that thaws where people walk, and says so in the snow’s terms', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // so a week holds still to be looked at
+    await page.clock.setFixedTime(NEW_YEAR);
+    await live(page);
+    const slider = page.getByRole('slider', { name: 'time since launch' });
+    const note = page.locator('[data-note]');
+    const at = async (week: number) => { await slider.fill(String(week)); await page.waitForTimeout(1200); return ground(page); };
+    const packed = await at(4);
+    await expect(note).toHaveText('people cross, the snow packs down, others follow.');
+    // trees, their shadows and the way people have worn are on it too
+    expect(packed.white).toBeGreaterThan(0.3);
+    expect(packed.green).toBeLessThan(18);
+    const thaw = await at(9);
+    await expect(note).toHaveText('the snow goes first where people walk.');
+    expect(thaw.white).toBeLessThan(packed.white);
+    const july = await at(26);
+    await expect(note).toHaveText('most go corner to corner. where would you put a path?');
+    expect(july.white).toBeLessThan(0.05);
+    expect(july.green).toBeGreaterThan(25);
+  });
+
+  test('says grass where there is no snow', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await live(page);
+    await page.getByRole('slider', { name: 'time since launch' }).fill('4');
+    await expect(page.locator('[data-note]')).toHaveText('people cross, the grass wears, others follow.');
+  });
+
+  test('changes with the season only to look at: a path is used as much either way', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const result = async (day: Date) => {
+      await page.clock.setFixedTime(day);
+      await page.goto('about:blank');
+      await page.goto('/#path=0,50,1000,950');
+      await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+      test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+      await expect(page.locator('.park__answer')).toHaveText(/this path/, { timeout: 20_000 });
+      return [await page.locator('.park__answer').textContent(), await page.locator('[data-use]').getAttribute('d')];
+    };
+    expect(await result(NEW_YEAR)).toEqual(await result(TODAY));
   });
 });
 

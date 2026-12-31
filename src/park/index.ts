@@ -717,6 +717,7 @@ export async function mountPark(root: HTMLElement) {
     Object.assign(window, {
       park: {
         scene,
+        look,
         get crowd() { return crowd; },
         get plan() { return plan; },
         get history() { return history; },

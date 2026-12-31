@@ -6,6 +6,7 @@ const exactTitles = [
   ['/lab', 'Lab | Adrian Lumley', 'https://adrianlumley.co/lab/'],
   ['/about', 'About | Adrian Lumley', 'https://adrianlumley.co/about/'],
   ['/contact', 'Contact | Adrian Lumley', 'https://adrianlumley.co/contact/'],
+  ['/resume', 'Résumé | Adrian Lumley', 'https://adrianlumley.co/resume/'],
 ] as const;
 
 async function readStructuredData(page: Page) {
@@ -22,7 +23,7 @@ test.describe('base layout seo', () => {
     await expect(page.locator('main h1')).toHaveText('I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?');
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       'content',
-      'Adrian Lumley is a product director in New York City. His writing and projects explore what people keep using after an enterprise AI rollout.',
+      'Adrian Lumley is a product director in New York City working on enterprise AI adoption. What he launched, whether it is still live, and what he writes and builds.',
     );
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
       'content',
@@ -56,7 +57,7 @@ test.describe('base layout seo', () => {
       jobTitle: 'Director of Product Management',
       homeLocation: { '@type': 'City', name: 'New York City' },
       contactPoint: { '@type': 'ContactPoint', url: 'https://adrianlumley.co/contact/' },
-      description: 'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, Hyperscience, and EA Sports.',
+      description: 'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, EA Sports, Hyperscience, and Disney/ESPN.',
       knowsAbout: [
         'Product management',
         'Enterprise AI adoption',

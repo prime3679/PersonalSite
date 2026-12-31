@@ -1,7 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
 const LEDE = 'I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?';
-const DEK = 'If I say I want to write, but keep building surfaces where writing might eventually live, the record has that too.';
 
 async function linkStyle(link: Locator) {
   return link.evaluate((node) => {
@@ -114,7 +113,7 @@ test('dark mode follows the system and remaps paper with ink; it never leaks lig
   expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(false);
 });
 
-test('homepage first screen carries the lede, the latest essay, and the lawn', async ({ page }) => {
+test('the first screen says who he is, where he has worked and how to get to the rest, over the lawn', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
 
@@ -122,25 +121,25 @@ test('homepage first screen carries the lede, the latest essay, and the lawn', a
   await expect(page.locator('main h1')).toHaveText(LEDE);
   await expect(page.getByRole('link', { name: 'Adrian Lumley' })).toHaveAttribute('href', '/about/');
 
-  const feature = page.locator('[data-record-feature]:visible');
-  const featureLink = feature.getByRole('link', { name: 'The honest record' });
-  // page links carry the canonical trailing slash so the click is one request
-  await expect(featureLink).toHaveAttribute('href', '/writing/the-honest-record/');
-  await expect(feature.locator('time')).toHaveText('July 2026');
-  await expect(feature.locator('time')).toHaveCSS('font-style', 'normal');
-  await expect(feature.getByText(DEK)).toBeVisible();
-  await expect(feature.locator('a')).toHaveCount(1);
+  // one click from the top to anything someone came for
+  const cuts = page.getByRole('navigation', { name: 'shortcuts' }).getByRole('link');
+  await expect(cuts).toHaveText(['work', 'résumé', 'writing', 'lab', 'contact']);
+  const hrefs = await cuts.evaluateAll((links) => links.map((a) => a.getAttribute('href')!));
+  expect(hrefs).toEqual(['#work', '/resume/', '#writing', '#lab', '/contact/']);
+  for (const href of hrefs.filter((h) => h.startsWith('#'))) await expect(page.locator(href)).toHaveCount(1);
 
-  // the featured essay is fully inside the first viewport, and so is most of the lawn
-  const featureBox = (await feature.boundingBox())!;
-  expect(featureBox.y + featureBox.height).toBeLessThan(800);
+  // all of it, and most of the lawn, without scrolling
   const stage = (await page.locator('[data-stage]').boundingBox())!;
+  for (const part of ['main h1', '.home__ledger', '.home__cuts']) {
+    const box = (await page.locator(part).boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(stage.y + 1);
+  }
   expect(800 - stage.y).toBeGreaterThan(stage.height * 0.75);
 
-  // three sizes and no more: body, title (things you can open), display (the lede)
+  // three sizes and no more: body, title, display (the lede)
   const px = (locator: Locator) => locator.evaluate((node) => Number.parseFloat(window.getComputedStyle(node).fontSize));
   const body = await px(record);
-  const title = await px(featureLink);
+  const title = await px(page.locator('#work-h'));
   const display = await px(page.locator('main h1'));
   expect(title / body).toBeGreaterThan(1.2);
   expect(title / body).toBeLessThan(1.6);
@@ -155,51 +154,37 @@ test('homepage first screen carries the lede, the latest essay, and the lawn', a
   });
   expect(sizes).toEqual([body, title, display]);
 
-  const style = await linkStyle(featureLink);
+  const style = await linkStyle(cuts.first());
   expect(style.fontWeight).toBe(400);
   expect(style.fontFamily).toContain('Schibsted Grotesk');
   expect(style.fontFamily).not.toContain('Literata');
-
-  // the featured essay is not duplicated in the archive
-  await expect(page.locator('main a[href^="/writing/the-honest-record"]:visible')).toHaveCount(1);
 });
 
 // a folding phone is three screens: closed, open, and open on its side. the
 // others are a small phone, a common one, and both sides of the two breakpoints, and an upright tablet
 for (const [width, height] of [[320, 640], [390, 664], [466, 678], [639, 900], [640, 900], [669, 951], [834, 1194], [943, 700], [944, 700], [951, 669]] as const) {
-  test(`homepage at ${width} by ${height}: the latest essay is shown once, where it does not hold up the lawn`, async ({ page }) => {
+  test(`homepage at ${width} by ${height}: who, where and how to reach the rest come first, and then the lawn`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
-    const essay = page.locator('main a[href="/writing/the-honest-record/"]:visible');
-    await expect(essay).toHaveCount(1);
-    await expect(page.getByText(DEK).filter({ visible: true })).toHaveCount(1);
     const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
-    const link = (await essay.boundingBox())!;
-    const lede = await box('main h1');
+    const bottom = async (selector: string) => { const b = await box(selector); return b.y + b.height; };
     const stage = await box('[data-stage]');
-    const jobs = await box('.home__ledger');
-    if (width < 944) expect(jobs.y).toBeGreaterThan(stage.y + stage.height);
-    else expect(jobs.y).toBeLessThan(stage.y);
-    if (width >= 944) {
-      // beside the lede, their first lines on one baseline
-      expect(link.height).toBeLessThan(60);
-      expect(link.x).toBeGreaterThan(lede.x + lede.width);
-      expect(link.y).toBeLessThan(stage.y);
-    } else {
-      // first in the list of writing, so the question runs straight into the lawn
-      // (without webgl a still stands here, and the page takes back 5vw of the bare ground under it)
-      expect(link.y).toBeGreaterThan(stage.y + stage.height - width * 0.05);
-      await expect(page.locator('.home__writing li').first().getByRole('link')).toHaveAttribute('href', '/writing/the-honest-record/');
-    }
-    // at least a third of the first screen is lawn
-    expect(height - stage.y).toBeGreaterThan(height / 3);
+    for (const part of ['main h1', '.home__ledger', '.home__cuts']) expect(await bottom(part)).toBeLessThanOrEqual(stage.y + 1);
+    await expect(page.getByRole('navigation', { name: 'shortcuts' }).getByRole('link', { name: 'résumé' })).toBeInViewport({ ratio: 1 });
+    // the shortcuts are one row, or one column beside the lede
+    const cuts = await page.locator('.home__cuts li').evaluateAll((items) => items.map((li) => li.getBoundingClientRect()).map(({ x, y }) => [Math.round(x), Math.round(y)]));
+    expect(new Set(cuts.map(([x, y]) => (width >= 944 ? x : y))).size).toBe(1);
 
-    const writing = await box('.home__writing');
-    const lab = await box('.home__lab');
-    if (width >= 640) expect(Math.abs(writing.y - lab.y)).toBeLessThan(2);
-    else expect(lab.y).toBeGreaterThan(writing.y + writing.height);
+    // at least a third of the first screen is lawn. on the smallest phone the lede alone takes eight lines
+    expect(height - stage.y).toBeGreaterThan(height / (width < 360 ? 5 : 3));
+
+    // then his own launches, the writing and the lab, in that order
+    const order = await Promise.all(['.park__bar', '#work', '#writing', '#lab', '.home__off'].map(box));
+    for (let i = 1; i < order.length; i += 1) expect(order[i]!.y).toBeGreaterThan(order[i - 1]!.y);
+    // (without webgl a still stands here, and the page takes back 5vw of the bare ground under it)
+    expect(order[1]!.y).toBeGreaterThan(stage.y + stage.height - width * 0.05);
 
     // a company keeps its name on one line
     for (const name of await page.locator('.home__ledger .home__whole').all()) {
@@ -207,6 +192,83 @@ for (const [width, height] of [[320, 640], [390, 664], [466, 678], [639, 900], [
     }
   });
 }
+
+test('his own launches answer the question too, and every yes can be checked', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const work = page.locator('#work');
+  await expect(work.getByRole('heading', { level: 2 })).toHaveText('what do people still use? i should have to answer that too.');
+
+  const jobs = work.getByRole('listitem');
+  await expect(jobs.getByRole('heading')).toHaveText(['Salesforce', 'SiriusXM', 'EA Sports', 'Hyperscience', 'Disney/ESPN']);
+  const answers = work.locator('.record__still');
+  await expect(answers).toHaveCount(5);
+  for (const answer of await answers.all()) {
+    await expect(answer).toHaveText(/^still live\? \S/);
+    const link = answer.getByRole('link');
+    await expect(link).toHaveCount(1);
+    const href = (await link.getAttribute('href'))!;
+    if (/^still live\? yes\./.test((await answer.textContent())!)) {
+      // somewhere other than here, in a tab of its own
+      expect(href).toMatch(/^https:\/\//);
+      expect(href).not.toContain('adrianlumley');
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', /noopener/);
+    } else {
+      expect(href).toMatch(/^\/contact\/\?about=[a-z]+$/);
+    }
+  }
+  // the day it was last looked up, which cannot be a day that has not come yet
+  const day = (await work.locator('time').getAttribute('datetime'))!;
+  expect(Date.parse(day)).toBeLessThan(Date.now() + 864e5);
+  await expect(work.getByRole('link', { name: 'résumé' })).toHaveAttribute('href', '/resume/');
+});
+
+test.describe('the last line, for whoever is reading', () => {
+  // the lawn has no part in this, and is slow to draw in software
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return kind === 'webgl2' ? null : (real as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+      } as typeof real;
+    });
+    await page.clock.install();
+    await page.goto('/');
+  });
+  const stay = async (page: Page, seconds: number) => {
+    for (let t = 0; t < seconds; t += 10) {
+      await page.mouse.move(200 + t, 300);
+      await page.clock.runFor(Math.min(10, seconds - t) * 1000);
+    }
+  };
+  const last = (page: Page) => page.locator('[data-stayed]');
+
+  test('says what they stayed with, and neither keeps nor sends it', async ({ page, context }) => {
+    const sent: string[] = [];
+    page.on('request', (request) => { if (request.method() !== 'GET') sent.push(request.url()); });
+    await page.locator('#work').evaluate((node) => node.scrollIntoView());
+    await stay(page, 40);
+    await page.locator('#writing').evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await stay(page, 12);
+    await last(page).evaluate((node) => node.scrollIntoView());
+    await stay(page, 1);
+    await expect(last(page)).toBeVisible();
+    await expect(last(page)).toHaveText(/^as for you about 4[05] seconds with the work and (9|1[0-3]) with the writing\. that isn’t saved or sent anywhere\.$/);
+    expect(sent).toEqual([]);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    expect(await context.cookies()).toEqual([]);
+  });
+
+  test('says nothing to someone passing through, and does not move the page either way', async ({ page }) => {
+    const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const before = await height();
+    await last(page).evaluate((node) => node.scrollIntoView());
+    await stay(page, 3);
+    await expect(last(page)).toBeHidden();
+    expect(await height()).toBe(before);
+  });
+});
 
 test('homepage links share one ink and one hairline underline; labels alone are italic', async ({ page }) => {
   await page.goto('/');
@@ -231,7 +293,7 @@ test('homepage links share one ink and one hairline underline; labels alone are 
       .filter((node) => !node.matches('a') && window.getComputedStyle(node).fontStyle === 'italic')
       .map((node) => node.textContent?.trim()),
   );
-  expect(italics.sort()).toEqual(['a simulation', 'currently', 'lab', 'past', 'writing']);
+  expect([...new Set(italics)].sort()).toEqual(['a simulation', 'as for you', 'compare notes', 'currently', 'lab', 'off the clock', 'past', 'shortcuts', 'still live?', 'writing']);
 
   // hover keeps the ink, the rule, and the type where they are
   const first = links.first();
@@ -249,14 +311,16 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
 
   const ledger = page.locator('.home__ledger');
   await expect(ledger.locator('dt')).toHaveText(['currently', 'past']);
-  await expect(ledger.locator('dd')).toHaveText(['Salesforce.', 'SiriusXM, Disney/ESPN, Hyperscience, EA Sports.']);
-  await expect(main).not.toContainText('director of product');
+  await expect(ledger.locator('dd')).toHaveText(['Salesforce.', 'SiriusXM, EA Sports, Hyperscience, Disney/ESPN.']);
   await expect(main).not.toContainText('diligence');
   await expect(main).not.toContainText('case studies');
 
-  // writing archive on a wide screen: two dated rows, real posts, short titles
+  // writing: a line from each essay, newest first, then its short title and month
   const writing = page.getByRole('region', { name: 'writing' });
-  await expect(writing.locator('time:visible')).toHaveText(['March 2026', 'March 2026']);
+  await expect(writing.locator('time')).toHaveText(['July 2026', 'March 2026', 'March 2026']);
+  await expect(writing.locator('li > p').first()).toHaveText('“Intention writes the story. Attention leaves receipts.”');
+  // page links carry the canonical trailing slash so the click is one request
+  await expect(writing.getByRole('link', { name: 'The honest record' })).toHaveAttribute('href', '/writing/the-honest-record/');
   await expect(writing.getByRole('link', { name: 'Your meetings are a budget line' })).toHaveAttribute('href', '/writing/meeting-cost/');
   await expect(writing.getByRole('link', { name: 'Second-order effects in product organizations' })).toHaveAttribute('href', '/writing/second-order-effects/');
 
@@ -266,14 +330,15 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   await expect(lab.locator('time')).toHaveCount(0);
   await expect(writing.locator('h2 a')).toHaveAttribute('href', '/writing/');
   await expect(lab.locator('h2 a')).toHaveAttribute('href', '/lab/');
-  await expect(lab.locator('li a')).toHaveText(['Meeting price tag', 'Fork', 'Ink field']);
+  await expect(lab.locator('li h3 a')).toHaveText(['Meeting price tag', 'Fork', 'Ink field']);
+  await expect(lab.locator('li picture')).toHaveCount(3);
   await expect(page.locator('main')).not.toContainText(/past the pilot/i);
   await expect(page.locator('a[href*="pastthepilot"]')).toHaveCount(0);
   await expect(lab.getByRole('link', { name: 'Meeting price tag' })).toHaveAttribute('href', '/lab/meeting-cost/');
   await expect(lab.getByRole('link', { name: 'Fork' })).toHaveAttribute('href', '/lab/fork/');
   await expect(lab.getByRole('link', { name: 'Ink field' })).toHaveAttribute('href', '/lab/ink-field/');
 
-  await expect(lab).toContainText('compare three futures');
+  await expect(lab).toContainText('one hard decision, three futures');
   await expect(lab).toContainText('make a print');
   await expect(main).not.toContainText('Lumley & Associates');
   // footer: one line, commas, four text links
@@ -289,14 +354,14 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   await expect(main).not.toContainText('earn its adoption');
   await expect(main.locator('[data-signal-trace], [data-live-status], .instrument-panel')).toHaveCount(0);
   await expect(main).not.toContainText(/\b0[1-4]\b/);
-  // the only picture is the lawn's own still
-  await expect(main.locator('img')).toHaveCount(1);
+  // the only pictures are the lawn's own still and the three tools
+  await expect(main.locator('img')).toHaveCount(4);
 });
 
 test('the homepage link style is the site link style', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  const homeLink = await linkStyle(page.locator('.home__index a').first());
+  const homeLink = await linkStyle(page.locator('.home__cuts a').first());
 
   // the homepage carries no header or footer, so read the chrome link
   // style from an inner page, skipping the current-page rule on its own tab
@@ -326,7 +391,7 @@ test('the homepage link style is the site link style', async ({ page }) => {
 // connected pages share one system: the same sans, one ink, the same three
 // sizes, the page title at the display size, italic reserved for labels.
 // essays read in the serif and have their own spec (writing.spec).
-for (const path of ['/writing/', '/about/', '/lab/', '/contact/']) {
+for (const path of ['/writing/', '/about/', '/lab/', '/contact/', '/resume/', '/privacy/']) {
   test(`${path} is set in the site's type system`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
@@ -335,7 +400,7 @@ for (const path of ['/writing/', '/about/', '/lab/', '/contact/']) {
       return {
         family: of('main [data-record]').fontFamily.split(',')[0],
         color: of('main [data-record]').color,
-        sizes: ['main [data-record]', '[data-record-feature] h2', 'main h1'].map((selector) => of(selector).fontSize),
+        sizes: ['main [data-record]', '#work-h', 'main h1'].map((selector) => of(selector).fontSize),
       };
     });
 
@@ -351,7 +416,8 @@ for (const path of ['/writing/', '/about/', '/lab/', '/contact/']) {
       for (const el of nodes) {
         const ownText = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
         const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        // not on the screen, or inside something that is not: the résumé has a heading for paper only
+        if (style.visibility === 'hidden' || !el.getClientRects().length) continue;
         if (style.animationName !== 'none' || (ownText && Number(style.opacity) < 1)) animated.push(el.tagName.toLowerCase());
         if (!ownText) continue;
         const text = (el.textContent ?? '').trim().slice(0, 40);

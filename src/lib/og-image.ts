@@ -35,17 +35,17 @@ async function text(root: Node): Promise<Buffer> {
 
 const card = () => sharp({ create: { width: WIDTH, height: HEIGHT, channels: 3, background: PAPER } });
 
-/** The homepage: a line of type over the park, six months in. */
-export async function generateHomeOgImage(title: string, subtitle: string): Promise<Buffer> {
-  const park = await sharp(read('public/park/still.avif')).resize(WIDTH + 40).extract({ left: 20, top: 40, width: WIDTH, height: 470 }).toBuffer();
+/** The homepage: its question over the park, six months in. */
+export async function generateHomeOgImage(lines: string[], subtitle: string): Promise<Buffer> {
+  const park = await sharp(read('public/park/still.avif')).resize(WIDTH + 40).extract({ left: 20, top: 40, width: WIDTH, height: 440 }).toBuffer();
   const words = await text(
-    box({ width: '100%', height: '100%', flexDirection: 'column', padding: '46px 56px', fontFamily: 'Schibsted Grotesk', color: INK }, [
-      box({ fontSize: '50px', letterSpacing: '-0.02em', lineHeight: 1.15 }, title),
-      box({ fontSize: '27px', lineHeight: 1.4, marginTop: '6px' }, subtitle),
+    box({ width: '100%', height: '100%', flexDirection: 'column', padding: '40px 56px', fontFamily: 'Schibsted Grotesk', color: INK }, [
+      ...lines.map((line) => box({ fontSize: '54px', letterSpacing: '-0.02em', lineHeight: 1.14 }, line)),
+      box({ fontSize: '27px', lineHeight: 1.4, marginTop: '8px' }, subtitle),
     ]),
   );
   return card()
-    .composite([{ input: park, left: 0, top: HEIGHT - 470 }, { input: words, left: 0, top: 0 }])
+    .composite([{ input: park, left: 0, top: HEIGHT - 440 }, { input: words, left: 0, top: 0 }])
     .png()
     .toBuffer();
 }

@@ -28,8 +28,8 @@ export const currentRole: Role = {
   years: 'since December 2025',
   summary: 'working on what makes AI adoption stick after the first rollout.',
   still: {
-    text: 'i can’t publish numbers from a job i’m still in. ask me what i’ve learned.',
-    link: { words: 'ask me what i’ve learned', href: '/contact/#salesforce' },
+    text: 'i can’t publish numbers from a job i’m in. ask me what i’ve learned.',
+    link: { words: 'ask me what i’ve learned', href: '/contact/?about=salesforce' },
   },
 };
 
@@ -65,7 +65,7 @@ export const pastRoles: readonly Role[] = [
     summary: 'led an ML deduplication product for document processing. it cut the time for a U.S. government fund distribution process by up to 50%.',
     still: {
       text: 'i can’t tell from here. government projects don’t come with a link, but you can ask me.',
-      link: { words: 'ask me', href: '/contact/#hyperscience' },
+      link: { words: 'ask me', href: '/contact/?about=hyperscience' },
     },
   },
   {

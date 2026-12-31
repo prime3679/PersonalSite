@@ -13,17 +13,17 @@ test('about page carries the work record, one row per role', async ({ page }) =>
   await expect(work.locator('dt')).toHaveText([
     'Salesforce',
     'SiriusXM',
-    'Disney/ESPN',
-    'Hyperscience',
     'EA Sports',
+    'Hyperscience',
+    'Disney/ESPN',
   ]);
-  // Hyperscience is back between Disney/ESPN and EA Sports (Adrian, 2026-12-15)
+  // Hyperscience is back (Adrian, 2026-12-15), and every list runs newest first
   await expect(page.locator('#hyperscience')).toHaveCount(1);
   // every listed role says something; no empty rows
   expect(await work.locator('dd').evaluateAll((cells) => cells.every((cell) => cell.textContent!.trim().length > 0))).toBe(true);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     'content',
-    'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, Disney/ESPN, Hyperscience, and EA Sports.',
+    'Director of product management at Salesforce on the emerging technology team, working on enterprise AI adoption. Previously SiriusXM, EA Sports, Hyperscience, and Disney/ESPN.',
   );
   await expect(work.getByText(/partnerships with Apple, Google, Tesla, ESPN, and Fox/)).toBeVisible();
   await expect(work.getByText(/what makes AI adoption stick after the first rollout/)).toBeVisible();

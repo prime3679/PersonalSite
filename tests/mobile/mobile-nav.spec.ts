@@ -34,7 +34,8 @@ test.describe('mobile homepage record', () => {
       }
       await expectTapTarget(page.locator('main a[href="/writing/the-honest-record/"]:visible'));
       await expectTapTarget(page.locator('main h1 a[href="/about/"]'));
-      await expectTapTarget(page.locator('main a[href="/contact/"]'));
+      await expectTapTarget(page.locator('main a[href="/contact/"]').first());
+      await expectTapTarget(page.locator('main a[href="/resume/"]').first());
       await expectTapTarget(page.locator('main a[href="https://www.linkedin.com/in/adrianlumley/"]'));
       await expectTapTarget(page.locator('main a[href="https://github.com/prime3679"]'));
     });

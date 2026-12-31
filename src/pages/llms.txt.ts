@@ -23,7 +23,7 @@ export const GET: APIRoute = async () => {
     '',
     '## Work',
     '',
-    ...roles.map(role => `- [${role.company}](${about}#${role.id}): ${role.title}, ${role.years}. ${role.summary}`),
+    ...roles.map(role => `- [${role.company}](${about}#${role.id}), ${role.title}, ${role.years}: ${role.summary}`),
     '',
     '## Personal projects',
     '',

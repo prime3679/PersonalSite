@@ -3,8 +3,8 @@ import { generateHomeOgImage, pngResponse } from '../../lib/og-image';
 
 export const GET: APIRoute = async () => {
   const png = await generateHomeOgImage(
-    'adrian lumley',
-    'director of product at salesforce. building ai systems hands-on in nyc.',
+    ['Six months after launch,', 'what do people still use?'],
+    'Adrian Lumley, product director in New York City',
   );
 
   return pngResponse(png);

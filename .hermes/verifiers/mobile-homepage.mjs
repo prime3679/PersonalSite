@@ -94,8 +94,8 @@ try {
     const closed = await page.evaluate(() => {
       const bodyText = document.body.innerText.toLowerCase();
       const record = document.querySelector('[data-record]');
-      const heroes = [...document.querySelectorAll('[data-record-feature] a')].filter((el) => el.getClientRects().length);
-      const hero = heroes[0];
+      const title = document.querySelector('#work-h');
+      const cuts = [...document.querySelectorAll('.home__cuts a')];
       const stage = document.querySelector('[data-stage]')?.getBoundingClientRect();
       const visibleTapTargets = Array.from(document.querySelectorAll('main a, main button, main input[type=range]')).map((el) => {
         const r = el.getBoundingClientRect();
@@ -114,9 +114,12 @@ try {
         // the lede may break into lines; what counts is that it comes first, whole
         opening: document.querySelector('main')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
         heading: document.querySelector('main h1')?.textContent.replace(/\s+/g, ' ').trim(),
-        heroCount: heroes.length,
-        heroFont: hero ? parseFloat(getComputedStyle(hero).fontSize) : 0,
-        heroTop: hero ? hero.getBoundingClientRect().top : 0,
+        titleFont: title ? parseFloat(getComputedStyle(title).fontSize) : 0,
+        workTop: title ? title.getBoundingClientRect().top : 0,
+        cuts: cuts.map((a) => a.textContent.trim()),
+        cutRows: new Set(cuts.map((a) => Math.round(a.getBoundingClientRect().top))).size,
+        cutsBottom: Math.max(0, ...cuts.map((a) => a.getBoundingClientRect().bottom)),
+        ledgerBottom: document.querySelector('.home__ledger')?.getBoundingClientRect().bottom ?? Infinity,
         bodyFont: record ? parseFloat(getComputedStyle(record).fontSize) : 0,
         ledeFont: parseFloat(getComputedStyle(document.querySelector('main h1')).fontSize),
         lawnTop: stage?.top ?? null,
@@ -134,18 +137,25 @@ try {
     const lede = 'I’m Adrian Lumley, a product director in New York City working on enterprise AI adoption. Six months after launch, what do people still use?';
     if (closed.heading !== lede || !closed.opening.startsWith(lede)) failures.push(`${width}: opens with "${closed.opening.slice(0, 160)}", expected the lede`);
     if (closed.rogueOnPage) failures.push(`${width}: rogue appears on the homepage`);
-    if (closed.heroCount !== 1) failures.push(`${width}: featured essay title shown ${closed.heroCount} times, expected once`);
+    if (closed.cuts.join(',') !== 'work,résumé,writing,lab,contact') failures.push(`${width}: shortcuts are ${closed.cuts.join(',') || 'missing'}`);
+    if (closed.cutRows !== 1) failures.push(`${width}: shortcuts wrap onto ${closed.cutRows} rows`);
     if (closed.scaffoldLabels.length) failures.push(`${width}: scaffold labels ${closed.scaffoldLabels.join(',')}`);
     if (closed.smallTargets.length) failures.push(`${width}: small tap targets ${closed.smallTargets.join(',')}`);
     // three sizes: body, title, and the lede. the lede leads the page without
     // swallowing the first screen, and the lawn starts inside it
-    const ratio = closed.bodyFont ? closed.heroFont / closed.bodyFont : 0;
-    if (ratio < 1.2 || ratio > 1.6) failures.push(`${width}: featured title ratio suspicious ${ratio.toFixed(2)} (${closed.heroFont}px over ${closed.bodyFont}px body)`);
+    const ratio = closed.bodyFont ? closed.titleFont / closed.bodyFont : 0;
+    if (ratio < 1.2 || ratio > 1.6) failures.push(`${width}: title ratio suspicious ${ratio.toFixed(2)} (${closed.titleFont}px over ${closed.bodyFont}px body)`);
     if (closed.ledeFont > 34) failures.push(`${width}: lede too large ${closed.ledeFont}`);
-    // on a phone nothing comes between the question and the lawn that answers it
-    if (closed.heroTop < closed.lawnBottom) failures.push(`${width}: featured title at ${closed.heroTop.toFixed(0)}px comes before the lawn ends at ${closed.lawnBottom.toFixed(0)}px`);
+    // on a phone only where he has worked and the shortcuts come between the
+    // question and the lawn that answers it. his own launches come after it
+    if (closed.workTop < closed.lawnBottom) failures.push(`${width}: the work at ${closed.workTop.toFixed(0)}px comes before the lawn ends at ${closed.lawnBottom.toFixed(0)}px`);
+    // on the narrowest phone the lede alone takes eight lines, so the lawn has a little further to go
+    const furthest = 900 * (width < 360 ? 0.57 : 0.5);
     if (closed.lawnTop === null) failures.push(`${width}: the lawn is missing`);
-    else if (closed.lawnTop > 900 * 0.5) failures.push(`${width}: the lawn starts at ${closed.lawnTop.toFixed(0)}px, below the first half-screen`);
+    else {
+      if (closed.lawnTop > furthest) failures.push(`${width}: the lawn starts at ${closed.lawnTop.toFixed(0)}px, below ${furthest.toFixed(0)}px`);
+      if (Math.max(closed.ledgerBottom, closed.cutsBottom) > closed.lawnTop + 1) failures.push(`${width}: where he has worked or the shortcuts fall below the top of the lawn`);
+    }
 
     // the shared header lives on the inner pages: wordmark and all three
     // nav links on one line at every width, no menu toggle

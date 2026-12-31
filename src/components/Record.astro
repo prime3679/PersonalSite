@@ -13,7 +13,7 @@ const split = ({ text, link }: Answer) => {
 
 <section id="work" class="record" aria-labelledby="work-h">
   <div class="record__head">
-    <h2 id="work-h" class="title">what do people still use? i should have to answer that too.</h2>
+    <h2 id="work-h" class="title">what do people still use? <span class="record__me">i should have to answer that too.</span></h2>
     <p>live isn’t the same as used, but it’s the part anyone can check. last looked up on <time datetime={checked.toISOString().slice(0, 10)}>{day}</time>.</p>
   </div>
   <ol class="record__jobs">
@@ -38,6 +38,7 @@ const split = ({ text, link }: Answer) => {
 <style>
   .record { position: relative; display: grid; gap: var(--s6); }
   .record__head { display: grid; gap: var(--s2); }
+  .record__me { display: block; }
   .record__head p, .record__more { max-width: var(--measure); }
   .record__jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s6); }
   .record__jobs li { display: grid; gap: var(--s2); scroll-margin-top: var(--s6); }

@@ -20,7 +20,7 @@ test('lab page has correct title, heading, and no past the pilot ledger', async 
 
   const fork = page.locator('#fork');
   await expect(fork).toBeVisible();
-  await expect(fork).toContainText('one hard decision, three futures, three marks each');
+  await expect(fork).toContainText('name a hard decision and three ways it could go');
   await expect(fork.getByRole('link')).toHaveText(['open fork']);
   // the picture opens the tool too, for a pointer; it is not a second link to
   // anyone reading or tabbing

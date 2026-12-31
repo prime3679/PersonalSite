@@ -249,6 +249,25 @@ test.describe('the lawn, live', () => {
     await expect(send).toBeHidden();
   });
 
+  test('“clear” does not slide under the finger while “copy link” says something shorter', async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/#path=0,0,1000,1000');
+    await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+    test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+    await expect(answer(page)).toHaveText(/take this path/, { timeout: 20_000 });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+    const send = page.locator('[data-send]');
+    const apart = () => page.locator('[data-clear]').evaluate((clear, other) => {
+      const [a, b] = [clear.getBoundingClientRect(), document.querySelector(other)!.getBoundingClientRect()];
+      return [a.x - b.x, a.y - b.y];
+    }, '[data-send]');
+    const before = await apart();
+    await send.click();
+    await expect(send).toHaveText(/^(copied|it’s in the address bar)$/);
+    // where the browser will not copy, the words are longer and “clear” only moves away
+    if ((await send.textContent()) === 'copied') expect(await apart()).toEqual(before);
+  });
+
   test('a link that is not a path leaves the lawn as it was', async ({ page }) => {
     await page.goto('/#path=0,0,banana');
     await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
@@ -413,6 +432,17 @@ test.describe('the lawn, on the day it is opened', () => {
     await live(page);
     await page.getByRole('slider', { name: 'time since launch' }).fill('4');
     await expect(page.locator('[data-note]')).toHaveText('people cross, the grass wears, others follow.');
+  });
+
+  test('says snow when the winter comes after launch, too', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.setFixedTime(new Date(2026, 9, 28, 9));
+    await live(page);
+    const slider = page.getByRole('slider', { name: 'time since launch' });
+    for (const [week, words] of [[4, 'people cross, the grass wears, others follow.'], [8, 'people cross, the snow packs down, others follow.'], [13, /^\d+% cut across the snow\.$/]] as const) {
+      await slider.fill(String(week));
+      await expect(page.locator('[data-note]')).toHaveText(words);
+    }
   });
 
   test('changes with the season only to look at: a path is used as much either way', async ({ page }) => {

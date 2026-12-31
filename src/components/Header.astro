@@ -36,9 +36,11 @@ const isActive = (href: string) => {
     width: 100%;
     padding: clamp(var(--s5), 3vw, var(--s6)) var(--gutter) var(--s4);
     display: flex;
+    /* one row at every width. two only when someone has made the text much larger */
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--s4);
+    gap: var(--s4) var(--s2);
   }
 
   /* the wordmark is set like everything else, and is the one link without an
@@ -54,6 +56,7 @@ const isActive = (href: string) => {
 
   .site-header__nav {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--s4);
     white-space: nowrap;
   }

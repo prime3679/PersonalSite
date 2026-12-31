@@ -16,7 +16,7 @@ const stills = [
 
 <figure id="lawn" class="park" data-park="wait">
   <div class="park__cue">
-    <p><button class="park__link" type="button" data-invite>draw a path</button>. who still uses it?</p>
+    <p><button class="park__link" type="button" data-invite>draw a path</button>. see who still uses it.</p>
     <p>drag or tap both ends.</p>
   </div>
   <div class="park__stage" data-stage>
@@ -170,7 +170,7 @@ const stills = [
     gap: var(--s2);
     padding: 0 var(--gutter);
   }
-  .park__controls { display: flex; align-items: center; gap: var(--s3); }
+  .park__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); }
   .park__play {
     flex: none;
     display: grid;
@@ -213,11 +213,11 @@ const stills = [
   .park__week { flex: none; width: 5.6em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* the question is at the top of the page. this is where the answer goes */
   .park__answer { min-height: 1lh; font-size: var(--text-title); line-height: 1.25; }
-  .park__credit a { display: inline-block; padding-block: .6rem; margin-block: -.6rem; }
+  .park__credit a { display: inline-block; padding-block: var(--tap, .6rem); margin-block: calc(-1 * var(--tap, .6rem)); }
   .park__acts { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s4); }
 
   /* the track is a path: the part behind the thumb is worn */
-  .park__range { --at: 0; --seen: 0; position: relative; flex: 1 1 8rem; min-width: 5rem; display: block; }
+  .park__range { --at: 0; --seen: 0; position: relative; flex: 1 1 5rem; min-width: 5rem; display: block; }
   /* how many people used the path each week, standing on the weeks themselves */
   .park__use {
     position: absolute;

@@ -40,7 +40,8 @@
     letter-spacing: 0;
     text-wrap: balance;
   }
-  p { margin: 0; text-wrap: pretty; }
+  p { margin: 0; }
+  p, li { text-wrap: pretty; }
   /* one link style for the whole site: text ink, hairline underline in the
      same ink, modest offset. hover keeps the underline and shifts nothing. */
   a {
@@ -59,6 +60,8 @@
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
+  /* links are padded for a thumb. at a keyboard the ring keeps to the words, or it runs through the lines around them */
+  a:focus-visible { --tap: 0rem; }
   img, svg { max-width: 100%; height: auto; }
 }
 
@@ -149,11 +152,11 @@
      rhythm: the padding is paid back with a matching negative margin. */
   .links a, .rows a, .site-footer a {
     display: inline-block;
-    padding: .75rem .3rem;
-    margin: -.75rem -.3rem;
+    padding: var(--tap, .75rem) .3rem;
+    margin: calc(-1 * var(--tap, .75rem)) -.3rem;
   }
   /* the dot between two links stays on the line of the first */
-  .links span:has(a) { white-space: nowrap; }
+  .links span:has(a) { display: inline-block; }
 
   /* tag filter on the writing index: words, not pills. the pressed one is
      underlined with the current-page rule. the padding is the tap target. */

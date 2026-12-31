@@ -140,7 +140,7 @@ const footerLinks = [
   /* the question starts its own line at every width */
   .home__question { display: block; }
   /* names that do not break across a line */
-  .home__whole { white-space: nowrap; }
+  .home__whole { display: inline-block; overflow-wrap: anywhere; }
 
   .home__ledger { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--s4); margin: var(--s4) 0 0; align-content: start; }
   .home__ledger dd { margin: 0; }
@@ -162,14 +162,16 @@ const footerLinks = [
 
   /* every link keeps a 44px tap target without changing the row rhythm: the
      padding is paid back with a matching negative margin. */
-  .home__lede a { padding-block: .5rem; }
+  .home__lede a { padding-block: var(--tap, .5rem); }
   .home__cuts a, .home__writing a, .home__lab h2 a, .home__lab h3 a, .home__off a, .home__links a {
     display: inline-block;
     min-width: 44px;
-    padding: .75rem .3rem;
-    margin: -.75rem -.3rem;
+    padding: var(--tap, .75rem) .3rem;
+    margin: calc(-1 * var(--tap, .75rem)) -.3rem;
   }
-  .home__cuts a { margin-block: 0; }
+  /* this row is as tall as its links, so they keep their height */
+  .home__cuts a { --tap: .75rem; margin-block: 0; }
+  @media (max-width: 58.999rem) { .home__cuts a { text-align: center; } }
 
   @media (min-width: 40rem) and (max-width: 58.999rem) {
     .home__writing ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s6); }

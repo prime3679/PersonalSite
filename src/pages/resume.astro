@@ -11,12 +11,12 @@ const bare = (href: string) => href.replace(/^https:\/\/(www\.)?/, '').replace(/
 
 <Base title="Résumé" description={`The résumé of Adrian Lumley, a product director in ${siteMetadata.city}: enterprise AI at Salesforce, and before that SiriusXM, Electronic Arts, Hyperscience, and Disney.`}>
   <PageIntro title="résumé">
-    <Fragment slot="standfirst">ten years in product. a lot of first versions, and what happened to them after.</Fragment>
+    <Fragment slot="standfirst">ten years in product: streaming, sports, music, and enterprise AI.</Fragment>
   </PageIntro>
 
   <div class="letterhead" aria-hidden="true">
     <p class="display">{siteMetadata.author}</p>
-    <p>Product director in {siteMetadata.city}. Ten years in product, across enterprise AI and streaming, sports, and music.</p>
+    <p>Product director in {siteMetadata.city}. Ten years in product: streaming, sports, music, and enterprise AI.</p>
     <p><a href={siteMetadata.url}>{bare(siteMetadata.url)}</a> · <a href={siteMetadata.social[0]}>{bare(siteMetadata.social[0]!)}</a> · <a href={siteMetadata.social[1]}>{bare(siteMetadata.social[1]!)}</a></p>
   </div>
 
@@ -78,7 +78,7 @@ const bare = (href: string) => href.replace(/^https:\/\/(www\.)?/, '').replace(/
     .letterhead { display: grid; gap: 2pt; margin-bottom: 13pt; }
     .letterhead .display { font-size: 21pt; margin-bottom: 1pt; }
     .title { font-size: 10.6pt; letter-spacing: 0; }
-    .band { display: grid; grid-template-columns: 1.75in minmax(0, 1fr); column-gap: .2in; margin-top: 9.5pt; align-items: baseline; break-inside: avoid; }
+    .band { display: grid; grid-template-columns: 2.05in minmax(0, 1fr); column-gap: .2in; margin-top: 9.5pt; align-items: baseline; break-inside: avoid; }
     .band > * { grid-column: 2; }
     .band > .band__name { grid-column: 1; padding: 0; }
     .content-stack, .list-plain, .measure { max-width: none; }

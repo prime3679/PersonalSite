@@ -1,14 +1,17 @@
 ---
 // the question at the top of the homepage, put to his own launches. every "yes"
 // links to a page anyone can open, and `checked` says when that was last done.
+// a row that names partners answers for each of them, or says how many it covers.
 import { checked, roles } from '../data/career';
 
+// two short words stay on one line
+const whole = (words: string) => (words.length < 10 ? words.replaceAll(' ', '\u00a0') : words);
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(checked);
 ---
 
 <section id="work" class="record" aria-labelledby="work-h">
   <div class="record__head">
-    <h2 id="work-h" class="title">what do people still use? <span class="record__me">i should have to answer that too.</span></h2>
+    <h2 id="work-h" class="title">what do people still use? <span class="record__me">here’s how my launches held up.</span></h2>
     <p>live isn’t the same as used, but it’s the part anyone can check. last looked up on <time datetime={checked.toISOString().slice(0, 10)}>{day}</time>.</p>
   </div>
   <ol class="record__jobs">
@@ -20,7 +23,7 @@ const day = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }
           <p>{role.years}</p>
         </div>
         <p class="record__what">{role.summary}</p>
-        <p class="record__still"><span class="label">still live?</span> {role.still.map((part) => typeof part === 'string' ? part : <a href={part.href} hreflang={part.lang} target="_blank" rel="noopener noreferrer">{part.words}</a>)}</p>
+        <p class="record__still"><span class="label">still live?</span> {role.still.map((part) => typeof part === 'string' ? part : <a href={part.href} hreflang={part.lang} target="_blank" rel="noopener noreferrer">{whole(part.words)}</a>)}</p>
       </li>
     ))}
   </ol>
@@ -35,7 +38,7 @@ const day = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }
   .record__jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s6); }
   .record__jobs li { display: grid; gap: var(--s2); scroll-margin-top: var(--s6); }
   .record__jobs p { max-width: var(--measure); }
-  .record a { padding-block: .75rem; }
+  .record a { padding-block: var(--tap, .75rem); }
 
   @media (min-width: 59rem) {
     /* three columns that line up from job to job: who, what, and is it still live */

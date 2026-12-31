@@ -206,7 +206,7 @@ test('his own launches answer the question too, and every yes can be checked', a
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   const work = page.locator('#work');
-  await expect(work.getByRole('heading', { level: 2 })).toHaveText('what do people still use? i should have to answer that too.');
+  await expect(work.getByRole('heading', { level: 2 })).toHaveText('what do people still use? here’s how my launches held up.');
 
   const jobs = work.getByRole('listitem');
   await expect(jobs.getByRole('heading')).toHaveText(['Salesforce', 'SiriusXM', 'EA Sports', 'Hyperscience', 'Disney/ESPN']);
@@ -215,7 +215,7 @@ test('his own launches answer the question too, and every yes can be checked', a
   for (const answer of await answers.all()) {
     await expect(answer).toHaveText(/^still live\? \S/);
     const links = await answer.getByRole('link').all();
-    if (/^still live\? (yes|partly)\./.test((await answer.textContent())!)) expect(links.length).toBeGreaterThan(0);
+    if (/^still live\? (yes|partly)\b/.test((await answer.textContent())!)) expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
       // somewhere other than here, in a tab of its own
       const href = (await link.getAttribute('href'))!;
@@ -231,6 +231,23 @@ test('his own launches answer the question too, and every yes can be checked', a
   await expect(work.getByRole('link', { name: 'résumé' })).toHaveAttribute('href', '/resume/');
   // nothing about the job he is in but the title and the one line
   await expect(work.locator('#salesforce a')).toHaveCount(0);
+});
+
+test('a thumb gets 44px, and at a keyboard the focus ring keeps to the words', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  const links = page.locator('#work a, #writing li a, #lab li a, .home__off a, .home__links a').and(page.locator('a:not(:has(img))'));
+  for (const link of await links.all()) {
+    expect(await link.evaluate((node) => node.getClientRects()[0]!.height)).toBeGreaterThanOrEqual(44);
+    await link.focus();
+    // a ring as tall as the tap target would run through the lines around it
+    const spare = await link.evaluate((node) => {
+      const words = document.createRange();
+      words.selectNodeContents(node);
+      return node.getBoundingClientRect().height - words.getBoundingClientRect().height;
+    });
+    expect(spare).toBeLessThan(6);
+  }
 });
 
 test('homepage links share one ink and one hairline underline; labels alone are italic', async ({ page }) => {
@@ -281,7 +298,7 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   // writing: a line from each essay, newest first, then its short title and month
   const writing = page.getByRole('region', { name: 'writing' });
   await expect(writing.locator('time')).toHaveText(['July 2026', 'March 2026', 'March 2026']);
-  await expect(writing.locator('li > p').first()).toHaveText('“People lie in journals. They perform in therapy. Nobody performs for a coding agent.”');
+  await expect(writing.locator('li > p').first()).toHaveText('“A prototype is safer than someone looking at it and asking why they should care.”');
   // page links carry the canonical trailing slash so the click is one request
   await expect(writing.getByRole('link', { name: 'The honest record' })).toHaveAttribute('href', '/writing/the-honest-record/');
   await expect(writing.getByRole('link', { name: 'Your meetings are a budget line' })).toHaveAttribute('href', '/writing/meeting-cost/');

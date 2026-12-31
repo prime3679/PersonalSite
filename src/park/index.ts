@@ -258,11 +258,12 @@ export async function mountPark(root: HTMLElement) {
       if (w < 3) return say(opening);
       if (!history) return;
       const { snow } = on(w);
+      const white = snow > 0.5;
       if (w < 9 && snow > 0.95) return say('people cross, the snow packs down, others follow.');
       if (w >= 9 && own.length) return say(`${of(w, 'grass')}% cut across anyway. where would you put a path?`);
       if (w < 16 && snow > 0.05 && on(w + 1).snow < snow) return say('the snow goes first where people walk.');
-      if (w < 9) return say('people cross, the grass wears, others follow.');
-      if (w < 16) return say(`${of(w, 'grass')}% cut across the grass.`);
+      if (w < 9) return say(`people cross, the ${white ? 'snow packs down' : 'grass wears'}, others follow.`);
+      if (w < 16) return say(`${of(w, 'grass')}% cut across the ${white ? 'snow' : 'grass'}.`);
       if (w < WEEKS) return say('most go corner to corner.');
       // the question at the top of the page, answered for a lawn
       return say(`six months on, ${of(w, 'grass')}% cut across. where would you pave?`);
@@ -653,10 +654,15 @@ export async function mountPark(root: HTMLElement) {
     const ok = await navigator.clipboard?.writeText(`${location.origin}${location.pathname}${link()}`).then(() => true, () => false);
     const text = ok ? 'copied' : 'it’s in the address bar';
     clearTimeout(calm);
+    // the word is shorter: hold the width, or the button beside it slides under the finger
+    send.style.minWidth = `${send.getBoundingClientRect().width}px`;
     send.textContent = text;
     // a second identical message would not be read out
     tell(ok ? `link copied${told.textContent === 'link copied' ? '\u00a0' : ''}` : 'the link is in the address bar');
-    calm = window.setTimeout(() => { send.textContent = 'copy link'; }, 2000);
+    calm = window.setTimeout(() => {
+      send.textContent = 'copy link';
+      send.style.removeProperty('min-width');
+    }, 2000);
   });
   const follow = () => {
     const got = readPark(location.hash);

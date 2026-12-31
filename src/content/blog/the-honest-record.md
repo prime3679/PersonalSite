@@ -3,7 +3,7 @@ title: "The honest record"
 date: 2026-07-08
 tags: ["writing", "systems", "self"]
 description: "People lie in journals. They perform in therapy. Nobody performs for a coding agent."
-excerpt: "People lie in journals. They perform in therapy. Nobody performs for a coding agent."
+excerpt: "A prototype is safer than someone looking at it and asking why they should care."
 published: true
 ---
 

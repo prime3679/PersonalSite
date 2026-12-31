@@ -35,13 +35,13 @@ export const pastRoles: readonly Role[] = [
     summary: 'led product for partnerships with Apple, Google, Tesla, ESPN, and Fox. in all, partnerships added 100,000 net new subscriptions.',
     // the tesla page: "FREE for one month", and three for some cars. the fox one: "This offer is no longer available for purchase". espn had to be claimed by august 2025
     still: [
-      'partly. SiriusXM is ',
-      { words: 'still in Teslas', href: 'https://www.siriusxm.com/tesla' },
-      ', with a free trial. the ',
+      'partly. of three offers you can check, the ',
+      { words: 'free trial in Teslas', href: 'https://www.siriusxm.com/tesla' },
+      ' is still on. the ',
       { words: 'Fox Nation', href: 'https://listenercare.siriusxm.com/prweb/autoredirect/app/ExternalKM/help/SupportCenter/article/KC-441215/SiriusXM-All-Access-%28App-Only%29-and-Fox-Nation-bundle' },
       ' and ',
       { words: 'ESPN+', href: 'https://cordcuttersnews.com/siriusxm-platinum-vip-members-score-free-espn-for-six-months/' },
-      ' offers have ended.',
+      ' ones have ended.',
     ],
   },
   {
@@ -49,12 +49,12 @@ export const pastRoles: readonly Role[] = [
     company: 'EA Sports',
     title: 'director of product management',
     years: '2021 to 2023',
-    summary: 'built the team for a new live sports app and took it from zero through two betas. it became the EA Sports App, announced the year after i left.',
+    summary: 'built the team for a new live sports app and took it from zero through two betas. it became the EA Sports App, announced the year after i\u00a0left.',
     // the store page says "limited territory launch" and "updated on Dec 14, 2026"
     still: [
-      'yes. ',
+      'yes, but only in some countries. ',
       { words: 'the app', href: 'https://play.google.com/store/apps/details?id=com.ea.gp.brooklyn' },
-      ' is in a limited launch, last updated in December 2026.',
+      ' was last updated in December 2026.',
     ],
   },
   {
@@ -62,7 +62,7 @@ export const pastRoles: readonly Role[] = [
     company: 'Hyperscience',
     title: 'senior product manager',
     years: '2020 to 2021',
-    summary: 'led an ML deduplication product for document processing. it cut the time for a U.S. government fund distribution process by up to 50%.',
+    summary: 'led a machine learning product that finds duplicate documents. it cut the time for a U.S. government fund distribution process by up to 50%.',
     still: [
       'Hyperscience ',
       { words: 'still sells deduplication', href: 'https://www.hyperscience.ai/solutions/deduplication/' },
@@ -76,19 +76,21 @@ export const pastRoles: readonly Role[] = [
     years: '2016 to 2020',
     summary: 'product lead for the Disney+ partner program, from zero to launch with Sky, O2, Telecom Italia, Movistar, and Deutsche Telekom.',
     still: [
-      'yes. ',
-      { words: 'Sky', href: 'https://skygroup.sky/en-gb/article/disney-included-in-the-sky-tv-subscription-from-today-bringing-customers-more-of-the-best-entertainment-in-one-place' },
+      'yes, through all five: ',
+      { words: 'Sky TV', href: 'https://skygroup.sky/en-gb/article/disney-included-in-the-sky-tv-subscription-from-today-bringing-customers-more-of-the-best-entertainment-in-one-place' },
       ', ',
-      { words: 'O2', href: 'https://www.o2.co.uk/extras/disney-plus' },
-      ', and ',
+      { words: 'O2 plans', href: 'https://www.o2.co.uk/extras/disney-plus' },
+      ', ',
+      { words: 'Telecom Italia', href: 'https://www.tim.it/offerte-tv/timvision-disney', lang: 'it' },
+      ', ',
       { words: 'Movistar', href: 'https://www.movistarplus.es/planes', lang: 'es' },
-      ' still offer Disney+. in December 2026, Deutsche Telekom ',
+      ', and ',
       {
-        words: 'signed on for several more years',
+        words: 'Deutsche Telekom',
         href: 'https://www.telekom.com/de/newsroom/aktuelles/medieninformationen/2026/12/magentatv-und-disney-setzen-ihre-langjaehrige-erfolgreiche-vertriebspartnerschaft-in-deutschland-fort',
         lang: 'de',
       },
-      ' (link in German).',
+      ', which signed on for several more years in December 2026. (the last three pages aren’t in English.)',
     ],
   },
 ];

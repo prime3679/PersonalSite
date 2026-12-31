@@ -42,8 +42,8 @@ export const jobs: readonly Job[] = [
     dates: 'May 2021 to October 2023',
     titles: ['Director of Product Management'],
     points: [
-      'Led a new live sports app for North America and Europe from zero, with general manager responsibilities, from vision and strategy to executive approval for full development.',
-      'Took it through two betas, including a three-month closed beta with 3,000 people. It became the EA Sports App, which EA announced in September 2024.',
+      'Held general manager responsibilities for a new live sports app in North America and Europe, from vision and strategy to executive approval for full development.',
+      'Took it from zero through two betas, including a three-month closed beta with 3,000 people. It became the EA Sports App, which EA announced in September 2024.',
       'Hired the heads of engineering and design and built the team.',
     ],
   },
@@ -62,7 +62,7 @@ export const jobs: readonly Job[] = [
     dates: 'December 2016 to June 2020',
     titles: ['Senior Product Manager, from April 2019', 'Product Manager, ESPN and Disney direct-to-consumer'],
     points: [
-      'Product lead for the Disney+ partner program from zero to launch: discovery, feature definition, billing, and commercial terms, leading a global cross-functional group of 40. The partner platform launched with more than 2 million subscribers and partners including Sky, O2, Telecom Italia, Movistar, and Deutsche Telekom.',
+      'Product lead for the Disney+ partner program from zero to launch: discovery, feature definition, billing, and commercial terms, leading a global cross-functional group of 40. The partner platform launched with more than 2 million subscribers. Partners included Sky, O2, Telecom Italia, Movistar, and Deutsche Telekom.',
       'Built the commerce flow for ESPN+ inside the Disney Bundle.',
       'From 2016, first product hire for Disney’s linear and digital advertising businesses. Defined and scaled their CRM and ad technology platform.',
     ],

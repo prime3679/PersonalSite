@@ -11,8 +11,7 @@ const goodreads = 'https://www.goodreads.com/user/show/149439647-adrian-lumley';
 const habits = [
   { line: 'before a big decision, i ask “and then what?” twice.', from: 'second-order effects', href: '/writing/second-order-effects/' },
   { line: 'if you don’t have to decide anything, i’d rather send you the notes than the invite.', from: 'your meetings are a budget line', href: '/writing/meeting-cost/' },
-  { line: 'to see what matters to someone, me included, i look at where the hours went.', from: 'the honest record', href: '/writing/the-honest-record/' },
-  { line: 'i built a page that draws three ways a hard decision could go, then hands the decision back.', from: 'fork', href: '/lab/fork/' },
+  { line: 'to see what really matters to me, i look at where my hours went.', from: 'the honest record', href: '/writing/the-honest-record/' },
 ];
 ---
 
@@ -24,7 +23,7 @@ const habits = [
   <div class="page-body">
     <div class="content-stack">
       <p>i work on enterprise AI adoption. when the pilot ends and the reminders stop, who keeps using the tool?</p>
-      <p>i’ve been in product for ten years, a lot of it on first versions. i looked up <a href="/#work">where they are now</a>.</p>
+      <p>i’ve been in product for ten years, a lot of it on first versions. here’s <a href="/#work">where they are now</a>.</p>
     </div>
   </div>
 
@@ -78,7 +77,7 @@ const habits = [
 
   <style>
     .habits { gap: var(--s4); }
-    .habits a { white-space: nowrap; padding-block: .6rem; }
+    .habits a { display: inline-block; padding-block: var(--tap, .6rem); margin-block: calc(-1 * var(--tap, .6rem)); }
     #work { row-gap: var(--s5); }
     /* Give the longer work entries the full line on a phone. */
     @media (max-width: 32rem) {

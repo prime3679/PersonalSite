@@ -113,6 +113,12 @@ test('dark mode follows the system and remaps paper with ink; it never leaks lig
   expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(false);
 });
 
+/** where the grass starts. without webgl a picture stands here, and its clear edge hangs over the words above it */
+const lawnTop = (page: Page) => page.locator('[data-stage]').evaluate((node) => {
+  const edge = node.closest('[data-park="still"]') ? -Number.parseFloat(window.getComputedStyle(node).marginTop) : 0;
+  return node.getBoundingClientRect().top + window.scrollY + edge;
+});
+
 test('the first screen says who he is, where he has worked and how to get to the rest, over the lawn', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
@@ -128,13 +134,13 @@ test('the first screen says who he is, where he has worked and how to get to the
   expect(hrefs).toEqual(['#work', '/resume/', '#writing', '#lab', '/contact/']);
   for (const href of hrefs.filter((h) => h.startsWith('#'))) await expect(page.locator(href)).toHaveCount(1);
 
-  // all of it, and most of the lawn, without scrolling
-  const stage = (await page.locator('[data-stage]').boundingBox())!;
+  // all of it, and most of the screen left for the lawn, without scrolling
+  const lawn = await lawnTop(page);
   for (const part of ['main h1', '.home__ledger', '.home__cuts']) {
     const box = (await page.locator(part).boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(stage.y + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(lawn + 1);
   }
-  expect(800 - stage.y).toBeGreaterThan(stage.height * 0.75);
+  expect(lawn).toBeLessThan(800 * 0.4);
 
   // three sizes and no more: body, title, display (the lede)
   const px = (locator: Locator) => locator.evaluate((node) => Number.parseFloat(window.getComputedStyle(node).fontSize));
@@ -171,20 +177,23 @@ for (const [width, height] of [[320, 640], [390, 664], [466, 678], [639, 900], [
     const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
     const bottom = async (selector: string) => { const b = await box(selector); return b.y + b.height; };
     const stage = await box('[data-stage]');
-    for (const part of ['main h1', '.home__ledger', '.home__cuts']) expect(await bottom(part)).toBeLessThanOrEqual(stage.y + 1);
+    const lawn = await lawnTop(page);
+    for (const part of ['main h1', '.home__ledger', '.home__cuts']) expect(await bottom(part)).toBeLessThanOrEqual(lawn + 1);
     await expect(page.getByRole('navigation', { name: 'shortcuts' }).getByRole('link', { name: 'résumé' })).toBeInViewport({ ratio: 1 });
     // the shortcuts are one row, or one column beside the lede
     const cuts = await page.locator('.home__cuts li').evaluateAll((items) => items.map((li) => li.getBoundingClientRect()).map(({ x, y }) => [Math.round(x), Math.round(y)]));
     expect(new Set(cuts.map(([x, y]) => (width >= 944 ? x : y))).size).toBe(1);
 
     // at least a third of the first screen is lawn. on the smallest phone the lede alone takes eight lines
-    expect(height - stage.y).toBeGreaterThan(height / (width < 360 ? 5 : 3));
+    expect(height - lawn).toBeGreaterThan(height / (width < 360 ? 5 : 3));
 
     // then his own launches, the writing and the lab, in that order
-    const order = await Promise.all(['.park__bar', '#work', '#writing', '#lab', '.home__off'].map(box));
+    const order = await Promise.all(['[data-stage]', '#work', '#writing', '#lab', '.home__off'].map(box));
     for (let i = 1; i < order.length; i += 1) expect(order[i]!.y).toBeGreaterThan(order[i - 1]!.y);
     // (without webgl a still stands here, and the page takes back 5vw of the bare ground under it)
     expect(order[1]!.y).toBeGreaterThan(stage.y + stage.height - width * 0.05);
+    const controls = await page.locator('.park__bar').boundingBox();
+    if (controls) expect(controls.y + controls.height).toBeLessThanOrEqual(order[1]!.y);
 
     // a company keeps its name on one line
     for (const name of await page.locator('.home__ledger .home__whole').all()) {
@@ -225,9 +234,14 @@ test('his own launches answer the question too, and every yes can be checked', a
 });
 
 test.describe('the last line, for whoever is reading', () => {
-  // the lawn has no part in this, and is slow to draw in software
+  // the lawn has no part in this, and is slow to draw in software. analytics count
+  // the visit, as on any page: here they are left out, and only listen
   test.beforeEach(async ({ page }) => {
+    await page.route(/umami/, (route) => route.abort());
     await page.addInitScript(() => {
+      const heard: unknown[] = [];
+      const hear = (...args: unknown[]) => { heard.push(args); };
+      Object.assign(window, { heard, umami: { track: hear, identify: hear } });
       const real = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
         return kind === 'webgl2' ? null : (real as (...args: unknown[]) => unknown).call(this, kind, ...rest);
@@ -256,6 +270,7 @@ test.describe('the last line, for whoever is reading', () => {
     await expect(last(page)).toBeVisible();
     await expect(last(page)).toHaveText(/^as for you about 4[05] seconds with the work and (9|1[0-3]) with the writing\. that isn’t saved or sent anywhere\.$/);
     expect(sent).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { heard: unknown[] }).heard)).toEqual([]);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
     expect(await context.cookies()).toEqual([]);
   });

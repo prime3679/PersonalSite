@@ -1,7 +1,8 @@
 // The people on the lawn right now. They read the same ground the simulation
 // does, at the week on screen, so scrubbing the year changes where they go.
 import type { Plan, Tree } from './layout';
-import { STRIDE } from './figure';
+import { Bout } from './bout';
+import { PART, pose, STRIDE, TROT } from './figure';
 import { choose, Ground, random, TEMPERS, WEEKS, type History } from './sim';
 
 export interface Walker {
@@ -25,6 +26,9 @@ export interface Walker {
   gone: boolean;
 }
 
+/** how many footfalls are kept. about as many as the lawn takes in two minutes */
+export const PRINTS = 3000;
+
 const TAU = Math.PI * 2;
 const turnTo = (a: number, b: number) => {
   let d = (b - a) % TAU;
@@ -35,6 +39,11 @@ const turnTo = (a: number, b: number) => {
 
 export class Crowd {
   walkers: Walker[] = [];
+  /** where feet came down on the lawn: x, y, heading, length. a ring, so the oldest are written over */
+  readonly prints = new Float32Array(PRINTS * 4);
+  printed = 0;
+  /** two people who are not going anywhere */
+  private bout: Bout | null = null;
   private ground: Ground;
   private fields: (Float32Array | null)[][] = [];
   private stamp: number[][] = [];
@@ -45,6 +54,21 @@ export class Crowd {
   constructor(private plan: Plan, trees: Tree[], private history: History | null) {
     this.ground = new Ground(plan, trees);
     this.reset();
+    this.meet();
+  }
+
+  private meet() {
+    const at = this.history?.bout;
+    if (!at) this.bout = null;
+    else if (this.bout) this.bout.move(...at);
+    else this.bout = new Bout(...at, (...foot) => this.print(...foot));
+  }
+
+  /** every part of everyone, lowest first. `cold` puts shoes on people who would rather not wear them */
+  pose(out: number[], cold: boolean) {
+    pose(this.walkers, out);
+    this.bout?.pose(out, cold);
+    return out.length / PART;
   }
 
   /** new trees, a new path or a new past: everyone looks again */
@@ -53,6 +77,7 @@ export class Crowd {
     this.ground = new Ground(plan, trees);
     this.history = history;
     this.stamp = this.stamp.map((r) => r.map(() => -1));
+    this.meet();
   }
 
   private reset() {
@@ -136,6 +161,28 @@ export class Crowd {
     }
   }
 
+  /** a foot comes down twice in a stride, and a dog trots on two at a time (the legs are in figure.ts) */
+  private tread(w: Walker, was: number) {
+    const dog = w.kind === 3;
+    const half = ((dog ? TROT : STRIDE) * w.size) / 2;
+    const n = Math.floor(w.walked / half + 0.5);
+    if (n === Math.floor(was / half + 0.5)) return;
+    const side = n % 2 ? 1 : -1;
+    const { lawn } = this.plan;
+    const cos = Math.cos(w.a);
+    const sin = Math.sin(w.a);
+    for (const [ahead, across, long] of dog ? [[0.3, 0.09, 0.09], [-0.14, -0.09, 0.09]] : [[0.35, 0.085, 0.31]]) {
+      const x = w.x + (ahead! * cos - across! * side * sin) * w.size;
+      const y = w.y + (ahead! * sin + across! * side * cos) * w.size;
+      if (x < lawn.x || y < lawn.y || x > lawn.x + lawn.w || y > lawn.y + lawn.h) continue;
+      this.print(x, y, w.a, long! * w.size);
+    }
+  }
+
+  private print(x: number, y: number, a: number, long: number) {
+    this.prints.set([x, y, a, long], (this.printed++ % PRINTS) * 4);
+  }
+
   private someone() {
     const r = this.rnd();
     return r < 0.44 ? 0 : r < 0.76 ? 1 : 2;
@@ -150,6 +197,7 @@ export class Crowd {
   step(dt: number, week: number, rushed = false) {
     const { rnd, ground, plan, walkers } = this;
     if (!rushed) this.refresh(week);
+    for (let left = dt; this.bout && left > 1e-3; left -= 0.05) this.bout.step(Math.min(0.05, left));
     if (walkers.length < plan.crowd && rnd() < dt * plan.crowd * 0.045) this.arrive();
 
     for (const w of walkers) {
@@ -196,6 +244,7 @@ export class Crowd {
         pass(o.x, o.y, 3.8, 1.15, Math.cos(o.a - w.a), 1);
       }
       for (const l of plan.lamps) pass(l.x, l.y, 3, 0.95, 1, 1.5);
+      if (this.bout) pass(this.bout.x, this.bout.y, 5, 1.9, 1, 1.5);
       want += Math.max(-0.8, Math.min(0.8, push));
       // a body has some momentum: it eases into a turn and out of one
       const spin = Math.max(-1.5, Math.min(1.5, turnTo(w.a, want) * 2.6));
@@ -205,6 +254,7 @@ export class Crowd {
       w.y += Math.sin(w.a) * w.pace * dt;
       w.y = Math.max(0.3, Math.min(plan.h - 0.3, w.y));
       w.walked += w.pace * dt;
+      this.tread(w, w.walked - w.pace * dt);
       if (w.x < -2.3 || w.x > plan.w + 2.3) w.gone = true;
     }
     // nobody walks through anybody

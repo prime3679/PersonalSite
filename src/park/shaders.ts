@@ -40,6 +40,12 @@ in vec2 vUv; out vec4 o;
 uniform sampler2D uLight, uLeaf, uAlpha;
 void main(){ o=vec4(texture(uLight,vUv).r, texture(uLeaf,vUv).r, 0., texture(uAlpha,vUv).r); }`;
 
+/** the same for a tree with nothing on it: light on the boughs, and where they are */
+export const BOUGHS = `${HEAD}
+in vec2 vUv; out vec4 o;
+uniform sampler2D uLight, uAlpha;
+void main(){ o=vec4(texture(uLight,vUv).r, texture(uAlpha,vUv).r, 0., 1.); }`;
+
 /** tiling value noise at four scales, one per channel */
 export const NOISE = `${HEAD}${COMMON}
 in vec2 vUv; out vec4 o;
@@ -96,14 +102,28 @@ void main(){
 export const SHADE_VS = `${HEAD}${SUN}
 layout(location=0) in vec4 aBox;   // metres from the trunk
 layout(location=1) in vec4 aUv;
-layout(location=2) in vec4 aAt;    // trunk x, y, mirrored
+layout(location=2) in vec4 aAt;    // trunk x, y, mirrored, species
 uniform vec4 uStage;               // x, y, w, h in metres
-out vec2 vUv;
-void main(){ vec2 q=vec2(gl_VertexID&1, gl_VertexID>>1); vUv=aUv.xy+q*aUv.zw;
+uniform float uLeaves[5];
+out vec2 vUv; flat out float vLeaves;
+void main(){ vec2 q=vec2(gl_VertexID&1, gl_VertexID>>1); vUv=aUv.xy+q*aUv.zw; vLeaves=uLeaves[int(aAt.w)];
   vec2 p=(aAt.xy+mirrored(aBox.xy+q*aBox.zw,aAt.z)-uStage.xy)/uStage.zw; gl_Position=vec4(p.x*2.-1., 1.-p.y*2., 0,1); }`;
 export const SHADE_FS = `${HEAD}
-in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform float uGain;
-void main(){ float s=texture(uTex,vUv).r*uGain; o=vec4(s); }`;
+in vec2 vUv; flat in float vLeaves; out vec4 o; uniform sampler2D uTex, uBare;
+void main(){ o=vec4(mix(texture(uBare,vUv).r, texture(uTex,vUv).r, vLeaves)); }`;
+
+/** where feet have come down lately: a sole or a paw each, for the snow to show */
+export const PRINT_VS = `${HEAD}
+layout(location=0) in vec4 aPrint; // x, y, heading, length
+uniform vec4 uStage; uniform int uNext, uMost; out vec2 vP; flat out float vK;
+void main(){ vec2 q=(vec2(gl_VertexID&1, gl_VertexID>>1)-.5)*1.3; vP=q*2.;
+  // the oldest are blown over before they are forgotten
+  vK=smoothstep(1.,.75,float((uNext-1-gl_InstanceID+uMost)%uMost)/float(uMost));
+  q*=aPrint.w*vec2(1.,aPrint.w>.15?.42:.9); float c=cos(aPrint.z), s=sin(aPrint.z);
+  vec2 p=(aPrint.xy+vec2(q.x*c-q.y*s, q.x*s+q.y*c)-uStage.xy)/uStage.zw; gl_Position=vec4(p.x*2.-1., 1.-p.y*2., 0,1); }`;
+export const PRINT_FS = `${HEAD}
+in vec2 vP; flat in float vK; out vec4 o;
+void main(){ float r=length(vec2(vP.x, vP.y*(1.+.22*sin(vP.x*3.+.6)))); o=vec4(smoothstep(1.12,.72,r)*vK); }`;
 
 const LIGHTS = `
 uniform float uNight; uniform vec4 uLamps[24]; uniform int uLampCount;
@@ -120,7 +140,8 @@ vec3 show(vec3 c){ c=max(c,vec3(0)); c=c*(1.+c*.12)/(1.+c*.42); return pow(c, ve
 export const GROUND_FS = `${HEAD}${COMMON}${SUN}${LIGHTS}
 in vec2 vUv; out vec4 o;
 uniform vec4 uStage, uLawn; uniform vec2 uGrid; uniform float uRadius, uWeek, uTime, uTile, uMix;
-uniform sampler2D uShade, uGrass, uLitter, uNoise, uPath; uniform sampler3D uWear, uWearB;
+uniform vec4 uLook; // season.ts: how far through the year, snow, how much of the grass is growing, how wet it is
+uniform sampler2D uShade, uGrass, uLitter, uNoise, uPath, uPrints; uniform sampler3D uWear, uWearB;
 uniform vec2 uPaved; uniform float uReach; // half widths of the path that is laid and the one the grass is closing over
 uniform vec4 uTrees[16]; uniform vec4 uTurn[16]; uniform int uTreeCount;
 float box(vec2 p, vec2 h, float r){ vec2 q=abs(p)-h+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
@@ -132,12 +153,15 @@ vec3 stones(vec2 p, float cell, float some){
     vec2 d=f-c-.2-.6*k.yz; float a=k.w*3.1416; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d*vec2(1.,1.45);
     float R=.16+.26*k.y*k.z+.05; float m=smoothstep(R,R-.12,length(d)); if(m>r.x) r=vec3(m, dot(f-c-.2-.6*k.yz,-D)/R, k.w); }
   return r; }
+// the lie of the snow: turned and bent, so the grid under the noise never shows
+float swells(vec2 p){ vec2 r=mat2(.80,.60,-.60,.80)*p;
+  return (textureLod(uNoise,(r+(textureLod(uNoise,r/19.,3.).rg-.5)*6.)/29.,1.).g-.5)*2.+(textureLod(uNoise,r/9.,2.).r-.5)*.5; }
 void main(){
   vec2 p=uStage.xy+vUv*uStage.zw;
   vec4 n1=texture(uNoise,p/31.), n2=texture(uNoise,p/7.3+.4), n3=texture(uNoise,p/3.1+.17);
   vec2 sh=texture(uShade,vec2(vUv.x,1.-vUv.y)).rg;
   float shade=1.-(1.-sh.r)*(1.-sh.g*.96);
-  float season=uWeek/26.;
+  float season=uLook.x, snow=uLook.y, wet=uLook.w;
 
   vec2 c=uLawn.xy+uLawn.zw*.5;
   vec4 g=texture(uGrass,p/uTile+(n1.rg-.5)*.012);
@@ -159,8 +183,8 @@ void main(){
   float lawn=smoothstep(px*.6,-px*.6,edge);
 
   // fallen leaves gather under the tree that dropped them
-  float drift=0.; float tint=0.;
-  for(int i=0;i<uTreeCount;i++){ vec2 d=p-uTrees[i].xy; float r=length(d)/uTrees[i].z;
+  float drift=0.; float tint=0.; float well=0.;
+  for(int i=0;i<uTreeCount;i++){ vec2 d=p-uTrees[i].xy; float r=length(d)/uTrees[i].z; vec2 foot=d+.4; well=max(well,exp(-dot(foot,foot)*1.9));
     float g=exp(-r*r*.9)*uTrees[i].w; if(g>drift){ drift=g; tint=uTurn[i].x; } }
   vec4 lt=texture(uLitter,p/uTile*1.31+.2); lt.rgb/=max(lt.a,.02);
 
@@ -172,6 +196,7 @@ void main(){
     vec3 at=vec3((p+(n1.rg-.5)*vec2(.9,1.1))/uGrid, (uWeek+.5)/27.);
     // after a change the new way opens first, then the old one heals
     float w=max(texture(uWear,at).r*min(1.,2.-2.*uMix), texture(uWearB,at).r*min(1.,2.*uMix));
+    float trod=w;
     // feet do not wear evenly: the edge wanders and clumps hold out in the middle
     float rag=(n1.g-.5)*1.5+(n2.r-.5)*.7+(n2.b-.5)*.5+(n3.b-.5)*.66;
     w=clamp(w+rag*smoothstep(.04,.40,w)*(1.-.62*smoothstep(.72,1.,w)),0.,1.);
@@ -182,6 +207,9 @@ void main(){
     grass*=mix(.78,1.22,n1.r)*mix(.88,1.12,n1.b); grass=mix(grass, grass*vec3(1.13,1.03,.80), smoothstep(.45,.75,n1.g)*.42);
     grass=mix(grass, grass*vec3(.74,.93,.80), smoothstep(.52,.7,n2.r)*.38);
     float mow=sin((p.x-uLawn.x)*3.14159/1.9); grass*=1.+.055*smoothstep(-.35,.35,mow)*(1.-.65*season)*(1.-smoothstep(.1,.5,w))-.0275;
+    // asleep all winter, and it wakes in patches
+    float patchy=(n1.b+n2.g)*.5, awake=smoothstep(patchy-.32,patchy+.26,uLook.z*1.1);
+    grass=mix(mix(hex(0x8e8b5c),hex(0xa8a071),n2.r)*mix(.84,1.14,n1.r), grass, awake);
     vec3 straw=hex(0xa79a68);
     grass=mix(grass, straw*mix(.85,1.1,g.b), clamp(smoothstep(.06,.66,w)*.85+step(.93,g.b)*.25,0.,1.));
     float body=mix(g.r*1.55+.22, 1., .18);
@@ -192,13 +220,15 @@ void main(){
     soil*=(1.+(grit-.5)*.62+(fine-.5)*.44)*mix(.90,1.06,pebble);
     soil=mix(soil*vec3(.86,.84,.80), mix(soil,hex(0xc2b393),.42), smoothstep(.62,.98,w)); // packed pale down the middle
     soil=mix(soil, straw*.9, step(.90,g.b)*step(.3,g.g)*.55);
-    float bare=smoothstep(g.g*.54+.36, g.g*.54+.56, w);
+    // wet ground churns to mud sooner than dry ground wears to dust
+    float bare=smoothstep(g.g*.54+.36-.20*wet, g.g*.54+.56-.20*wet, w);
     if(bare>.01){
       vec3 a1=stones(p,.105,.16), a2=stones(p+3.7,.052,.22);
       vec3 st=a1.x>a2.x*.8?a1:a2*vec3(.8,1.,1.);
       soil*=1.-.30*smoothstep(.0,.5,max(stones(p-D*.02,.105,.16).x,0.))*(1.-a1.x);
       soil=mix(soil, mix(hex(0xc3b79f),hex(0x8c8272),st.z)*(1.+.30*clamp(st.y,-1.,1.)), st.x*.85);
     }
+    soil*=mix(vec3(1), vec3(.49,.43,.33)*mix(.86,1.12,n3.g), wet*.86*(1.-.75*uNight));
     soil=mix(soil, vec3(dot(soil,vec3(.25,.62,.13)))*vec3(1.17,1.045,.53), .9*uNight)*mix(1.,1.5,uNight); // moonlight greys dry earth, and a little warmth keeps it from reading violet beside the grass. it is the palest thing out there, and the thing to see
     col=mix(grass*body, soil, bare);
     // a trodden line sits a little lower than the lawn around it
@@ -210,6 +240,33 @@ void main(){
     float lip=smoothstep(-.10,-.015,edge)*smoothstep(.30,.62,g.b+(n3.g-.5)*.8);
     col=mix(col, soil*mix(.62,.40,step(0.,away)), lip*.75*(1.-bare));
     a=lawn;
+
+    if(snow>0.){
+      // how deep it lies here, and a step nearer the sun, which says which way it leans.
+      // it goes first where people walk, round the trunks and out in the sun
+      const float STEP=.13; vec2 q=p-D*STEP;
+      float swell=swells(p), swellQ=swells(q);
+      float crust=(n3.r-.5)*.30+(texture(uNoise,p/1.9).b-.5)*.16, crustQ=(texture(uNoise,q/3.1+.17).r-.5)*.30+(texture(uNoise,q/1.9).b-.5)*.16;
+      float trodQ=trod+texture(uWear,at-vec3(D*STEP/uGrid,0.)).r-texture(uWear,at).r;
+      // whoever clears the way round leaves a bank of it along the edge
+      float in1=-edge, in2=-(box(q-c, uLawn.zw*.5, uRadius)+cut);
+      float bank=smoothstep(-.02,.26,in1)*smoothstep(1.05,.34,in1)*(.6+.9*n2.b), bankQ=smoothstep(-.02,.26,in2)*smoothstep(1.05,.34,in2)*(.6+.9*n2.b);
+      float left=snow*1.6-.6+sh.r*.42-well*1.5*(1.-snow);
+      float deep=left+swell+crust+bank*.45-smoothstep(.24,.72,trod)*2.1, deepQ=left+swellQ+crustQ+bankQ*.45-smoothstep(.24,.72,trodQ)*2.1;
+      float high=smoothstep(0.,.5,deep)*.42+swell*.16+crust*.10-smoothstep(.02,.32,trod)*.30+bank*.34;
+      float highQ=smoothstep(0.,.5,deepQ)*.42+swellQ*.16+crustQ*.10-smoothstep(.02,.32,trodQ)*.30+bankQ*.34;
+      // each step is a small pit with a wall in shadow and a wall in the sun
+      vec2 uv=vec2(vUv.x,1.-vUv.y), to=vec2(D.x,-D.y)*.05/uStage.zw;
+      float foot=texture(uPrints,uv).r, footQ=texture(uPrints,uv-to).r;
+      float pressed=smoothstep(.015,.30,trod);
+      vec3 white=mix(vec3(.865,.915,.985), hex(0xd8cfbf), pressed*(.45+.35*n3.g));
+      white*=1.+clamp((high-highQ)*1.5,-.40,.17)+(footQ-foot)*(footQ>foot?.10:.34)*(1.-.5*pressed)-.10*foot;
+      white*=1.+(texture(uNoise,p/2.6).a-.5)*.05;
+      // what it leaves behind is wet for a while
+      float lie=smoothstep(0.,.15,deep+(g.g-.5)*.16);
+      col*=mix(1.,.76,smoothstep(-.7,-.05,deep));
+      col=mix(col,white,lie);
+    }
   }
   // the page stays swept, except right beside the grass
   drift*=edge<0.?1.:.6*smoothstep(.9,.0,edge);
@@ -230,7 +287,7 @@ void main(){
   vec3 lit=show(moonlit(col)*light+mix(moonlit(col),col,.4)*vec3(1.12,.95,1.)*lamp);
   // on the paper only the shadow is ours to draw
   float dark=mix(.36,.20,uNight)*shade*smoothstep(0.,2.2,uStage.y+uStage.w-p.y)*smoothstep(0.,1.2,p.y-uStage.y);
-  dark+=smoothstep(.03+.16*max(away,0.),.0,edge)*step(0.,edge)*(.08+.22*max(away,0.))*(1.-shade)*(1.-.6*uNight);
+  dark+=smoothstep(.03+(.16+.20*snow)*max(away,0.),.0,edge)*step(0.,edge)*(.08+(.22+.10*snow)*max(away,0.))*(1.-shade)*(1.-.6*uNight);
   vec3 shadowInk=mix(vec3(.085,.115,.135), vec3(.01,.015,.025), uNight);
   vec4 paper=vec4(shadowInk*dark, dark);
   // the pools of light on the pavement, and the stone they show
@@ -254,7 +311,7 @@ void main(){ vec2 q=vec2(gl_VertexID&1, gl_VertexID>>1); vUv=aUv.xy+q*aUv.zw; vT
   vec2 p=(m-uStage.xy)/uStage.zw; gl_Position=vec4(p.x*2.-1., 1.-p.y*2., 0,1); }`;
 export const TREE_FS = `${HEAD}${COMMON}${SUN}${LIGHTS}
 in vec2 vUv, vAt, vIn; flat in vec4 vTree, vBounds; out vec4 o;
-uniform sampler2D uAtlas, uNoise; uniform float uWeek, uTime; uniform vec2 uSheet; // atlas size in metres
+uniform sampler2D uAtlas, uBare, uNoise; uniform float uTime, uLeaves[5]; uniform vec4 uLook; uniform vec2 uSheet; // atlas size in metres
 // spring, summer, turning, turned, and the odd one out
 vec3 leafColour(int s, float t, float turned, float id, float bough){
   vec3 a,b,c,d,e;
@@ -268,20 +325,26 @@ vec3 leafColour(int s, float t, float turned, float id, float bough){
   k=mix(k,c,smoothstep(0.,.5,turned)); k=mix(k,d,smoothstep(.45,1.,turned));
   return mix(k,e,smoothstep(.50,.74,bough+(abs(fract(id*2.65)*2.-1.)-.5)*.35)*.75*smoothstep(.2,.8,turned));
 }
+vec3 bark(int s){ return s==0?hex(0xa39a84):s==1?hex(0x7b7065):s==2?hex(0x695b4f):s==3?hex(0x74544a):hex(0x887c6b); }
 void main(){
   float gust=texture(uNoise, vAt/38.-vec2(uTime*.021,uTime*.013)).g;
   vec2 sway=vec2(sin(uTime*1.3+vAt.x*1.7+vAt.y*.9+vTree.z*20.), cos(uTime*1.1+vAt.y*1.9-vAt.x*.7+vTree.z*11.))*.020*gust;
   vec2 uv=clamp(vUv+sway/uSheet, vBounds.xy, vBounds.zw);
-  vec4 s=texture(uAtlas,uv); if(s.a<.004) discard;
-  float L=s.r*s.r*.64, id=s.g; // undoes LIGHT_TOP in scripts/park/pack.py
-  float t=uWeek/26.;
+  vec4 s=texture(uAtlas,uv); int kind=int(vTree.x);
+  // leaves come and go one at a time, and there is a tree under them
+  float out_=uLeaves[kind]; s.a*=out_>=1.?1.:smoothstep(s.g*.84,s.g*.84+.16,out_);
+  vec2 b=vec2(0); float limb=0.;
+  if(out_<1.){ vec2 at=clamp(vUv+sway*.3/uSheet, vBounds.xy, vBounds.zw); b=texture(uBare,at).rg; limb=textureLod(uBare,at,3.).g; }
+  if(s.a+b.g<.004) discard;
+  float L=s.r*s.r*.64*mix(1.5,1.,out_), id=s.g; // undoes LIGHT_TOP in scripts/park/pack.py
+  float t=uLook.x;
   vec2 inTree=vAt/6.5+vTree.z*3.7;
   float bough=texture(uNoise,inTree).b, patch_=texture(uNoise,inTree*.6+.3).g;
   // a tree turns from its sunny top and outside in, bough by bough
   float far=length(vIn), sunny=dot(vIn,-D);
   float prog=(t-.58-vTree.y*.13)/.36+(far-.62)*.42+sunny*.26-(patch_-.5)*.7-(bough-.5)*.5;
   float turned=smoothstep(id*.34-.02, id*.34+.62, prog)*.97;
-  vec3 alb=leafColour(int(vTree.x), t, turned, id, bough);
+  vec3 alb=leafColour(kind, t, turned, id, bough);
   alb*=mix(.78,1.20,id)*mix(.88,1.10,bough);
   L*=1.+.16*(gust-.45)*sin(uTime*2.3+id*19.)*smoothstep(.10,.3,L);
   // dim light is sky, bright light is sun, and thin leaves glow
@@ -292,6 +355,15 @@ void main(){
   // lamps reach a crown from below: its near edges and gaps glow
   c+=alb*lamplight(vAt,7.)*.34*(1.-.6*lit)*uNight;
   o=vec4(show(c*1.12),1.)*s.a;
+  if(b.g*(1.-s.a)>.002){
+    // the render's bark is dark already: this puts back the light that fell on it
+    float B=b.r*b.r*1.5; vec3 falls=mix(skylight()*2.1, sunlight()*1.15, smoothstep(.05,.34,B));
+    vec3 k=moonlit(bark(kind))*mix(.85,1.15,bough)*B*falls;
+    // snow lies along the tops of the big limbs
+    k=mix(k, vec3(.86,.91,.98)*mix(skylight()*.9, sunlight()*.62, smoothstep(.02,.22,B)), uLook.y*smoothstep(.50,.86,limb)*smoothstep(.36,.58,patch_*.5+bough*.5)*.85);
+    k+=bark(kind)*lamplight(vAt,7.)*.30*uNight;
+    o+=vec4(show(k),1.)*b.g*(1.-s.a);
+  }
 }`;
 
 // People. Each part is a rounded cone from A to B; see figure.ts. Seen from

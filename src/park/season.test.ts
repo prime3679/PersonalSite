@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bareWithin, dayOf, look } from './season';
+import { dayOf, look, WHITE } from './season';
 
 const JAN_1 = 0;
 const JUL_2 = 182;
@@ -30,7 +30,7 @@ describe('the year on the lawn', () => {
   it('never jumps from one day to the next, new year included', () => {
     for (const d of days) {
       const [a, b] = [look(d), look(d + 1)];
-      for (const k of ['snow', 'green', 'fallen'] as const) {
+      for (const k of ['snow', 'wet', 'green', 'fallen'] as const) {
         // what has been raked up or snowed under is nobody's to notice
         if (k === 'fallen' && a.snow === 1) continue;
         expect(Math.abs(a[k] - b[k]), `${k}, day ${d}`).toBeLessThan(0.12);
@@ -41,8 +41,8 @@ describe('the year on the lawn', () => {
 
   it('gives every number between nothing and all, on any day and any number of years on', () => {
     for (const d of [-400, -1, 0, 364, 365, 900]) {
-      const { year, leaves, snow, green, fallen } = look(d);
-      for (const v of [year / 1.1, snow, green, fallen, ...leaves]) {
+      const { year, leaves, snow, wet, green, fallen } = look(d);
+      for (const v of [year / 1.1, snow, wet, green, fallen, ...leaves]) {
         expect(v).toBeGreaterThanOrEqual(0);
         expect(v).toBeLessThanOrEqual(1);
       }
@@ -57,11 +57,11 @@ describe('the year on the lawn', () => {
     expect(dayOf(new Date(2027, 11, 31, 12))).toBe(364);
   });
 
-  it('only asks for the bare trees when there is a bare tree to see', () => {
-    expect(bareWithin(JAN_1, 26)).toBe(true);
-    expect(bareWithin(JUL_2, 26)).toBe(true);
-    // from late may there are six months of leaves and then some of them fall
-    expect(bareWithin(143, 21)).toBe(false);
+  it('says which days are white, so the page can lay snow down before the script arrives', () => {
+    const [first, last] = WHITE;
+    for (const d of days) expect(look(d).snow > 0.5, `day ${d}`).toBe(d >= first || d <= last);
+    expect(first).toBeGreaterThan(334);
+    expect(last).toBeLessThan(80);
   });
 
   it('is told to nobody who decides where people walk', () => {

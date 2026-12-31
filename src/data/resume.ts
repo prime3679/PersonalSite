@@ -21,7 +21,7 @@ export const jobs: readonly Job[] = [
     dates: 'December 2025 to present',
     titles: ['Director of Product Management, Emerging Technology'],
     points: [
-      'Lead product for internal AI tools, working on what makes adoption stick after the first rollout.',
+      'Working on what makes enterprise AI adoption stick after the first rollout.',
     ],
   },
   {
@@ -31,8 +31,8 @@ export const jobs: readonly Job[] = [
     titles: ['Senior Director of Product Management'],
     points: [
       'Led product for partner experiences on the web and in the apps, including SiriusXM partnerships with Apple, Google, Tesla, ESPN, and Fox. Partnerships added 100,000 net new subscriptions.',
-      'Rebuilt partner acquisition journeys for the SiriusXM app relaunched in December 2023, for a 20% gain in acquisition efficiency.',
-      'Designed and launched a community content experience with partners including Audible, built to lift retention and engagement.',
+      'Rebuilt partner acquisition journeys for the relaunched SiriusXM app, for a 20% gain in acquisition efficiency.',
+      'Designed and launched a community content experience with partners including Audible.',
       'Recruited and led product and design talent across growth, platform, and content.',
     ],
   },
@@ -42,8 +42,8 @@ export const jobs: readonly Job[] = [
     dates: 'May 2021 to October 2023',
     titles: ['Director of Product Management'],
     points: [
-      'Ran a new live sports product for North America and Europe as its general manager, from vision and strategy to executive approval for full development.',
-      'Led two betas of what became the EA Sports App, including a three-month closed beta with 3,000 people.',
+      'Led a new live sports app for North America and Europe from zero, in a general manager role, from vision and strategy to executive approval for full development.',
+      'Took it through two betas, including a three-month closed beta with 3,000 people. It became the EA Sports App.',
       'Hired the heads of engineering and design and built the team.',
     ],
   },
@@ -62,10 +62,10 @@ export const jobs: readonly Job[] = [
     dates: 'December 2016 to June 2020',
     titles: ['Senior Product Manager, from April 2019', 'Product Manager, ESPN and Disney direct-to-consumer'],
     points: [
-      'Product lead for the first Disney+ partner program: discovery, feature definition, billing, and commercial terms, leading a global cross-functional group of 40. It launched with more than 2 million subscribers and partners including Sky, O2, Telecom Italia, Movistar, and Deutsche Telekom.',
+      'Product lead for the Disney+ partner program from zero to launch: discovery, feature definition, billing, and commercial terms, leading a global cross-functional group of 40. The partner platform launched with more than 2 million subscribers and partners including Sky, O2, Telecom Italia, Movistar, and Deutsche Telekom.',
       'Built the commerce flow for ESPN+ inside the Disney Bundle.',
       'Helped teams launch and localize content, payments, and app copy in more than 60 markets.',
-      'First product hire for Disney’s advertising businesses. Defined and scaled their CRM and ad technology platform.',
+      'From 2016, first product hire for Disney’s linear and digital advertising businesses. Defined and scaled their CRM and ad technology platform.',
     ],
   },
 ];

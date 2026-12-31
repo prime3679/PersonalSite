@@ -4,6 +4,7 @@ import { planted, type Path, type Plan, type Tree } from './layout';
 import { across, fromLawn, measuredPark, meet, parkLink, parts, place, read, readPark, steady, toLawn, tuck, write } from './path';
 import { Pace } from './pace';
 import { Scene, type ImageSource, type Sheets, type View } from './scene';
+import { dayOf, look } from './season';
 import { inTheWay, onPath, room, share, WEEKS, worn, type History } from './sim';
 import SimWorker from './sim.worker?worker';
 
@@ -16,10 +17,15 @@ const MOST_TREES = 5;
 const SPARE = 6; // frames drawn after everything has stopped
 const PIXELS = 6.5e6;
 
-async function sheet(name: string): Promise<ImageSource> {
+const SHEETS = {
+  leafy: { light: 'light', alpha: 'alpha', leaves: 'leaves', shade: 'shade' },
+  bare: { light: 'bare', alpha: 'bare-alpha', shade: 'bare-shade' },
+};
+
+async function sheet(name: string, priority: RequestPriority): Promise<ImageSource> {
   // avif, or webp where that will not decode
   for (const url of [`/park/${name}.avif`, `/park/${name}.webp`]) {
-    const got = await fetch(url).catch(() => null);
+    const got = await fetch(url, { priority }).catch(() => null);
     if (!got?.ok) continue;
     const blob = await got.blob();
     try {
@@ -58,7 +64,7 @@ export async function mountPark(root: HTMLElement) {
   const note = root.querySelector<HTMLElement>('[data-note]')!;
   const told = root.querySelector<HTMLElement>('[data-told]')!;
   const use = root.querySelector<SVGPathElement>('[data-use]')!;
-  const opening = note.textContent!;
+  const opening = `it starts today. ${note.textContent}`;
   const view_ = canvas.getAttribute('aria-label')!;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -67,8 +73,22 @@ export async function mountPark(root: HTMLElement) {
   if (!probe) return root.setAttribute('data-park', 'still');
   probe.getExtension('WEBGL_lose_context')?.loseContext();
 
-  const sheets = await Promise.all(['light', 'alpha', 'leaves', 'shade'].map(async (name) => [name, await sheet(name)] as const));
-  const scene = new Scene(canvas, Object.fromEntries(sheets) as unknown as Sheets);
+  // launch is today, wherever the visitor is, and the year on the lawn goes on from there
+  let today = dayOf(new Date());
+  const on = (w: number) => look(today + w * 7);
+  let scene!: Scene;
+  const dress = async (kind: keyof Sheets, priority: RequestPriority) => {
+    const names = Object.entries(SHEETS[kind]);
+    const sheets = await Promise.all(names.map(async ([part, name]) => [part, await sheet(name, priority)] as const));
+    scene ??= new Scene(canvas);
+    scene.dress(kind, Object.fromEntries(sheets) as Sheets[typeof kind]);
+  };
+  // the trees as they are on the day it opens. the other set can follow
+  const opens = on(still.matches ? WEEKS : 0);
+  const [first, later] = opens.leaves.some((v) => v > 0) ? ['leafy', 'bare'] as const : ['bare', 'leafy'] as const;
+  await dress(first, 'auto');
+  const both = !scene.ready(opens); // some in leaf and some not
+  if (both) await dress(later, 'auto');
 
   // ---- state
   let plan!: Plan;
@@ -112,7 +132,7 @@ export async function mountPark(root: HTMLElement) {
       done(id === asked ? e.data.history : null);
     };
     worker.addEventListener('message', hear);
-    worker.postMessage({ id, plan, trees: all() });
+    worker.postMessage({ id, plan, trees: all(), bout: history?.bout });
   });
 
   const measure = () => {
@@ -235,9 +255,13 @@ export async function mountPark(root: HTMLElement) {
     walked.toggleAttribute('data-suggested', shown && !!drawn && !theirs && w === WEEKS && of(w, 'path') < 50);
     if (ready) return say(short ? 'too short. go right across.' : anchor ? 'now the other end.' : 'draw a line across the lawn.');
     if (!drawn) {
-      if (w < 3 || !history) return say(opening);
+      if (w < 3) return say(opening);
+      if (!history) return;
+      const { snow } = on(w);
+      if (w < 9 && snow > 0.95) return say('people cross, the snow packs down, others follow.');
+      if (w >= 9 && own.length) return say(`${of(w, 'grass')}% cut across anyway. where would you put a path?`);
+      if (w < 16 && snow > 0.05 && on(w + 1).snow < snow) return say('the snow goes first where people walk.');
       if (w < 9) return say('people cross, the grass wears, others follow.');
-      if (own.length) return say(`${of(w, 'grass')}% cut across anyway. where would you put a path?`);
       if (w < 16) return say(`${of(w, 'grass')}% cut across the grass.`);
       // what they need to know to answer it, for anyone who came in at the end
       return say('most go corner to corner. where would you put a path?');
@@ -400,7 +424,8 @@ export async function mountPark(root: HTMLElement) {
       for (let left = dt; left > 1e-3; left -= 0.05) crowd?.step(Math.min(0.05, left), week);
       if (season && watched && !ready && !stroke) {
         if (hold > 0) hold -= dt;
-        else if (!waiting) aim = Math.min(WEEKS, aim + (dt * WEEKS) / (drawn ? HURRY : SECONDS));
+        // and not before the trees have what they need for it
+        else if (!waiting && scene.ready(on(Math.min(WEEKS, aim + 1)))) aim = Math.min(WEEKS, aim + (dt * WEEKS) / (drawn ? HURRY : SECONDS));
         range.value = String(Math.round(aim));
         label();
         if (aim >= WEEKS) season = false;
@@ -425,7 +450,7 @@ export async function mountPark(root: HTMLElement) {
       measure();
       scene.arrange(plan, view);
     }
-    scene.draw(week, clock, crowd);
+    scene.draw(week, clock, crowd, on(week));
 
     // a few more once it is still: safari can drop a frame drawn just as the canvas
     // appears, and with nothing moving that frame was the only one
@@ -686,6 +711,7 @@ export async function mountPark(root: HTMLElement) {
   scene.night = dark.matches ? 1 : 0;
   await rebuild();
   follow();
+  if (!both) await dress(later, 'low').then(wake);
 
   if (import.meta.env.DEV) {
     Object.assign(window, {
@@ -695,13 +721,13 @@ export async function mountPark(root: HTMLElement) {
         get plan() { return plan; },
         get history() { return history; },
         /** draw one exact moment: for looking closely */
-        shot(w: number, t: number, steps = 0) {
-          visible = false; running = false; season = false;
+        shot(w: number, t: number, steps = 0, day = today) {
+          visible = false; running = false; season = false; today = day;
           cancelAnimationFrame(frame); frame = 0;
           aim = week = w; clock = t; range.value = String(w); label();
           crowd?.refresh(w, true);
           for (let i = 0; i < steps; i++) crowd?.step(1 / 30, w);
-          scene.draw(w, t, crowd);
+          scene.draw(w, t, crowd, on(w));
           return crowd?.walkers.length;
         },
       },

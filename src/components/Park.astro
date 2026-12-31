@@ -2,6 +2,8 @@
 // the lawn on the homepage. the page is the pavement, so the canvas draws
 // grass, trees, people and their shadows, and leaves the rest transparent.
 // without webgl or script the same moment is a still image.
+import { WHITE } from '../park/season';
+
 const narrow = { width: 780, height: 1386 };
 const wide = { width: 1800, height: 1001 };
 const stills = [
@@ -12,7 +14,7 @@ const stills = [
 ];
 ---
 
-<figure class="park" data-park="wait">
+<figure id="lawn" class="park" data-park="wait">
   <div class="park__cue">
     <p><button class="park__link" type="button" data-invite>draw your path</button>. see who follows.</p>
     <p>drag or tap both ends.</p>
@@ -24,12 +26,12 @@ const stills = [
       )))}
       <img src="/park/still.webp" alt="A lawn seen from directly above, with a path worn into the grass from corner to corner." loading="lazy" decoding="async" width="1800" height="1001" />
     </picture>
-    <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above. Over six months, people crossing it wear a path into the grass from corner to corner."></canvas>
+    <canvas class="park__canvas" role="img" aria-label="A lawn seen from directly above, starting today and running six months on. People crossing it wear a path from corner to corner. Out of their way, two people are sparring."></canvas>
     <!-- a slider in two directions: a screen reader gives those the arrow keys, and keeps them from a button -->
     <button type="button" role="slider" class="park__pen" data-pen aria-label="one end of the path. arrow keys move it, enter puts it down." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden></button>
   </div>
   <figcaption class="park__bar">
-    <p class="park__answer" data-note>most people here are going corner to corner.</p>
+    <p class="park__answer" data-note>most people go corner to corner.</p>
     <p class="park__credit"><span class="label">a simulation</span> after <a href="https://arxiv.org/abs/cond-mat/9805158" target="_blank" rel="noopener noreferrer">Helbing, Keltsch and Molnár, 1997</a></p>
     <p class="sr-only" role="status" data-told></p>
     <div class="park__controls">
@@ -54,8 +56,13 @@ const stills = [
   </figcaption>
 </figure>
 
-<!-- if the script below never arrives there is nobody to say so, and the lawn would wait for good -->
-<script is:inline>
+<!-- the ground is there before the lawn is: snow, if today is a day for it.
+     and if the script below never arrives there is nobody to say so, and the lawn would wait for good -->
+<script is:inline define:vars={{ from: WHITE[0], to: WHITE[1] }}>
+  const day = new Date();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) day.setDate(day.getDate() + 182);
+  const n = (Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) - Date.UTC(day.getFullYear(), 0, 1)) / 864e5;
+  if (n >= from || n <= to) document.querySelector('[data-park]').setAttribute('data-snow', '');
   addEventListener('error', (e) => {
     if (e.target.type === 'module') document.querySelector('[data-park]').setAttribute('data-park', 'still');
   }, true);
@@ -115,6 +122,7 @@ const stills = [
     border-radius: 12px;
     background: var(--lawn);
   }
+  [data-snow] .park__stage::before { background: var(--snow); }
   [data-painted] .park__stage::before { visibility: hidden; }
   .park__still { display: none; }
   .park__still img { display: block; width: 100%; height: auto; }

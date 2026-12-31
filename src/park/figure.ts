@@ -10,8 +10,8 @@ import type { Walker } from './crowd';
 export const PART = 20;
 const enum Of { Cloth, Hair, Fur, Metal, Back }
 
-type RGB = readonly [number, number, number];
-const linear = (hex: string): RGB => {
+export type RGB = readonly [number, number, number];
+export const linear = (hex: string): RGB => {
   const c = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
   return [c[0]!, c[1]!, c[2]!];
 };
@@ -28,14 +28,14 @@ const SCARF = set('#b9432f', '#d9b44a', '#e3ddd0', '#3f6577', '#6f7f56', '#2c2e3
 const CAPS = set('#23303f', '#d8d3c6', '#7a2f2a', '#3d4b3a', '#24262a');
 const IRON = linear('#3b4442');
 const pick = (list: RGB[], r: number) => list[Math.floor((((r % 1) + 1) % 1) * list.length)]!;
-const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+export const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
 const { sin, cos, max, min, PI } = Math;
 /** metres in a full cycle of both legs */
 export const STRIDE = 1.34;
 export const TROT = 0.68;
 
-class Pen {
+export class Pen {
   private c = 1;
   private s = 0;
   private x = 0;
@@ -43,7 +43,7 @@ class Pen {
   private k = 1;
   private occluders: number[] = [];
   constructor(readonly out: number[]) {}
-  stand(w: Walker) {
+  stand(w: Pick<Walker, 'x' | 'y' | 'a' | 'size'>) {
     this.c = cos(w.a);
     this.s = sin(w.a);
     this.x = w.x;

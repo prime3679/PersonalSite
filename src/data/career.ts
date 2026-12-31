@@ -25,9 +25,12 @@ export const currentRole: Role = {
   id: 'salesforce',
   company: 'Salesforce',
   title: 'director of product management, emerging technology',
-  years: 'since 2025',
+  years: 'since December 2025',
   summary: 'working on what makes AI adoption stick after the first rollout.',
-  still: { text: 'that’s the whole job.' },
+  still: {
+    text: 'i can’t publish numbers from a job i’m still in. ask me what i’ve learned.',
+    link: { words: 'ask me what i’ve learned', href: '/contact/#salesforce' },
+  },
 };
 
 export const pastRoles: readonly Role[] = [
@@ -38,7 +41,7 @@ export const pastRoles: readonly Role[] = [
     years: '2023 to 2025',
     summary: 'grew subscribers through partnerships with Apple, Google, Tesla, ESPN, and Fox.',
     still: {
-      text: 'yes. there’s still a free month waiting in your Tesla.',
+      text: 'yes. there’s a free month waiting in your Tesla.',
       link: { words: 'a free month waiting in your Tesla', href: 'https://www.siriusxm.com/tesla' },
     },
   },
@@ -47,10 +50,10 @@ export const pastRoles: readonly Role[] = [
     company: 'EA Sports',
     title: 'director of product management',
     years: '2021 to 2023',
-    summary: 'led two betas of what became the EA Sports App.',
+    summary: 'took a new live sports app from zero through two betas. it became the EA Sports App.',
     still: {
       // the store page says "limited territory launch" and "updated on Dec 14, 2026"
-      text: 'yes, in a limited launch. the app was updated in december 2026.',
+      text: 'yes. the app is in a limited launch, last updated in December 2026.',
       link: { words: 'the app', href: 'https://play.google.com/store/apps/details?id=com.ea.gp.brooklyn' },
     },
   },
@@ -60,16 +63,19 @@ export const pastRoles: readonly Role[] = [
     title: 'senior product manager',
     years: '2020 to 2021',
     summary: 'led an ML deduplication product for document processing. it cut the time for a U.S. government fund distribution process by up to 50%.',
-    still: { text: 'i can’t see it from here. government projects don’t come with a link.' },
+    still: {
+      text: 'i can’t tell from here. government projects don’t come with a link, but you can ask me.',
+      link: { words: 'ask me', href: '/contact/#hyperscience' },
+    },
   },
   {
     id: 'disney-plus',
     company: 'Disney/ESPN',
     title: 'product manager, then senior product manager',
     years: '2016 to 2020',
-    summary: 'helped teams launch and localize content, payments, and app copy in 60+ markets.',
+    summary: 'product lead for the Disney+ partner program, from zero to launch with Sky, O2, Telecom Italia, Movistar, and Deutsche Telekom.',
     still: {
-      text: 'yes. Deutsche Telekom was a Disney+ launch partner in 2020. in december 2026 they signed on for several more years.',
+      text: 'yes. in December 2026, Deutsche Telekom signed on for several more years.',
       link: {
         words: 'signed on for several more years',
         href: 'https://www.telekom.com/de/newsroom/aktuelles/medieninformationen/2026/12/magentatv-und-disney-setzen-ihre-langjaehrige-erfolgreiche-vertriebspartnerschaft-in-deutschland-fort',

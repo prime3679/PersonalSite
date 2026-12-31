@@ -68,5 +68,7 @@ for name, t in atlas['trees'].items():
 
 u8 = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
 tmp = f'{raw}/pack'; os.makedirs(tmp, exist_ok=True)
-for n, a in (('bare', L), ('bare-alpha', A), ('bare-shade', S)): Image.fromarray(u8(a)).save(f'{tmp}/{n}.png')
+Image.fromarray(u8(A)).save(f'{tmp}/bare-alpha.png'); Image.fromarray(u8(S)).save(f'{tmp}/bare-shade.png')
+# light barely changes along a bough, so half the size loses nothing
+Image.fromarray(u8(L)).resize((W // 2, H // 2), Image.BOX).save(f'{tmp}/bare.png')
 print(W, H, sw, sh, 'light up to', round(float((L * (A > .5)).max()), 2))

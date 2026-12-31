@@ -24,7 +24,7 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 const lab = [
   { name: 'meeting-cost', title: 'Meeting price tag', hint: 'watch the cost climb', href: '/lab/meeting-cost/' },
-  { name: 'fork', title: 'Fork', hint: 'compare three futures', href: '/lab/fork/' },
+  { name: 'fork', title: 'Fork', hint: 'one hard decision, three futures', href: '/lab/fork/' },
   { name: 'ink-field', title: 'Ink field', hint: 'pour ink and make a print', href: '/lab/ink-field/' },
 ];
 
@@ -45,7 +45,7 @@ const footerLinks = [
 ---
 
 <Base
-  description="Adrian Lumley is a product director in New York City working on enterprise AI adoption. What he launched, whether people still use it, and what he writes and builds."
+  description="Adrian Lumley is a product director in New York City working on enterprise AI adoption. What he launched, whether it is still live, and what he writes and builds."
   ogImage="/og/home.png"
   chrome={false}
   mainClass="home"
@@ -60,8 +60,8 @@ const footerLinks = [
       <dd>{pastRoles.map((role, index) => <><span class="home__whole">{role.company}{index < pastRoles.length - 1 ? ',' : '.'}</span>{' '}</>)}</dd>
     </dl>
 
-    <nav class="home__cuts" aria-label="cut across">
-      <p class="label" aria-hidden="true">cut across</p>
+    <nav class="home__cuts" aria-label="shortcuts">
+      <p class="label" aria-hidden="true">shortcuts</p>
       <ul>{cuts.map((cut) => <li><a href={cut.href}>{cut.label}</a></li>)}</ul>
     </nav>
 
@@ -102,6 +102,7 @@ const footerLinks = [
     <section class="home__off" aria-labelledby="off-h">
       <h2 id="off-h" class="label">off the clock</h2>
       <p class="title">Muay Thai and jiu-jitsu. still getting hit. still showing up.</p>
+      <p><a href="#lawn">that’s me up on the lawn</a>, in the red gloves.</p>
     </section>
 
     <section class="home__notes" aria-labelledby="notes-h">
@@ -154,12 +155,12 @@ const footerLinks = [
   .home__writing div { margin-top: var(--s2); }
   .home__lab li { display: grid; grid-template-columns: 40% minmax(0, 1fr); gap: var(--s4); align-items: start; }
   .home__lab :global(.shot) { margin: 0; }
-  .home__off .title, .home__notes > p { margin-top: var(--s3); max-width: 30rem; }
+  .home__off > p, .home__notes > p { margin-top: var(--s3); max-width: 30rem; }
 
   /* every link keeps a 44px tap target without changing the row rhythm: the
      padding is paid back with a matching negative margin. */
   .home__lede a { padding-block: .5rem; }
-  .home__cuts a, .home__writing a, .home__lab h2 a, .home__lab h3 a, .home__links a {
+  .home__cuts a, .home__writing a, .home__lab h2 a, .home__lab h3 a, .home__off a, .home__links a {
     display: inline-block;
     min-width: 44px;
     padding: .75rem .3rem;

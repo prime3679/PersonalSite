@@ -1,12 +1,12 @@
 // Draws the park. Knows nothing about the page around it.
 import atlas from './atlas.json';
-import type { Crowd } from './crowd';
-import { fixtures, pose } from './figure';
+import { PRINTS, type Crowd } from './crowd';
+import { fixtures } from './figure';
 import { PAVED, speciesOf, type Path, type Plan, type Species, type Tree } from './layout';
+import { KINDS, type Look } from './season';
 import { distance, type History } from './sim';
 import * as S from './shaders';
 
-const SPECIES: Species[] = ['plane', 'maple', 'locust', 'cherry', 'ginkgo'];
 /** how freely each kind litters the ground by the end */
 const SHED: Record<Species, number> = { plane: 0.42, maple: 0.62, locust: 0.66, cherry: 0.5, ginkgo: 0.78 };
 const GOLD: Record<Species, number> = { plane: 0.1, maple: 0.15, locust: 0.8, cherry: 0, ginkgo: 1 };
@@ -17,7 +17,11 @@ const SHEET = atlas.sheet as [number, number];
 const FINE = 0.2;
 const REACH = 1.7;
 
-export interface Sheets { light: ImageSource; alpha: ImageSource; leaves: ImageSource; shade: ImageSource }
+/** the same trees with their leaves on, and without */
+export interface Sheets {
+  leafy: Record<'light' | 'alpha' | 'leaves' | 'shade', ImageSource>;
+  bare: Record<'light' | 'alpha' | 'shade', ImageSource>;
+}
 export type ImageSource = ImageBitmap | HTMLImageElement;
 
 export interface View {
@@ -36,7 +40,10 @@ export class Scene {
   private shades!: WebGLVertexArrayObject;
   private bodies!: WebGLVertexArrayObject;
   private posts!: WebGLVertexArrayObject;
+  private prints!: WebGLVertexArrayObject;
   private postParts = 0;
+  private dressed = { leafy: false, bare: false };
+  private snowed = '';
   private buf: Record<string, WebGLBuffer> = {};
   private empty!: WebGLVertexArrayObject;
   private view!: View;
@@ -53,15 +60,17 @@ export class Scene {
   /** fallen leaves: none when a tree is being drawn on its own */
   litter = 1;
 
-  constructor(readonly canvas: HTMLCanvasElement, sheets: Sheets) {
+  constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
     if (!gl) throw new Error('no webgl2');
     this.gl = gl;
     this.program('merge', S.FILL, S.MERGE);
+    this.program('boughs', S.FILL, S.BOUGHS);
     this.program('noise', S.FILL, S.NOISE);
     this.program('blade', S.BLADE_VS, S.BLADE_FS);
     this.program('litter', S.LITTER_VS, S.LITTER_FS);
     this.program('shade', S.SHADE_VS, S.SHADE_FS);
+    this.program('print', S.PRINT_VS, S.PRINT_FS);
     this.program('ground', S.FULL, S.GROUND_FS);
     this.program('tree', S.TREE_VS, S.TREE_FS);
     this.program('cast', S.CAST_VS, S.CAST_FS);
@@ -69,11 +78,12 @@ export class Scene {
     this.empty = gl.createVertexArray()!;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    this.load(sheets);
+    this.sow();
     this.crowns = this.layout('crowns', [4, 4, 4, 4]);
     this.shades = this.layout('shades', [4, 4, 4]);
     this.bodies = this.layout('bodies', [4, 4, 4, 4, 4]);
     this.posts = this.layout('posts', [4, 4, 4, 4, 4]);
+    this.prints = this.layout('prints', [4]);
   }
 
   // ---- plumbing
@@ -164,35 +174,53 @@ export class Scene {
 
   // ---- textures made once
 
-  private load(sheets: Sheets) {
+  private paint(name: string, w: number, h: number, wrap: number, draw: () => void) {
     const { gl } = this;
-    for (const k of ['light', 'leaves', 'alpha'] as const) {
-      this.texture(k, gl.CLAMP_TO_EDGE, gl.LINEAR);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheets[k]);
-    }
-    this.texture('shadeSheet', gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheets.shade);
-    gl.generateMipmap(gl.TEXTURE_2D);
-
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.empty);
-    const paint = (name: string, w: number, h: number, wrap: number, draw: () => void) => {
-      this.texture(name, wrap, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h);
-      this.target(name);
-      gl.viewport(0, 0, w, h);
-      draw();
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.tex[name]!);
-      gl.generateMipmap(gl.TEXTURE_2D);
-    };
-    const [cw, ch] = SHEET;
-    paint('crownSheet', cw, ch, gl.CLAMP_TO_EDGE, () => {
-      this.bind(this.use('merge'), { uLight: ['light'], uLeaf: ['leaves'], uAlpha: ['alpha'] });
+    this.texture(name, wrap, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h);
+    this.target(name);
+    gl.viewport(0, 0, w, h);
+    draw();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex[name]!);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+  }
+
+  /** the trees come in two sets, and most days only one of them is needed to begin with */
+  dress<K extends keyof Sheets>(kind: K, sheets: Sheets[K]) {
+    const { gl } = this;
+    const { shade, ...grey } = sheets as Record<string, ImageSource>;
+    for (const [k, source] of Object.entries(grey)) {
+      this.texture(k, gl.CLAMP_TO_EDGE, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
+    }
+    this.texture(kind === 'leafy' ? 'leafShade' : 'boughShade', gl.CLAMP_TO_EDGE, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, shade!);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    const [prog, name] = kind === 'leafy' ? ['merge', 'crownSheet'] : ['boughs', 'boughSheet'];
+    this.paint(name!, ...SHEET, gl.CLAMP_TO_EDGE, () => {
+      this.bind(this.use(prog!), { uLight: ['light'], uLeaf: ['leaves'], uAlpha: ['alpha'] });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
-    for (const k of ['light', 'leaves', 'alpha']) { gl.deleteTexture(this.tex[k]!); delete this.tex[k]; }
-    paint('noise', 512, 512, gl.REPEAT, () => { this.use('noise'); gl.drawArrays(gl.TRIANGLES, 0, 3); });
+    for (const k of Object.keys(grey)) { gl.deleteTexture(this.tex[k]!); delete this.tex[k]; }
+    this.dressed[kind] = true;
+  }
+
+  /** whether the trees can be drawn as they are on that day */
+  ready = ({ leaves }: Look) => leaves.every((v) => (v <= 0 || this.dressed.leafy) && (v >= 1 || this.dressed.bare));
+
+  private sow() {
+    const { gl } = this;
+    // stands in for whatever has not come yet
+    for (const name of ['crownSheet', 'boughSheet', 'leafShade', 'boughShade', 'prints']) {
+      this.texture(name, gl.CLAMP_TO_EDGE, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
+    this.paint('noise', 512, 512, gl.REPEAT, () => { this.use('noise'); gl.drawArrays(gl.TRIANGLES, 0, 3); });
     const scatter = (prog: string, n: number) => {
       const u = this.use(prog);
       this.bind(u, { uNoise: ['noise'] });
@@ -202,18 +230,16 @@ export class Scene {
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       }
     };
-    paint('grass', TILE, TILE, gl.REPEAT, () => {
+    this.paint('grass', TILE, TILE, gl.REPEAT, () => {
       gl.clearColor(0.3, 0.5, 0.5, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       scatter('blade', 230000);
     });
-    paint('litter', TILE, TILE, gl.REPEAT, () => {
+    this.paint('litter', TILE, TILE, gl.REPEAT, () => {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       scatter('litter', 11000);
     });
-    gl.disable(gl.BLEND);
-    gl.bindVertexArray(null);
   }
 
   // ---- what stands where
@@ -250,8 +276,9 @@ export class Scene {
       const k = t.k * (t.grown ?? 1);
       const box = (b: number[]) => b.map((v) => v * k);
       const at = [t.x, t.y, t.flip ? 1 : 0, m.R * k];
-      crowns.push(...box(m.crown), ...m.uv, SPECIES.indexOf(speciesOf(t)), t.turn, (t.x * 0.37 + t.y * 0.71) % 1, 1, ...at);
-      shades.push(...box(m.shade), ...m.shadeUv, ...at);
+      const kind = KINDS.indexOf(speciesOf(t));
+      crowns.push(...box(m.crown), ...m.uv, kind, t.turn, (t.x * 0.37 + t.y * 0.71) % 1, 1, ...at);
+      shades.push(...box(m.shade), ...m.shadeUv, ...at.slice(0, 3), kind);
     }
     this.fill('crowns', crowns);
     this.fill('shades', shades);
@@ -314,15 +341,18 @@ export class Scene {
 
   // ---- every frame
 
-  draw(week: number, time: number, crowd: Crowd | null) {
+  draw(week: number, time: number, crowd: Crowd | null, look: Look) {
     const { gl, view, night } = this;
     if (!view || !this.tex.wear) return;
+    const leaves = look.leaves.map((v) => (!this.dressed.leafy ? 0 : !this.dressed.bare ? 1 : v));
     const stage: [number, number, number, number] = [view.x, view.y, view.w, view.h];
     const lit = (u: Record<string, WebGLUniformLocation>) => {
       if (u.uStage) gl.uniform4f(u.uStage, ...stage);
       if (u.uNight) gl.uniform1f(u.uNight, night);
       if (u.uWeek) gl.uniform1f(u.uWeek, week);
       if (u.uTime) gl.uniform1f(u.uTime, time);
+      if (u.uLook) gl.uniform4f(u.uLook, look.year, look.snow, look.green, look.wet);
+      if (u.uLeaves) gl.uniform1fv(u.uLeaves, leaves);
       if (u.uLamps) {
         const l = this.plan.lamps.slice(0, 24).flatMap((p) => [p.x + Math.cos(p.a) * 0.7, p.y + Math.sin(p.a) * 0.7, 1, 0]);
         gl.uniform4fv(u.uLamps, l);
@@ -331,7 +361,7 @@ export class Scene {
     };
 
     this.parts.length = 0;
-    const parts = crowd ? pose(crowd.walkers, this.parts) : 0;
+    const parts = crowd?.pose(this.parts, look.snow > 0.3) ?? 0;
     this.fill('bodies', this.parts);
     const px = view.w / view.pw;
 
@@ -347,8 +377,7 @@ export class Scene {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     let u = this.use('shade');
     lit(u);
-    this.bind(u, { uTex: ['shadeSheet'] });
-    gl.uniform1f(u.uGain!, 1);
+    this.bind(u, { uTex: ['leafShade'], uBare: ['boughShade'] });
     gl.colorMask(true, false, false, false);
     gl.bindVertexArray(this.shades);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.trees.length);
@@ -362,6 +391,29 @@ export class Scene {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     }
     gl.colorMask(true, true, true, true);
+
+    // steps, while there is snow to take them
+    if (look.snow > 0 && crowd) {
+      const size = `${view.pw} ${view.ph}`;
+      if (this.snowed !== size) {
+        this.snowed = size;
+        this.texture('prints', gl.CLAMP_TO_EDGE, gl.LINEAR);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, view.pw, view.ph);
+      }
+      this.target('prints');
+      gl.viewport(0, 0, view.pw, view.ph);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.blendEquation(gl.MAX);
+      u = this.use('print');
+      lit(u);
+      gl.uniform1i(u.uNext!, crowd.printed % PRINTS);
+      gl.uniform1i(u.uMost!, PRINTS);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buf.prints!);
+      gl.bufferData(gl.ARRAY_BUFFER, crowd.prints, gl.DYNAMIC_DRAW);
+      gl.bindVertexArray(this.prints);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, PRINTS);
+      gl.blendEquation(gl.FUNC_ADD);
+    }
 
     // ground
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -377,18 +429,17 @@ export class Scene {
     gl.uniform1f(u.uMix!, this.mix);
     gl.uniform2f(u.uPaved!, ...this.paved);
     gl.uniform1f(u.uReach!, REACH);
-    const season = week / 26;
     const trees = this.trees.slice(0, 16);
     gl.uniform4fv(u.uTrees!, trees.flatMap((t) => {
       const kind = speciesOf(t);
-      const late = Math.max(0, Math.min(1, (season - 0.68 - t.turn * 0.1) / 0.32));
+      const late = Math.max(0, Math.min(1, (look.year - 0.68 - t.turn * 0.1) / 0.32)) * look.fallen;
       const m = atlas.trees[t.name];
       return [t.x + 0.4, t.y + 0.4, m.R * t.k * 1.15, SHED[kind] * late * this.litter];
     }));
     gl.uniform4fv(u.uTurn!, trees.flatMap((t) => [GOLD[speciesOf(t)], 0, 0, 0]));
     gl.uniform1i(u.uTreeCount!, trees.length);
     this.bind(u, {
-      uShade: ['cast'], uGrass: ['grass'], uLitter: ['litter'], uNoise: ['noise'], uPath: ['path'],
+      uShade: ['cast'], uGrass: ['grass'], uLitter: ['litter'], uNoise: ['noise'], uPath: ['path'], uPrints: ['prints'],
       uWear: ['wear', gl.TEXTURE_3D], uWearB: ['wearB', gl.TEXTURE_3D],
     });
     gl.bindVertexArray(this.empty);
@@ -409,7 +460,7 @@ export class Scene {
     u = this.use('tree');
     lit(u);
     gl.uniform2f(u.uSheet!, SHEET[0] / atlas.ppm, SHEET[1] / atlas.ppm);
-    this.bind(u, { uAtlas: ['crownSheet'], uNoise: ['noise'] });
+    this.bind(u, { uAtlas: ['crownSheet'], uBare: ['boughSheet'], uNoise: ['noise'] });
     gl.bindVertexArray(this.crowns);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.trees.length);
     gl.bindVertexArray(null);

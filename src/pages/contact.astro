@@ -48,5 +48,5 @@ const returnUrl = new URL('/contact/?sent=1', Astro.site).href;
   // change it or delete it. analytics leave the hash out.
   const role = roles.find(({ id }) => location.hash === `#${id}`);
   const message = document.querySelector<HTMLTextAreaElement>('#message');
-  if (role && message && !message.value) message.value = `I’d like to hear more about your time at ${role.company}. `;
+  if (role && message && !message.value) message.value = `I’d like to hear more about your work at ${role.company}. `;
 </script>

@@ -21,6 +21,7 @@
   --worn: #8b6a3f;
   --worn-ink: #6f5230;
   --lawn: #6b7c48;
+  --snow: #f1f1ef;
   --panel: #18201c;
   --panel-text: #e3e7df;
 
@@ -84,6 +85,7 @@
     --worn: #c79a63;
     --worn-ink: #cda06a;
     --lawn: #1f2b22;
+    --snow: #4a5560;
     --panel: #0a0f12;
     color-scheme: dark;
   }

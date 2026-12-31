@@ -21,6 +21,26 @@ const WEARING = 0.0012;
 const REGROWTH = 0.03;
 const FOLLOW = 1.25;
 
+/** a week of wear on one spot: `fresh` is how much it was trodden, and it grows back a little */
+export const wears = (w: number, fresh: number, wearing = WEARING) =>
+  Math.max(0, w + (1 - w) * (1 - Math.exp(-wearing * fresh)) - REGROWTH * w * (1 - 0.7 * w));
+
+/** one foot coming down, felt a little way round it */
+export function press(tread: Float32Array, nx: number, ny: number, x: number, y: number) {
+  const cx = x / FINE - 0.5;
+  const cy = y / FINE - 0.5;
+  const i0 = Math.round(cx);
+  const j0 = Math.round(cy);
+  for (let j = -2; j <= 2; j++) {
+    for (let i = -2; i <= 2; i++) {
+      const a = i0 + i;
+      const b = j0 + j;
+      if (a < 0 || b < 0 || a >= nx || b >= ny) continue;
+      tread[b * nx + a] = tread[b * nx + a]! + Math.exp(-((a - cx) ** 2 + (b - cy) ** 2) / 1.5);
+    }
+  }
+}
+
 export function random(seed: number) {
   let s = seed >>> 0;
   return () => {
@@ -206,6 +226,8 @@ export interface History {
   data: Uint8Array;
   /** of everyone who came in each week, how many used the paving, and how many crossed on the grass instead */
   used: { path: number; grass: number }[];
+  /** where two people have been sparring all this time, if there was room */
+  bout?: [number, number] | null;
 }
 
 const pick = (rnd: () => number, parts: readonly { share: number }[]) => {
@@ -272,21 +294,9 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
         const px = x - (hy / l) * lane;
         const py = y + (hx / l) * lane;
         if (px < lawn.x || py < lawn.y || px > lawn.x + lawn.w || py > lawn.y + lawn.h) continue;
-        const cx = px / FINE - 0.5;
-        const cy = py / FINE - 0.5;
-        const i0 = Math.round(cx);
-        const j0 = Math.round(cy);
-        if (paved?.[j0 * fx + i0]) { stone++; continue; }
+        if (paved?.[Math.round(py / FINE - 0.5) * fx + Math.round(px / FINE - 0.5)]) { stone++; continue; }
         turf++;
-        for (let j = -2; j <= 2; j++) {
-          for (let i = -2; i <= 2; i++) {
-            const a = i0 + i;
-            const b = j0 + j;
-            if (a < 0 || b < 0 || a >= fx || b >= fy) continue;
-            const d = (a - cx) ** 2 + (b - cy) ** 2;
-            tread[b * fx + a] = tread[b * fx + a]! + Math.exp(-d / 1.5);
-          }
-        }
+        press(tread, fx, fy, px, py);
       }
       // two metres of a corner is not crossing the lawn
       if ((stone + turf) * step <= 2) continue;
@@ -298,7 +308,7 @@ export function simulate(plan: Plan, trees: Tree[], seed = 7): History {
       const w = wear[k]!;
       const fresh = tread[k]!;
       if (!w && !fresh) continue;
-      wear[k] = Math.max(0, w + (1 - w) * (1 - Math.exp(-wearing * fresh)) - REGROWTH * w * (1 - 0.7 * w));
+      wear[k] = wears(w, fresh, wearing);
     }
     const at = week * fx * fy;
     for (let k = 0; k < wear.length; k++) data[at + k] = Math.min(255, wear[k]! * 255 + 0.5);
@@ -324,7 +334,7 @@ export function room({ lawn, path }: Plan, x: number, y: number) {
 }
 
 /** where a tree would bother people most: the worn ground nearest the middle with space for one */
-export function inTheWay(plan: Plan, { nx, ny, data }: History, trees: Tree[]): [number, number] {
+export function inTheWay(plan: Plan, { nx, ny, data, bout }: History, trees: Tree[]): [number, number] {
   const last = WEEKS * nx * ny;
   let best = -1;
   let at: [number, number] = [plan.w / 2, plan.h / 2];
@@ -333,6 +343,7 @@ export function inTheWay(plan: Plan, { nx, ny, data }: History, trees: Tree[]): 
       const x = i * FINE;
       const y = j * FINE;
       if (!room(plan, x, y) || trees.some((t) => Math.hypot(t.x - x, t.y - y) < 4.2)) continue;
+      if (bout && Math.hypot(bout[0] - x, bout[1] - y) < 4) continue;
       const off = Math.hypot((x - plan.w / 2) / plan.w, (y - plan.h / 2) / plan.h);
       const v = data[last + j * nx + i]! * (1.1 - off);
       if (v > best) { best = v; at = [x, y]; }

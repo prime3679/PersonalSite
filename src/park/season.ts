@@ -29,6 +29,8 @@ export interface Look {
   leaves: number[];
   /** lying snow, 0..1 */
   snow: number;
+  /** how wet the thaw has left the ground, 0..1 */
+  wet: number;
   /** how much of the grass is growing, 0..1 */
   green: number;
   /** what has come down and not been raked up, 0..1 */
@@ -53,12 +55,15 @@ export function look(day: number): Look {
       return between(first, all, d) * (1 - between(falling, last, d));
     }),
     // down by late december, patches by march, gone before the grass wakes up
-    snow: Math.max(between(344, 360, d), 1 - between(48, 77, d)),
+    snow: Math.max(between(344, 360, d), 1 - between(46, 84, d)),
+    wet: between(46, 62, d) * (1 - between(92, 126, d)),
     green: between(74, SPRING, d) * (1 - between(TURNED + 8, 350, d)),
     fallen: 1 - between(326, 350, d),
   };
 }
 
-/** whether any of the weeks between a day and six months later has a bare bough in it */
-export const bareWithin = (day: number, weeks: number) =>
-  Array.from({ length: weeks + 1 }, (_, w) => look(day + w * 7)).some((l) => l.leaves.some((v) => v < 1));
+/** the days the lawn is more snow than grass: the first in december, and the last in march */
+export const WHITE = (() => {
+  const snowed = Array.from({ length: 365 }, (_, d) => look(d).snow > 0.5);
+  return [snowed.lastIndexOf(false) + 1, snowed.indexOf(false) - 1] as const;
+})();

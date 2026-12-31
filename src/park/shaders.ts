@@ -300,16 +300,19 @@ void main(){
 const PARTS = `
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aCol;
 layout(location=3) in vec4 aHead; layout(location=4) in vec4 aChest;
+// where the picture goes on past the park, people fade before they are gone
+uniform vec2 uEnds; flat out float vHere;
+float here(float x){ return smoothstep(uEnds.x-1.1,uEnds.x,x)*(1.-smoothstep(uEnds.y,uEnds.y+1.1,x)); }
 `;
 export const BODY_VS = `${HEAD}${PARTS}
 uniform vec4 uStage; uniform float uPx; out vec2 vP; flat out vec4 vA, vB, vHead, vChest; flat out vec4 vCol;
-void main(){ vA=aA; vB=aB; vCol=aCol; vHead=aHead; vChest=aChest;
+void main(){ vA=aA; vB=aB; vCol=aCol; vHead=aHead; vChest=aChest; vHere=here(aA.x);
   vec2 d=aB.xy-aA.xy; float len=length(d); vec2 u=len>1e-4?d/len:vec2(1,0), n=vec2(-u.y,u.x);
   float r=max(aA.w,aB.w)+uPx*1.5; vec2 q=vec2(gl_VertexID&1, gl_VertexID>>1);
   vP=aA.xy+u*mix(-r,len+r,q.x)+n*mix(-r,r,q.y);
   vec2 p=(vP-uStage.xy)/uStage.zw; gl_Position=vec4(p.x*2.-1., 1.-p.y*2., 0,1); }`;
 export const BODY_FS = `${HEAD}${COMMON}${LIGHTS}${SUN}
-in vec2 vP; flat in vec4 vA, vB, vHead, vChest, vCol; out vec4 o;
+in vec2 vP; flat in vec4 vA, vB, vHead, vChest, vCol; flat in float vHere; out vec4 o;
 uniform sampler2D uShade; uniform vec4 uStage; uniform float uPx;
 float kept(vec3 p, vec4 ball){ vec3 d=ball.xyz-p; float along=dot(d,L); if(along<ball.w*.6) return 0.;
   float off=length(d-L*along); return smoothstep(ball.w*1.12,ball.w*.82,off); }
@@ -333,17 +336,17 @@ void main(){
   vec3 skin=vCol.rgb; float gloss=iron?.55:back?.07:vCol.a>.5?.16:.0;
   if(back) skin*=mix(.74,1.08,smoothstep(.1,.9,abs(ap.x*ab.y-ap.y*ab.x)/(len*r)));
   float shine=pow(max(dot(n,normalize(L+vec3(0,0,1.))),0.),iron?60.:22.)*gloss*sun;
-  o=vec4(show(moonlit(skin)*light+skin*lamplight(vP,7.)*.6*(.4+.6*n.z)+sunlight()*shine),1.)*edge;
+  o=vec4(show(moonlit(skin)*light+skin*lamplight(vP,7.)*.6*(.4+.6*n.z)+sunlight()*shine),1.)*edge*vHere;
 }`;
 export const CAST_VS = `${HEAD}${PARTS}${SUN}
 uniform vec4 uStage; uniform float uPx; out vec2 vQ; flat out vec4 vA, vB;
 // squeezed along the light, the shadow of a ball is a circle
 vec4 lay(vec4 a){ return vec4((dot(a.xy,D)+a.z*COT)*SINE, dot(a.xy,vec2(-D.y,D.x)), a.w, a.z); }
-void main(){ vA=lay(aA); vB=lay(aB); float r=max(aA.w,aB.w)+.05+uPx*1.5; vec2 q=vec2(gl_VertexID&1, gl_VertexID>>1);
+void main(){ vA=lay(aA); vB=lay(aB); vHere=here(aA.x); float r=max(aA.w,aB.w)+.05+uPx*1.5; vec2 q=vec2(gl_VertexID&1, gl_VertexID>>1);
   vQ=mix(min(vA.xy,vB.xy)-r, max(vA.xy,vB.xy)+r, q);
   vec2 m=D*vQ.x/SINE+vec2(-D.y,D.x)*vQ.y; vec2 p=(m-uStage.xy)/uStage.zw; gl_Position=vec4(p.x*2.-1., 1.-p.y*2., 0,1); }`;
 export const CAST_FS = `${HEAD}
-in vec2 vQ; flat in vec4 vA, vB; out vec4 o; uniform float uPx;
+in vec2 vQ; flat in vec4 vA, vB; flat in float vHere; out vec4 o; uniform float uPx;
 void main(){ vec2 ab=vB.xy-vA.xy, ap=vQ-vA.xy; float l=dot(ab,ab); float t=l>1e-6?clamp(dot(ap,ab)/l,0.,1.):0.;
   float r=mix(vA.z,vB.z,t), z=mix(vA.w,vB.w,t), soft=max(uPx*.6, .008+z*.026);
-  o=vec4(smoothstep(soft,-soft,length(ap-ab*t)-r)*min(1.,r/soft)); }`;
+  o=vec4(smoothstep(soft,-soft,length(ap-ab*t)-r)*min(1.,r/soft)*vHere); }`;

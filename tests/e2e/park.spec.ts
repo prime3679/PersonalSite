@@ -97,6 +97,30 @@ test.describe('the lawn, live', () => {
     await expect(answer(page)).toHaveText(/^most go corner to corner/);
   });
 
+  test('a lawn sent from a folded phone fades out at its sides, never cut off', async ({ page }) => {
+    // an unfolded phone, and a desk
+    for (const [width, height] of [[951, 669], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('about:blank');
+      await page.goto('/#path=-38,785,845,785&park=28751,27579,1234,2221');
+      await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
+      test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
+      await expect(answer(page)).toHaveText(/this path/, { timeout: 20_000 });
+      await page.locator('[data-stage]').scrollIntoViewIfNeeded();
+      const stage = (await page.locator('[data-stage]').boundingBox())!;
+      const canvas = (await page.locator('.park__canvas').boundingBox())!;
+      const top = Math.max(0, Math.ceil(stage.y));
+      const tall = Math.floor(Math.min(stage.height, height - top));
+      // the last strip of the picture on each side is the bare page
+      for (const x of [Math.ceil(canvas.x) + 1, Math.floor(canvas.x + canvas.width) - 5]) {
+        const strip = await page.screenshot({ clip: { x, y: top, width: 4, height: tall } });
+        const { channels } = await sharp(strip).stats();
+        expect(Math.max(...channels.slice(0, 3).map((c) => c.max - c.min)), `the strip at ${x} of ${width}`).toBeLessThan(10);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  });
+
   test('an address that holds a path keeps up with the lawn, so a refresh brings back the last one', async ({ page }) => {
     await page.goto('/#path=0,50,1000,950');
     await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });

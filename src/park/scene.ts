@@ -334,6 +334,9 @@ export class Scene {
     const parts = crowd ? pose(crowd.walkers, this.parts) : 0;
     this.fill('bodies', this.parts);
     const px = view.w / view.pw;
+    // on a lawn as wide as the page, people walk off the page instead
+    const always = [-1e3, 1e3];
+    const ends = view.x < 0 ? [-0.2, this.plan.w + 0.2] : always;
 
     // shade
     this.target('cast');
@@ -358,6 +361,7 @@ export class Scene {
     gl.uniform1f(u.uPx!, px * q);
     for (const [vao, n] of [[this.posts, this.postParts], [this.bodies, parts]] as const) {
       if (!n) continue;
+      gl.uniform2fv(u.uEnds!, vao === this.bodies ? ends : always);
       gl.bindVertexArray(vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     }
@@ -403,6 +407,7 @@ export class Scene {
     // a lamp hangs over whoever walks under it
     for (const [vao, n] of [[this.bodies, parts], [this.posts, this.postParts]] as const) {
       if (!n) continue;
+      gl.uniform2fv(u.uEnds!, vao === this.bodies ? ends : always);
       gl.bindVertexArray(vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     }

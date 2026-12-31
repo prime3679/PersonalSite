@@ -92,6 +92,13 @@ const stills = [
     aspect-ratio: var(--park-ratio);
     margin-inline: auto;
   }
+  /* The picture goes on past a lawn narrower than the page, so that light,
+     crowns, and shade end by themselves. */
+  .park__stage[data-fixed] .park__canvas {
+    --spill: min(25%, (100vw - 100%) / 2);
+    inset-inline: calc(-1 * var(--spill));
+    width: calc(100% + 2 * var(--spill));
+  }
   .park__cue { display: none; }
   @media (width < 59rem) and (scripting: enabled) {
     .park:not([data-park="still"]) .park__cue {
@@ -272,7 +279,7 @@ const stills = [
     .park__answer, .park__controls, .park__acts, .park__credit { grid-column: 7 / 13; }
   }
   /* A portrait park shared to a wide screen leaves room for its controls
-     alongside it. Render past the sides so the crowns and shadows end naturally. */
+     alongside it. */
   @media (min-width: 59rem) {
     .park:has([data-portrait]) {
       display: grid;
@@ -282,7 +289,7 @@ const stills = [
     .park__stage[data-portrait] {
       inline-size: min(78%, var(--stage-height) * var(--park-ratio));
     }
-    [data-portrait] .park__canvas { inset-inline: -25%; width: 150%; }
+    .park__stage[data-portrait] .park__canvas { --spill: 25%; }
     [data-portrait] + .park__bar {
       display: flex;
       flex-direction: column;

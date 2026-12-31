@@ -4,7 +4,7 @@ shortTitle: "Your meetings are a budget line"
 date: 2026-03-17
 tags: ["product", "cost"]
 description: "Most companies treat meeting time as free. It isn't. A real-time cost calculator changes how the room behaves."
-excerpt: "There's a number nobody puts on the calendar invite."
+excerpt: "Just a recurring invite that everyone vaguely resents but nobody cancels because canceling feels awkward."
 published: true
 ---
 

@@ -10,7 +10,7 @@ export const siteMetadata = {
   jobTitle: 'Director of Product Management',
   personDescription: `Director of product management at ${currentRole.company} on the emerging technology team, working on enterprise AI adoption. Previously ${pastEmployers}.`,
   city: 'New York City',
-  conversation: 'deciding whether to expand an AI pilot, launch in a new market, or cut a feature you love? i’m happy to compare notes on what to test next.',
+  conversation: 'working on the same question? write to me. i’d like to hear what people kept using.',
   alumniOf: [
     "St. John's University",
     'Quantic School of Business and Technology',

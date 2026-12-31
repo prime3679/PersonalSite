@@ -16,7 +16,7 @@ const stills = [
 
 <figure id="lawn" class="park" data-park="wait">
   <div class="park__cue">
-    <p><button class="park__link" type="button" data-invite>draw your path</button>. see who follows.</p>
+    <p><button class="park__link" type="button" data-invite>draw a path</button>. who still uses it?</p>
     <p>drag or tap both ends.</p>
   </div>
   <div class="park__stage" data-stage>
@@ -271,8 +271,9 @@ const stills = [
 
   /* on a wide screen the words above and the controls below both stay in view */
   @media (min-width: 60rem) { .park__stage { --stage-height: clamp(24rem, 100svh - 26rem, 45rem); } }
-  /* where the column is narrow two lines are kept for it, so the slider never moves under a thumb */
-  @media (max-width: 80rem) { .park__answer { min-height: 2lh; align-content: end; } .park__acts { min-height: 5.5rem; align-content: start; } }
+  /* where the column is narrow two lines are kept for it, and three on the smallest phones, so nothing moves under a thumb */
+  @media (max-width: 88rem) { .park__answer { min-height: 2lh; align-content: end; } .park__acts { min-height: 5.5rem; align-content: start; } }
+  @media (max-width: 22rem) { .park__answer { min-height: 3lh; } }
   /* a lawn wider than it is tall has trees at the bottom left, and their shade falls across the page:
      the words go to the right of it. a phone held sideways is one of these, and so is a small square window */
   @media (min-width: 55rem), (min-width: 33rem) and (min-aspect-ratio: 5/6) {

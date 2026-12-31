@@ -214,75 +214,23 @@ test('his own launches answer the question too, and every yes can be checked', a
   await expect(answers).toHaveCount(5);
   for (const answer of await answers.all()) {
     await expect(answer).toHaveText(/^still live\? \S/);
-    const link = answer.getByRole('link');
-    await expect(link).toHaveCount(1);
-    const href = (await link.getAttribute('href'))!;
-    if (/^still live\? yes\./.test((await answer.textContent())!)) {
+    const links = await answer.getByRole('link').all();
+    if (/^still live\? (yes|partly)\./.test((await answer.textContent())!)) expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
       // somewhere other than here, in a tab of its own
+      const href = (await link.getAttribute('href'))!;
       expect(href).toMatch(/^https:\/\//);
       expect(href).not.toContain('adrianlumley');
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toHaveAttribute('rel', /noopener/);
-    } else {
-      expect(href).toMatch(/^\/contact\/\?about=[a-z]+$/);
     }
   }
   // the day it was last looked up, which cannot be a day that has not come yet
   const day = (await work.locator('time').getAttribute('datetime'))!;
   expect(Date.parse(day)).toBeLessThan(Date.now() + 864e5);
   await expect(work.getByRole('link', { name: 'résumé' })).toHaveAttribute('href', '/resume/');
-});
-
-test.describe('the last line, for whoever is reading', () => {
-  // the lawn has no part in this, and is slow to draw in software. analytics count
-  // the visit, as on any page: here they are left out, and only listen
-  test.beforeEach(async ({ page }) => {
-    await page.route(/umami/, (route) => route.abort());
-    await page.addInitScript(() => {
-      const heard: unknown[] = [];
-      const hear = (...args: unknown[]) => { heard.push(args); };
-      Object.assign(window, { heard, umami: { track: hear, identify: hear } });
-      const real = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
-        return kind === 'webgl2' ? null : (real as (...args: unknown[]) => unknown).call(this, kind, ...rest);
-      } as typeof real;
-    });
-    await page.clock.install();
-    await page.goto('/');
-  });
-  const stay = async (page: Page, seconds: number) => {
-    for (let t = 0; t < seconds; t += 10) {
-      await page.mouse.move(200 + t, 300);
-      await page.clock.runFor(Math.min(10, seconds - t) * 1000);
-    }
-  };
-  const last = (page: Page) => page.locator('[data-stayed]');
-
-  test('says what they stayed with, and neither keeps nor sends it', async ({ page, context }) => {
-    const sent: string[] = [];
-    page.on('request', (request) => { if (request.method() !== 'GET') sent.push(request.url()); });
-    await page.locator('#work').evaluate((node) => node.scrollIntoView());
-    await stay(page, 40);
-    await page.locator('#writing').evaluate((node) => node.scrollIntoView({ block: 'center' }));
-    await stay(page, 12);
-    await last(page).evaluate((node) => node.scrollIntoView());
-    await stay(page, 1);
-    await expect(last(page)).toBeVisible();
-    await expect(last(page)).toHaveText(/^as for you about 4[05] seconds with the work and (9|1[0-3]) with the writing\. that isn’t saved or sent anywhere\.$/);
-    expect(sent).toEqual([]);
-    expect(await page.evaluate(() => (window as unknown as { heard: unknown[] }).heard)).toEqual([]);
-    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
-    expect(await context.cookies()).toEqual([]);
-  });
-
-  test('says nothing to someone passing through, and does not move the page either way', async ({ page }) => {
-    const height = () => page.evaluate(() => document.documentElement.scrollHeight);
-    const before = await height();
-    await last(page).evaluate((node) => node.scrollIntoView());
-    await stay(page, 3);
-    await expect(last(page)).toBeHidden();
-    expect(await height()).toBe(before);
-  });
+  // nothing about the job he is in but the title and the one line
+  await expect(work.locator('#salesforce a')).toHaveCount(0);
 });
 
 test('homepage links share one ink and one hairline underline; labels alone are italic', async ({ page }) => {
@@ -308,7 +256,7 @@ test('homepage links share one ink and one hairline underline; labels alone are 
       .filter((node) => !node.matches('a') && window.getComputedStyle(node).fontStyle === 'italic')
       .map((node) => node.textContent?.trim()),
   );
-  expect([...new Set(italics)].sort()).toEqual(['a simulation', 'as for you', 'compare notes', 'currently', 'lab', 'off the clock', 'past', 'shortcuts', 'still live?', 'writing']);
+  expect([...new Set(italics)].sort()).toEqual(['a simulation', 'compare notes', 'currently', 'lab', 'off the clock', 'past', 'shortcuts', 'still live?', 'writing']);
 
   // hover keeps the ink, the rule, and the type where they are
   const first = links.first();
@@ -333,7 +281,7 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   // writing: a line from each essay, newest first, then its short title and month
   const writing = page.getByRole('region', { name: 'writing' });
   await expect(writing.locator('time')).toHaveText(['July 2026', 'March 2026', 'March 2026']);
-  await expect(writing.locator('li > p').first()).toHaveText('“Intention writes the story. Attention leaves receipts.”');
+  await expect(writing.locator('li > p').first()).toHaveText('“People lie in journals. They perform in therapy. Nobody performs for a coding agent.”');
   // page links carry the canonical trailing slash so the click is one request
   await expect(writing.getByRole('link', { name: 'The honest record' })).toHaveAttribute('href', '/writing/the-honest-record/');
   await expect(writing.getByRole('link', { name: 'Your meetings are a budget line' })).toHaveAttribute('href', '/writing/meeting-cost/');
@@ -353,7 +301,7 @@ test('homepage ledger, archive, lab rows, and footer are reconciled', async ({ p
   await expect(lab.getByRole('link', { name: 'Fork' })).toHaveAttribute('href', '/lab/fork/');
   await expect(lab.getByRole('link', { name: 'Ink field' })).toHaveAttribute('href', '/lab/ink-field/');
 
-  await expect(lab).toContainText('one hard decision, three futures');
+  await expect(lab).toContainText('three ways a decision could go');
   await expect(lab).toContainText('make a print');
   await expect(main).not.toContainText('Lumley & Associates');
   // footer: one line, commas, four text links

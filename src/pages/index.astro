@@ -8,23 +8,24 @@ import { siteMetadata } from '../data/siteMetadata';
 import { getPublishedPosts, postHref } from '../lib/content';
 import { formatMonthYear } from '../lib/format';
 
-// homepage: one question, answered three times.
+// homepage: one question, answered twice.
 //
 // the lede asks what people still use six months after launch. the lawn under
-// it answers for a park, the record after it answers for his own launches, and
-// the last line answers for whoever is reading it. who he is and where he has
-// worked come first, because that is all some people came for, and the short
-// list beside it cuts across to the rest.
+// it answers for a park, and the record after it answers for his own launches.
+// who he is and where he has worked come first, because that is all some people
+// came for, and the short list beside it cuts across to the rest.
 //
 // there is no site header or footer here (chrome={false}): everything the nav
 // would reach is already on the page.
 
 const posts = (await getPublishedPosts()).slice(0, 3);
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+/** a quote inside a quote takes single marks */
+const quote = (words: string) => `“${words.replace(/“([^”]*)”/g, '‘$1’')}”`;
 
 const lab = [
   { name: 'meeting-cost', title: 'Meeting price tag', hint: 'watch the cost climb', href: '/lab/meeting-cost/' },
-  { name: 'fork', title: 'Fork', hint: 'one hard decision, three futures', href: '/lab/fork/' },
+  { name: 'fork', title: 'Fork', hint: 'three ways a decision could go', href: '/lab/fork/' },
   { name: 'ink-field', title: 'Ink field', hint: 'pour ink and make a print', href: '/lab/ink-field/' },
 ];
 
@@ -74,7 +75,7 @@ const footerLinks = [
       <ul>
         {posts.map((post) => (
           <li>
-            <p class="title">“{post.data.excerpt ?? post.data.description}”</p>
+            <p class="title">{quote(post.data.excerpt ?? post.data.description)}</p>
             <div>
               <h3><a href={postHref(post.id)}>{post.data.shortTitle ?? post.data.title}</a></h3>
               <time datetime={isoDate(post.data.date)}>{formatMonthYear(post.data.date)}</time>
@@ -101,7 +102,7 @@ const footerLinks = [
 
     <section class="home__off" aria-labelledby="off-h">
       <h2 id="off-h" class="label">off the clock</h2>
-      <p class="title">Muay Thai and jiu-jitsu. still getting hit. still showing up.</p>
+      <p class="title">Muay Thai and jiu-jitsu. still getting hit.</p>
       <p><a href="#lawn">that’s me up on the lawn</a>, in the red gloves.</p>
     </section>
 
@@ -120,17 +121,8 @@ const footerLinks = [
         ))}
       </p>
     </section>
-
-    <p class="home__stayed" data-stayed data-empty><span class="label">as for you</span> <span></span> that isn’t saved or sent anywhere.</p>
   </div>
 </Base>
-
-<script>
-  import { mount } from '../lib/stayed';
-  const said = document.querySelector<HTMLElement>('[data-stayed]')!;
-  const sections = ['lawn', 'work', 'writing', 'lab'].map((id) => ({ name: `the ${id}`, element: document.getElementById(id)! }));
-  mount(sections, said);
-</script>
 
 <style>
   /* words sit above the trees and shadows that reach past the lawn */
@@ -167,8 +159,6 @@ const footerLinks = [
   .home__off > p, .home__notes > p { margin-top: var(--s3); max-width: 30rem; }
 
   /* it is always there, so nothing moves when it has something to say */
-  .home__stayed { margin-top: clamp(var(--s7), 6vw, 5.5rem); min-height: 2lh; max-width: var(--measure); }
-  .home__stayed[data-empty] { visibility: hidden; }
 
   /* every link keeps a 44px tap target without changing the row rhythm: the
      padding is paid back with a matching negative margin. */

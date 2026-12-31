@@ -1,19 +1,15 @@
 // the work record, newest first. the homepage, about, llms.txt and the site
 // descriptions are all built from it. the longer version is resume.ts.
 
-/** the question on the homepage, put to one launch of his own */
-export interface Answer {
-  readonly text: string;
-  /** the words in `text` that link to where anyone can check it */
-  readonly link?: { readonly words: string; readonly href: string };
-}
+/** the question on the homepage, put to one launch of his own. the words that are links go to where anyone can check them */
+export type Answer = readonly (string | { readonly words: string; readonly href: string; readonly lang?: string })[];
 
 export interface Role {
   readonly id: string;
   readonly company: string;
   readonly title: string;
   readonly years: string;
-  /** one fact each (Adrian, 2026-12-15) */
+  /** short: the names people know and the scale, no percentages but the one he kept (Adrian, 2026-12-15). figures are the résumé's */
   readonly summary: string;
   readonly still: Answer;
 }
@@ -27,10 +23,7 @@ export const currentRole: Role = {
   title: 'director of product management, emerging technology',
   years: 'since December 2025',
   summary: 'working on what makes AI adoption stick after the first rollout.',
-  still: {
-    text: 'i can’t publish numbers from a job i’m in. ask me what i’ve learned.',
-    link: { words: 'ask me what i’ve learned', href: '/contact/?about=salesforce' },
-  },
+  still: ['in progress, and not mine to publish.'],
 };
 
 export const pastRoles: readonly Role[] = [
@@ -39,23 +32,30 @@ export const pastRoles: readonly Role[] = [
     company: 'SiriusXM',
     title: 'senior director of product management',
     years: '2023 to 2025',
-    summary: 'grew subscribers through partnerships with Apple, Google, Tesla, ESPN, and Fox.',
-    still: {
-      text: 'yes. there’s a free month waiting in your Tesla.',
-      link: { words: 'a free month waiting in your Tesla', href: 'https://www.siriusxm.com/tesla' },
-    },
+    summary: 'led product for partnerships with Apple, Google, Tesla, ESPN, and Fox. in all, partnerships added 100,000 net new subscriptions.',
+    // the tesla page: "FREE for one month", and three for some cars. the fox one: "This offer is no longer available for purchase". espn had to be claimed by august 2025
+    still: [
+      'partly. SiriusXM is ',
+      { words: 'still in Teslas', href: 'https://www.siriusxm.com/tesla' },
+      ', with a free trial. the ',
+      { words: 'Fox Nation', href: 'https://listenercare.siriusxm.com/prweb/autoredirect/app/ExternalKM/help/SupportCenter/article/KC-441215/SiriusXM-All-Access-%28App-Only%29-and-Fox-Nation-bundle' },
+      ' and ',
+      { words: 'ESPN+', href: 'https://cordcuttersnews.com/siriusxm-platinum-vip-members-score-free-espn-for-six-months/' },
+      ' offers have ended.',
+    ],
   },
   {
     id: 'ea-sports',
     company: 'EA Sports',
     title: 'director of product management',
     years: '2021 to 2023',
-    summary: 'took a new live sports app from zero through two betas. it became the EA Sports App.',
-    still: {
-      // the store page says "limited territory launch" and "updated on Dec 14, 2026"
-      text: 'yes. the app is in a limited launch, last updated in December 2026.',
-      link: { words: 'the app', href: 'https://play.google.com/store/apps/details?id=com.ea.gp.brooklyn' },
-    },
+    summary: 'built the team for a new live sports app and took it from zero through two betas. it became the EA Sports App, announced the year after i left.',
+    // the store page says "limited territory launch" and "updated on Dec 14, 2026"
+    still: [
+      'yes. ',
+      { words: 'the app', href: 'https://play.google.com/store/apps/details?id=com.ea.gp.brooklyn' },
+      ' is in a limited launch, last updated in December 2026.',
+    ],
   },
   {
     id: 'hyperscience',
@@ -63,10 +63,11 @@ export const pastRoles: readonly Role[] = [
     title: 'senior product manager',
     years: '2020 to 2021',
     summary: 'led an ML deduplication product for document processing. it cut the time for a U.S. government fund distribution process by up to 50%.',
-    still: {
-      text: 'i can’t tell from here. government projects don’t come with a link, but you can ask me.',
-      link: { words: 'ask me', href: '/contact/?about=hyperscience' },
-    },
+    still: [
+      'Hyperscience ',
+      { words: 'still sells deduplication', href: 'https://www.hyperscience.ai/solutions/deduplication/' },
+      '. whether the U.S. government project is still running, i can’t tell from here.',
+    ],
   },
   {
     id: 'disney-plus',
@@ -74,13 +75,21 @@ export const pastRoles: readonly Role[] = [
     title: 'product manager, then senior product manager',
     years: '2016 to 2020',
     summary: 'product lead for the Disney+ partner program, from zero to launch with Sky, O2, Telecom Italia, Movistar, and Deutsche Telekom.',
-    still: {
-      text: 'yes. in December 2026, Deutsche Telekom signed on for several more years.',
-      link: {
+    still: [
+      'yes. ',
+      { words: 'Sky', href: 'https://skygroup.sky/en-gb/article/disney-included-in-the-sky-tv-subscription-from-today-bringing-customers-more-of-the-best-entertainment-in-one-place' },
+      ', ',
+      { words: 'O2', href: 'https://www.o2.co.uk/extras/disney-plus' },
+      ', and ',
+      { words: 'Movistar', href: 'https://www.movistarplus.es/planes', lang: 'es' },
+      ' still offer Disney+. in December 2026, Deutsche Telekom ',
+      {
         words: 'signed on for several more years',
         href: 'https://www.telekom.com/de/newsroom/aktuelles/medieninformationen/2026/12/magentatv-und-disney-setzen-ihre-langjaehrige-erfolgreiche-vertriebspartnerschaft-in-deutschland-fort',
+        lang: 'de',
       },
-    },
+      ' (link in German).',
+    ],
   },
 ];
 

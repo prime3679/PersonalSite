@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { blogSchema } from './blogSchema';
 
@@ -30,6 +31,16 @@ describe('collections config', () => {
 
   it('exports writing as the only collection', () => {
     expect(Object.keys(collections)).toEqual(['blog']);
+  });
+});
+
+describe('the line the homepage quotes from an essay', () => {
+  const folder = 'src/content/blog';
+  it.each(readdirSync(folder))('is in %s, word for word', (file) => {
+    const [, head = '', ...body] = readFileSync(`${folder}/${file}`, 'utf8').split(/^---$/m);
+    const quoted = /^excerpt: "(.*)"$/m.exec(head)?.[1];
+    expect(quoted).toBeTruthy();
+    expect(body.join('')).toContain(quoted);
   });
 });
 

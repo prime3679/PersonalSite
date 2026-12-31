@@ -11,6 +11,8 @@ const TODAY = new Date(2026, 3, 23, 12);
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(TODAY); });
 
 const park = (page: Page) => page.locator('[data-park]');
+/** what six months of people walking came to, with no path laid. the figure depends on the shape of the lawn */
+const SHORTCUT = /^six months on, [6-9]\d% cut across\. where would you pave\?$/;
 
 async function live(page: Page) {
   await page.goto('/');
@@ -98,7 +100,7 @@ test.describe('the lawn, live', () => {
     await page.locator('[data-clear]').click();
     await expect(page).toHaveURL(/\/$/);
     await expect(stage).toHaveCSS('width', '1440px');
-    await expect(answer(page)).toHaveText(/^most go corner to corner/);
+    await expect(answer(page)).toHaveText(SHORTCUT);
   });
 
   test('an address that holds a path keeps up with the lawn, so a refresh brings back the last one', async ({ page }) => {
@@ -118,7 +120,7 @@ test.describe('the lawn, live', () => {
   test('turning the phone keeps the end already put down', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await live(page);
-    await page.getByRole('button', { name: 'draw a path' }).click();
+    await page.locator('figcaption').getByRole('button', { name: 'draw a path' }).click();
     const at = async (x: number, y: number) => {
       const l = await lawn(page);
       await page.mouse.click(l.x + l.w * x, l.y + l.h * y);
@@ -193,7 +195,7 @@ test.describe('the lawn, live', () => {
 
   test('a path drawn with a mouse is used or not, and people can show where it should have gone', async ({ page }) => {
     await live(page);
-    await expect(answer(page)).toHaveText('most go corner to corner. where would you put a path?');
+    await expect(answer(page)).toHaveText(SHORTCUT);
     const { x, y, w, h } = await lawn(page);
     // down the left side and along the bottom: nobody's way
     await page.mouse.move(x + w * 0.06, y + 4);
@@ -213,7 +215,7 @@ test.describe('the lawn, live', () => {
     await expect(page.getByRole('button', { name: 'draw a path' })).toBeFocused();
 
     await page.getByRole('button', { name: 'clear', exact: true }).click();
-    await expect(answer(page)).toHaveText(/^most go corner to corner/, { timeout: 20_000 });
+    await expect(answer(page)).toHaveText(SHORTCUT, { timeout: 20_000 });
   });
 
   test('a window made taller or shorter gets a lawn that fits it, not a stretched one', async ({ page }) => {
@@ -251,7 +253,7 @@ test.describe('the lawn, live', () => {
     await page.goto('/#path=0,0,banana');
     await expect(park(page)).not.toHaveAttribute('data-park', 'wait', { timeout: 20_000 });
     test.skip((await park(page).getAttribute('data-park')) !== 'live', 'no webgl2 on this machine');
-    await expect(answer(page)).toHaveText('most go corner to corner. where would you put a path?');
+    await expect(answer(page)).toHaveText(SHORTCUT);
   });
 
   test('a path can be laid from the keyboard, or with two clicks and no dragging', async ({ page }) => {
@@ -401,7 +403,7 @@ test.describe('the lawn, on the day it is opened', () => {
     await expect(note).toHaveText('the snow goes first where people walk.');
     expect(thaw.white).toBeLessThan(packed.white);
     const july = await at(26);
-    await expect(note).toHaveText('most go corner to corner. where would you put a path?');
+    await expect(note).toHaveText(SHORTCUT);
     expect(july.white).toBeLessThan(0.05);
     expect(july.green).toBeGreaterThan(25);
   });

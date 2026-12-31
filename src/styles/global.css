@@ -152,6 +152,8 @@
     padding: .75rem .3rem;
     margin: -.75rem -.3rem;
   }
+  /* the dot between two links stays on the line of the first */
+  .links span:has(a) { white-space: nowrap; }
 
   /* tag filter on the writing index: words, not pills. the pressed one is
      underlined with the current-page rule. the padding is the tap target. */

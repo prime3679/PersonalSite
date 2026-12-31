@@ -37,17 +37,7 @@ const returnUrl = new URL('/contact/?sent=1', Astro.site).href;
 </Base>
 
 <script>
-  import { roles } from '../data/career';
-
   if (new URLSearchParams(location.search).has('sent')) {
     document.getElementById('form-success')?.removeAttribute('hidden');
   }
-
-  // someone who asks about one of the jobs on the homepage arrives with it in the
-  // address (/contact/?about=ea-sports). it goes in the message, where they can
-  // see it, change it or delete it.
-  const about = new URLSearchParams(location.search).get('about');
-  const role = roles.find(({ id }) => id === about);
-  const message = document.querySelector<HTMLTextAreaElement>('#message');
-  if (role && message && !message.value) message.value = `I’d like to hear more about your work at ${role.company}. `;
 </script>

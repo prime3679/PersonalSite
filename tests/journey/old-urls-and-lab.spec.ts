@@ -96,7 +96,7 @@ test('writing: older and newer walk the three essays in date order', async ({ pa
 });
 
 async function expectContactForm(page: Page) {
-  await expect(page).toHaveURL(/\/contact\/(\?about=[a-z]+)?$/);
+  await expect(page).toHaveURL(/\/contact\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('contact');
   for (const label of ['name *', 'email *', 'message *']) {
     await expect(page.getByLabel(label), `contact form has ${label}`).toBeEditable();
@@ -110,15 +110,6 @@ for (const where of ['navigation', 'region'] as const) {
     await page.goto('/');
     await page.getByRole(where, { name }).getByRole('link', { name: 'contact', exact: true }).click();
     await expectContactForm(page);
-  });
-}
-
-for (const [ask, company] of [['ask me what i’ve learned', 'Salesforce'], ['ask me', 'Hyperscience']] as const) {
-  test(`contact: “${ask}” on the homepage opens the form with ${company} already in it`, async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('main').getByRole('link', { name: ask, exact: true }).click();
-    await expectContactForm(page);
-    await expect(page.getByLabel('message *')).toHaveValue(new RegExp(`your work at ${company}`));
   });
 }
 

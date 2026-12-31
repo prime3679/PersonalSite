@@ -3,7 +3,7 @@ title: "The honest record"
 date: 2026-07-08
 tags: ["writing", "systems", "self"]
 description: "People lie in journals. They perform in therapy. Nobody performs for a coding agent."
-excerpt: "Intention writes the story. Attention leaves receipts."
+excerpt: "People lie in journals. They perform in therapy. Nobody performs for a coding agent."
 published: true
 ---
 

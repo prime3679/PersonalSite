@@ -10,9 +10,9 @@ const goodreads = 'https://www.goodreads.com/user/show/149439647-adrian-lumley';
 // said first in the essay or tool each one links to
 const habits = [
   { line: 'before a big decision, i ask “and then what?” twice.', from: 'second-order effects', href: '/writing/second-order-effects/' },
-  { line: 'i like a meeting with its running cost up on the screen. it tends to end on time.', from: 'your meetings are a budget line', href: '/writing/meeting-cost/' },
-  { line: 'to see what matters to someone, me included, i look at what kept getting the hours.', from: 'the honest record', href: '/writing/the-honest-record/' },
-  { line: 'i built a page that draws one hard decision as three futures, then hands the decision back.', from: 'fork', href: '/lab/fork/' },
+  { line: 'if you don’t have to decide anything, i’d rather send you the notes than the invite.', from: 'your meetings are a budget line', href: '/writing/meeting-cost/' },
+  { line: 'to see what matters to someone, me included, i look at where the hours went.', from: 'the honest record', href: '/writing/the-honest-record/' },
+  { line: 'i built a page that draws three ways a hard decision could go, then hands the decision back.', from: 'fork', href: '/lab/fork/' },
 ];
 ---
 
@@ -54,7 +54,7 @@ const habits = [
   <section class="band" aria-labelledby="off-clock-h">
     <h2 id="off-clock-h" class="label">off the clock</h2>
     <ul class="list-plain links">
-      <li>Muay Thai and jiu-jitsu. still getting hit. still showing up.</li>
+      <li>Muay Thai and jiu-jitsu. still getting hit. that’s me <a href="/#lawn">on the lawn</a>, in the red gloves.</li>
       <li>reading Brandon Sanderson, Viet Thanh Nguyen, and Patty Wipfler. <a href={goodreads} target="_blank" rel="noopener noreferrer">Goodreads</a></li>
       <li>building small things for my family. i also like to <a href="/lab/ink-field/">spill ink</a>.</li>
       <li>i was going to take one AI course. <a href="/sidequests/">i got a little carried away</a>.</li>
@@ -65,12 +65,15 @@ const habits = [
     <h2 id="conversation-h" class="label">compare notes</h2>
     <div class="content-stack">
       <p>{siteMetadata.conversation}</p>
-      <p class="links"><a href="/contact/">contact</a> · <a href={siteMetadata.social[0]}>LinkedIn</a> · <a href={siteMetadata.social[1]}>GitHub</a></p>
+      <p class="links"><span><a href="/contact/">contact</a> ·</span> <span><a href={siteMetadata.social[0]}>LinkedIn</a> ·</span> <a href={siteMetadata.social[1]}>GitHub</a></p>
     </div>
   </section>
 
   <div class="band">
-    <p class="measure">Lumley &amp; Associates is my holding company for advisory work, experiments, and side projects.</p>
+    <div class="content-stack">
+      <p>opinions here are mine, not {currentRole.company}’s.</p>
+      <p>Lumley &amp; Associates is my holding company for advisory work, experiments, and side projects.</p>
+    </div>
   </div>
 
   <style>

@@ -263,8 +263,9 @@ export async function mountPark(root: HTMLElement) {
       if (w < 16 && snow > 0.05 && on(w + 1).snow < snow) return say('the snow goes first where people walk.');
       if (w < 9) return say('people cross, the grass wears, others follow.');
       if (w < 16) return say(`${of(w, 'grass')}% cut across the grass.`);
-      // what they need to know to answer it, for anyone who came in at the end
-      return say('most go corner to corner. where would you put a path?');
+      if (w < WEEKS) return say('most go corner to corner.');
+      // the question at the top of the page, answered for a lawn
+      return say(`six months on, ${of(w, 'grass')}% cut across. where would you pave?`);
     }
     const it = named();
     if (!w || waiting || !history) return say(`${it} is open.`);

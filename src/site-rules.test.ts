@@ -121,7 +121,7 @@ const cases: Record<string, Case[]> = {
   ],
   'em-dash': [
     ['a literal em dash in copy', edit('about/index.html', (t) =>
-      t.replace('still showing up.', 'still showing up \u2014 still.')), /about\/index\.html: em dash/],
+      t.replace('still getting hit.', 'still getting hit \u2014 still.')), /about\/index\.html: em dash/],
     ['an em dash entity', edit('writing/index.html', (t) =>
       t.replace('not on a schedule.', 'not on a schedule&mdash;ever.')), /writing\/index\.html: em dash/],
     ['a numeric em dash entity in llms.txt', edit('llms.txt', (t) => t + '\nnote &#8212; here\n'), /llms\.txt: em dash/],

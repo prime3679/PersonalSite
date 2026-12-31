@@ -1,14 +1,9 @@
 ---
 // the question at the top of the homepage, put to his own launches. every "yes"
 // links to a page anyone can open, and `checked` says when that was last done.
-import { checked, roles, type Answer } from '../data/career';
+import { checked, roles } from '../data/career';
 
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(checked);
-const split = ({ text, link }: Answer) => {
-  if (!link) return { before: text, words: '', href: '', after: '' };
-  const [before, after] = text.split(link.words);
-  return { before, words: link.words, href: link.href, after };
-};
 ---
 
 <section id="work" class="record" aria-labelledby="work-h">
@@ -17,20 +12,17 @@ const split = ({ text, link }: Answer) => {
     <p>live isn’t the same as used, but it’s the part anyone can check. last looked up on <time datetime={checked.toISOString().slice(0, 10)}>{day}</time>.</p>
   </div>
   <ol class="record__jobs">
-    {roles.map((role) => {
-      const { before, words, href, after } = split(role.still);
-      return (
-        <li id={role.id}>
-          <div class="record__who">
-            <h3 class="title">{role.company}</h3>
-            <p>{role.title}</p>
-            <p>{role.years}</p>
-          </div>
-          <p class="record__what">{role.summary}</p>
-          <p class="record__still"><span class="label">still live?</span> {before}{words && (href.startsWith('/') ? <a href={href}>{words}</a> : <a href={href} target="_blank" rel="noopener noreferrer">{words}</a>)}{after}</p>
-        </li>
-      );
-    })}
+    {roles.map((role) => (
+      <li id={role.id}>
+        <div class="record__who">
+          <h3 class="title">{role.company}</h3>
+          <p>{role.title}</p>
+          <p>{role.years}</p>
+        </div>
+        <p class="record__what">{role.summary}</p>
+        <p class="record__still"><span class="label">still live?</span> {role.still.map((part) => typeof part === 'string' ? part : <a href={part.href} hreflang={part.lang} target="_blank" rel="noopener noreferrer">{part.words}</a>)}</p>
+      </li>
+    ))}
   </ol>
   <p class="record__more">the longer version is my <a href="/resume/">résumé</a>.</p>
 </section>

@@ -51,6 +51,10 @@ const whole = (value, least, most, otherwise) => {
   const n = Math.round(Number(value));
   return Number.isFinite(n) && n >= least ? Math.min(n, most) : otherwise;
 };
+// a third of a dollar stays one, or a price changes on the way from one average to roles
+// and back. past the fifteenth digit it is only how a computer writes a third
+const exact = (n, digits = 15) => Number(Number(n).toPrecision(digits));
+const money = (value, most, otherwise) => (exact(value) >= 1 ? Math.min(exact(value), most) : otherwise);
 
 /* ── what people type. null when it cannot be read, and never a guess ───── */
 
@@ -82,28 +86,34 @@ export function readMinutes(text) {
   return within(Number(by ?? h?.replace(',', '.') ?? 0) * 60 + Number(half ?? m?.replaceAll(',', '') ?? 0), 1, MOST.minutes);
 }
 
-// how often there is one of these in a year
-const IN_A_YEAR = { h: HOURS_A_YEAR, d: 260, w: 52, m: 12, y: 1, a: 1 };
+// how often there is one of these in a year, by its first letter: an hour, a day, a week, a
+// month, a year, and the same as annual, annum and p.a.
+const IN_A_YEAR = { h: HOURS_A_YEAR, d: 260, w: 52, m: 12, y: 1, a: 1, p: 1 };
+const AMOUNT = /^(?:usd?)?\s*\$?\s*([\d.,\s'\u2019]*\d)\s*([km])?\s*(?:\$|usd|dollars?)?/;
+const OFTEN = /\s*(?:(?:\/|per|an?)?\s*(h(?:(?:ou)?rs?)?|d(?:ay)?|w(?:ee)?k|mo(?:nth)?|y(?:ea)?r?|annum|p\.?a)|(hour|dai|week|month|year|annual)ly)?\.?$/;
+const PAY = new RegExp(AMOUNT.source + OFTEN.source);
 
 // an amount, and what it is for
 function payIn(text) {
-  const [, n = '', short, unit, often] = /^(?:us)?\$?\s*([\d.,\s'\u2019]*\d)\s*([km])?\s*(?:usd)?\s*(?:(?:\/|per|an?)?\s*(h(?:(?:ou)?rs?)?|d(?:ay)?|w(?:ee)?k|mo(?:nth)?|y(?:ea)?r?)|(hour|dai|week|month|year|annual)ly)?$/.exec(typed(text)) ?? [];
-  return { n, short, amount: readNumber(n, Boolean(short)), per: (unit ?? often)?.[0] };
+  const [, n = '', short, unit, often] = PAY.exec(typed(text)) ?? [];
+  return { amount: exact(readNumber(n, Boolean(short)) * ({ k: 1e3, m: 1e6 }[short] ?? 1)), per: (unit ?? often)?.[0] };
 }
 
-/** 120 is thousands a year, or dollars an hour, and nobody is paid 120 a year. 1,500 can
-    be a day or a month. it is not for this page to say which, so it asks */
+/** 120 is thousands a year, or dollars an hour. nobody is paid 120 a year, or 6 a month. and
+    1,500 can be a day or a month. it is not for this page to say which, so it asks */
 export function whichPay(text) {
-  const { n, short, amount, per = '' } = payIn(text);
-  if (short || !(amount >= 1)) return null;
-  if (amount < 1000 && ['', 'y', 'a'].includes(per)) return `${n}k a year, or $${n} an hour?`;
+  const { amount, per } = payIn(text);
+  if (!(amount >= 1)) return null;
+  if (amount * IN_A_YEAR[per ?? 'y'] < 1000) return `${amount}k ${{ d: 'a day', w: 'a week', m: 'a month' }[per] ?? 'a year'}, or $${amount} an hour?`;
   return amount < 10_000 && !per ? `${dollars(amount)} a day, a month, or a year?` : null;
 }
 
-/** "$150,000", "150k", "1.2m", "150.000", "75/hr" and "6,000 a month" are all pay, in dollars a year. */
+/** "$150,000", "150k", "1.2m", "150.000", "75/hr" and "6,000 a month" are all pay, in dollars
+    a year. more than there is room for is not made into less */
 export function readPay(text) {
-  const { short, amount, per = 'y' } = payIn(text);
-  return whichPay(text) ? null : within(amount * ({ k: 1e3, m: 1e6 }[short] ?? 1) * IN_A_YEAR[per], 1, MOST.pay);
+  const { amount, per = 'y' } = payIn(text);
+  const n = Math.round(amount * IN_A_YEAR[per]);
+  return !whichPay(text) && n >= 1 && n <= MOST.pay ? n : null;
 }
 
 /* ── a room: who is in it, what they cost, and for how long ─────────────── */
@@ -120,10 +130,10 @@ export function asRoom(from = {}) {
     return {
       by: 'roles', kind, minutes, every,
       counts: ROLES[kind].rows.map((_, i) => whole(from.counts?.[i], 0, MOST.people, 0)),
-      pays: ROLES[kind].rows.map(([, pay], i) => whole(from.pays?.[i], 1, MOST.pay, pay)),
+      pays: ROLES[kind].rows.map(([, pay], i) => money(from.pays?.[i], MOST.pay * LOAD, pay)),
     };
   }
-  return { by: 'average', minutes, every, people: whole(from.people, 1, MOST.people, STARTING_ROOM.people), pay: whole(from.pay, 1, MOST.pay, STARTING_ROOM.pay) };
+  return { by: 'average', minutes, every, people: whole(from.people, 1, MOST.people, STARTING_ROOM.people), pay: money(from.pay, MOST.pay, STARTING_ROOM.pay) };
 }
 
 export const headcount = (room) => (room.by === 'roles' ? room.counts.reduce((a, b) => a + b, 0) : room.people);
@@ -185,7 +195,7 @@ export function rate(meeting) {
 
 /* ── words ──────────────────────────────────────────────────────────────── */
 
-export const dollars = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+export const dollars = (n) => exact(n, 12).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 export const cents = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 export const people = (n) => (n === 1 ? '1 person' : `${n.toLocaleString('en-US')} people`);
 export const minutes = (n) => (n === 1 ? '1 minute' : `${n.toLocaleString('en-US')} minutes`);
@@ -264,7 +274,7 @@ export function receiptText(slip, url) {
 export function roomLink(room) {
   const q = new URLSearchParams(
     room.by === 'roles'
-      ? { roles: room.kind, count: room.counts.join('.'), pay: room.pays.join('.') }
+      ? { roles: room.kind, count: room.counts.join('-'), pay: room.pays.join('-') }
       : { people: room.people, pay: room.pay },
   );
   q.set('minutes', room.minutes);
@@ -280,7 +290,7 @@ export function readLink(hash) {
   // the last thing in a link that was cut may be half a number: 1,500 of 150,000
   const q = new URLSearchParams(hash.slice(1, cutShort(hash) ? Math.max(1, hash.lastIndexOf('&')) : undefined));
   const rest = { minutes: q.get('minutes') ?? undefined, every: q.get('every') ?? undefined };
-  const list = (key) => (q.get(key) ?? '').split('.');
+  const list = (key) => (q.get(key) ?? '').split('-');
   return q.has('roles')
     ? asRoom({ by: 'roles', kind: q.get('roles'), counts: list('count'), pays: list('pay').map((n) => n || undefined), ...rest })
     : asRoom({ by: 'average', people: q.get('people') ?? undefined, pay: q.get('pay') ?? undefined, ...rest });

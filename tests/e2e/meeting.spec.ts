@@ -399,6 +399,12 @@ test('pricing by role keeps the people, and every figure can be typed over', asy
   await page.getByRole('button', { name: 'price it by role instead' }).click();
   await expect(page.getByLabel('how many, director', { exact: true })).toHaveValue('1');
   await expect(page.getByLabel('yearly cost, director', { exact: true })).toHaveValue('$200,000');
+  // and not a dollar goes missing on the way, also over a year
+  await page.goto('/lab/meeting-cost/#people=30&pay=100000&minutes=60&every=weekdays');
+  await expect(page.locator('#year')).toHaveText('every weekday, $500,000 a year');
+  await page.getByRole('button', { name: 'price it by role instead' }).click();
+  await expect(page.getByLabel('yearly cost, team member')).toHaveValue('$133,333');
+  await expect(page.locator('#year')).toHaveText('every weekday, $500,000 a year');
   // nobody in the room is not a meeting
   await page.goto('/lab/meeting-cost/#roles=startup&count=0&pay=&minutes=30&every=once');
   await page.getByRole('button', { name: 'start meeting' }).click();

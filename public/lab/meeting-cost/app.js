@@ -110,19 +110,23 @@ function roleRow([name], i) {
   return row;
 }
 
-// what the fields hold, how each is read, and what to type instead of something
-// that cannot be. text like that is never priced: it stays and says so, and
+// how each field is read and shown, and what to type instead of something that
+// cannot be read. text like that is never priced: it stays and says so, and
 // nothing starts on it
 const FIELDS = {
-  people: { read: (text) => price.readCount(text) || null, part: (people) => ({ people }), shown: () => room.people, like: '8' },
-  pay: { read: price.readPay, part: (pay) => ({ pay }), shown: () => price.dollars(room.pay), like: '95000, or $45 an hour' },
-  minutes: { read: price.readMinutes, part: (minutes) => ({ minutes }), shown: () => room.minutes, like: '90, or 1h 30' },
-  counts: { read: price.readCount, part: (n, i) => ({ counts: room.counts.with(i, n) }), shown: (i) => room.counts[i], like: '2' },
-  pays: { read: price.readPay, part: (pay, i) => ({ pays: room.pays.with(i, pay) }), shown: (i) => price.dollars(room.pays[i]), like: '200000, or $95 an hour' },
+  people: { read: (text) => price.readCount(text) || null, shown: String, like: '8' },
+  pay: { read: price.readPay, shown: price.dollars, like: '95000, or $45 an hour' },
+  minutes: { read: price.readMinutes, shown: String, like: '90, or 1h 30' },
+  counts: { read: price.readCount, shown: String, like: '2' },
+  pays: { read: price.readPay, shown: price.dollars, like: '200000, or $95 an hour' },
 };
 const field = (input) => FIELDS[input.dataset.is];
+// the figure that is being used for a field, and another one put in its place
+const held = ({ dataset: { is, row } }) => (row ? room[is][row] : room[is]);
+const put = ({ dataset: { is, row } }, n) => change({ [is]: row ? room[is].with(Number(row), n) : n });
 const fields = () => [...$('room').querySelectorAll('[data-is]')].filter((input) => !input.closest('.rows[hidden]'));
 const unread = new Set();
+let had = null; // what a field held when somebody went into it
 const complaint = (input) => `can’t use that. try ${field(input).like}`;
 
 // put every field to what the room says, except one somebody is typing in, or has to look at again
@@ -141,7 +145,7 @@ function fill() {
   $('every').value = room.every;
   for (const input of fields()) {
     const wrong = unread.has(input);
-    if (!wrong && input !== document.activeElement) input.value = field(input).shown(Number(input.dataset.row));
+    if (!wrong && input !== document.activeElement) input.value = field(input).shown(held(input));
     input.setAttribute('aria-invalid', wrong);
   }
   const loaded = room.by === 'average' ? `${price.dollars(room.pay * price.LOAD)} with taxes and benefits, ${price.cents(price.each(room))} an hour` : '';
@@ -185,22 +189,26 @@ $('room').addEventListener('input', ({ target }) => {
   if (target.id === 'every') change({ every: target.value });
   if (target.id === 'kind') { unread.clear(); change({ kind: target.value, pays: [] }); }
   if (!target.dataset.is) return;
-  // somebody halfway through a number is not wrong yet
+  // somebody halfway through a number is not wrong yet. but what cannot be read is
+  // not priced by the part of it that could be, "1" of "1e6"
   const n = field(target).read(target.value);
-  if (n === null) return;
-  unread.delete(target);
-  change(field(target).part(n, Number(target.dataset.row)));
+  if (n !== null) unread.delete(target);
+  put(target, n ?? had);
 });
 // a field that is left shows the figure that is being used, or says that it cannot be read
 $('room').addEventListener('focusout', ({ target }) => {
   unread.delete(target);
   if (target.dataset.is && target.value.trim() && field(target).read(target.value) === null) {
     unread.add(target);
-    say('aloud', `${target.getAttribute('aria-label') ?? target.name}: ${complaint(target)}`);
+    say('aloud', `${target.getAttribute('aria-label') ?? target.labels[0].textContent}: ${complaint(target)}`);
   }
   requestAnimationFrame(fill);
 });
-$('room').addEventListener('focusin', ({ target }) => { if (target.matches('input')) target.select(); });
+$('room').addEventListener('focusin', ({ target }) => {
+  if (!target.dataset.is) return;
+  target.select();
+  had = held(target);
+});
 
 // straight back again is exactly what was there, role by role
 let turned = null;

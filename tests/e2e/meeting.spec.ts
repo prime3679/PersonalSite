@@ -47,7 +47,7 @@ test('people write amounts their own way, and one that cannot be read is never p
   await expect(salary).toHaveAttribute('aria-invalid', 'true');
   await expect(salary).toHaveAccessibleDescription(/^can’t use that\. try 95000/);
   await expect(page.locator('#loaded')).toBeVisible();
-  await expect(page.locator('#aloud')).toHaveText(/^pay: can’t use that/);
+  await expect(page.locator('#aloud')).toHaveText(/^average salary: can’t use that/);
   // nothing starts on it, and nothing is copied
   for (const button of ['start meeting', 'copy for invite']) {
     await minutes.focus();
@@ -70,8 +70,20 @@ test('people write amounts their own way, and one that cannot be read is never p
   await page.getByRole('button', { name: 'one person fewer' }).click();
   await expect(people).toHaveValue('999');
   await expect(people).toHaveAccessibleDescription('');
+  // the part of it that could be read is not priced either, while it is typed or after
+  const then = await page.locator('#price').textContent();
+  await salary.focus();
+  await page.keyboard.type('1e6');
+  await expect(page.locator('#price')).toHaveText(then!);
+  await salary.press('Tab');
+  await expect(salary).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#price')).toHaveText(then!);
+  await salary.focus();
+  await page.keyboard.type('65000');
   // an empty field is not a price either, and one that is left empty is put back
-  await people.fill('');
+  await people.focus();
+  await page.keyboard.type('7');
+  await page.keyboard.press('Backspace');
   await people.press('Enter');
   await expect(page.locator('#during')).toBeHidden();
   await people.press('Tab');

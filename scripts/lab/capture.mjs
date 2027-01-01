@@ -52,26 +52,28 @@ const card = async (file, png) => {
 async function fork() {
   const page = await open('fork/index.html', 900, 800);
   const press = (name) => page.getByRole('button', { name, exact: true }).click();
-  await press('draw the fork');
-  await page.getByRole('textbox', { name: 'what are you deciding?' }).fill('where should the path go?');
+  await press('draw your own');
+  // the example of the tool's own first page
+  await page.getByRole('textbox', { name: 'what are you deciding?' }).fill('what to do with the house');
   await press('next');
-  for (const [way, name] of [['first way', 'around'], ['second way', 'across'], ['third way', 'wait']]) await page.getByRole('textbox', { name: way }).fill(name);
+  for (const [way, name] of [['first way', 'selling it'], ['second way', 'renting it'], ['third way', 'staying put']]) await page.getByRole('textbox', { name: way }).fill(name);
   await press('next');
-  for (const [i, [pull, sting, how]] of [[18, 8, /^ink/], [94, 46, /^pencil/], [44, 90, /^pencil/]].entries()) {
+  for (const [i, [pull, miss, how]] of [[92, 10, /^ink/], [36, 42, /^pencil/], [16, 94, /^pencil/]].entries()) {
     await page.getByRole('slider', { name: /how hard does it pull/ }).fill(String(pull));
-    await page.getByRole('slider', { name: /losing this one sting/ }).fill(String(sting));
+    await page.getByRole('slider', { name: /how much do you miss/ }).fill(String(miss));
     await page.getByLabel(how).check();
     await press(i === 2 ? 'draw the map' : 'next');
   }
+  await hide(page, '.ways, .legend, .legend ~ *');
+  // the question and the map, with room around them: a map without its question says nothing
   const map = await page.locator('svg.fork-map').boundingBox();
   const title = await page.getByRole('heading', { level: 1 }).boundingBox();
-  // as tall as the title and the map, with room around them
-  const tall = map.y + map.height - title.y + 44;
-  await hide(page, '.ways, .legend, .legend ~ *');
-  await card('fork-card.png', await page.screenshot({ clip: { x: 450 - tall / 1.05, y: title.y - 22, width: tall / 0.525, height: tall } }));
-  await hide(page, 'h1');
-  const height = map.width * 0.625;
-  await picture('fork', await page.screenshot({ clip: { x: map.x, y: map.y + map.height / 2 - height / 2, width: map.width, height } }));
+  const frame = (ratio, room) => {
+    const height = map.y + map.height - title.y + room * 2;
+    return { x: map.x + map.width / 2 - (height * ratio) / 2, y: title.y - room, width: height * ratio, height };
+  };
+  await card('fork-card.png', await page.screenshot({ clip: frame(1200 / 630, 26) }));
+  await picture('fork', await page.screenshot({ clip: frame(1.6, 34) }));
 }
 
 async function meeting() {

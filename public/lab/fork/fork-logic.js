@@ -1,10 +1,10 @@
-// fork: one decision, three futures, and a map of what each would cost you.
-// nothing is sent anywhere, and the page's own policy refuses every connection.
-// a map lives in this tab, and in a link only if somebody copies one. the part
-// of a link after the # never reaches a server.
+// fork: one decision, three ways it could go, and a map of which one you would
+// miss. nothing is sent anywhere, and the page's own policy refuses every
+// connection. a map lives in this tab, and in a link only if somebody copies
+// one. the part of a link after the # never reaches a server.
 
-const EPSILON = 8;
-const STORAGE_KEY = 'fork.v1';
+const EPSILON = 8; // closer than this is too close to call
+const STORAGE_KEY = 'fork.v2';
 const HERE = 'https://adrianlumley.co/lab/fork/';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", serif';
@@ -20,7 +20,7 @@ const COLORS = {
   rust: '#a8472c',
 };
 
-const LIMIT = { decision: 80, future: 18 };
+const LIMIT = { decision: 80, future: 32, by: 12 };
 const STEPS = ['cover', 'decision', 'futures', 'rate0', 'rate1', 'rate2', 'map'];
 
 function clampInt(value, fallback = 50) {
@@ -29,36 +29,52 @@ function clampInt(value, fallback = 50) {
   return Math.max(0, Math.min(100, parsed));
 }
 
+// a name out of a link is a stranger's text. it may not turn the words around it,
+// and a cut never leaves half a letter
 function cleanText(value, limit) {
-  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, limit);
+  return String(value || '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, limit).replace(/[\ud800-\udbff]$/, '');
 }
 
 function normalizeMark(mark) {
   return {
     pull: clampInt(mark?.pull),
-    sting: clampInt(mark?.sting),
+    miss: clampInt(mark?.miss),
     reversibility: ['ink', 'pencil'].includes(mark?.reversibility) ? mark.reversibility : '',
     pullSet: Boolean(mark?.pullSet),
-    stingSet: Boolean(mark?.stingSet),
+    missSet: Boolean(mark?.missSet),
   };
 }
 
 const normalizeMarks = (marks) => Array.from({ length: 3 }, (_, index) => normalizeMark(marks?.[index]));
 const normalizeDay = (day) => (/^\d{4}-\d\d-\d\d$/.test(day) ? day : '');
+const complete = (mark) => Boolean(mark.pullSet && mark.missSet && mark.reversibility);
+
+// a step is there once the answers before it are. a fork that was sent comes
+// with its names, and they stay as they are
+export function canShow(state, step) {
+  const at = STEPS.indexOf(step);
+  if (at < 1) return at === 0;
+  if (at < 3) return !state.first && (at === 1 || Boolean(state.decision));
+  return Boolean(state.decision) && state.futures.every(Boolean) && state.marks.slice(0, at - 3).every(complete);
+}
 
 // `first` is a set of marks that came in a link: somebody else's, or one's own
-// from another day. `here` says the other set was made in this tab
+// from another day. `here` says the other set was made in this tab. `by` is a
+// name, if they gave one
 export function normalizeState(input = {}) {
-  return {
-    v: 1,
-    step: STEPS.includes(input.step) ? input.step : 'cover',
+  const state = {
+    v: 2,
+    step: 'cover',
     decision: cleanText(input.decision, LIMIT.decision),
     futures: Array.from({ length: 3 }, (_, index) => cleanText(input.futures?.[index], LIMIT.future)),
     marks: normalizeMarks(input.marks),
     on: normalizeDay(input.on),
+    by: cleanText(input.by, LIMIT.by),
     here: input.here !== false,
-    first: input.first ? { marks: normalizeMarks(input.first.marks), on: normalizeDay(input.first.on) } : null,
+    first: input.first ? { marks: normalizeMarks(input.first.marks), on: normalizeDay(input.first.on), by: cleanText(input.first.by, LIMIT.by) } : null,
   };
+  state.step = STEPS.slice(0, STEPS.indexOf(input.step) + 1).findLast((step) => canShow(state, step)) ?? 'cover';
+  return state;
 }
 
 const nameOf = (state, index) => state.futures[index] || `future ${index + 1}`;
@@ -66,122 +82,116 @@ const nameOf = (state, index) => state.futures[index] || `future ${index + 1}`;
 // would miss *ask for remote* most". `as` is how; everywhere else it is as is
 const tagged = (name) => `\u2068${name}\u2069`;
 
-/* ── what the marks say ─────────────────────────────────────────────────── */
+/* ── what the marks say: what they come to, and something to do next ────── */
+
+const list = (words) => (words.length > 2 ? `${words.slice(0, -1).join(', ')}, and ${words.at(-1)}` : words.join(' and '));
+const only = (indexes) => (indexes.length === 1 ? indexes[0] : -1);
+// every mark within a hair of the highest one, or of the lowest
+const highest = (marks, key) => [0, 1, 2].filter((i) => Math.max(...marks.map((mark) => mark[key])) - marks[i][key] <= EPSILON);
+const lowest = (marks, key) => [0, 1, 2].filter((i) => marks[i][key] - Math.min(...marks.map((mark) => mark[key])) <= EPSILON);
 
 export function readMap(input, as = String) {
   const state = normalizeState(input);
-  const entries = state.futures.map((_, index) => ({
-    name: as(nameOf(state, index)),
-    pull: state.marks[index].pull,
-    sting: state.marks[index].sting,
-    reversibility: state.marks[index].reversibility,
-  }));
+  const { marks } = state;
+  const name = (index) => as(nameOf(state, index));
+  const names = (indexes) => (indexes.length === 3 ? 'all three' : list(indexes.map(name)));
+  const [pulled, missed] = [highest(marks, 'pull'), highest(marks, 'miss')];
+  const [today, later] = [only(pulled), only(missed)];
+  const same = today >= 0 && today === later;
 
-  const pulls = entries.map((entry) => entry.pull);
-  const stings = entries.map((entry) => entry.sting);
-  if (Math.max(...pulls) - Math.min(...pulls) <= EPSILON && Math.max(...stings) - Math.min(...stings) <= EPSILON) {
-    return ['the map came out flat. either these futures are truly even, or the fork you are standing at is not the one you wrote down.'];
+  if (pulled.length === 3 && missed.length === 3) {
+    return ['the three came out level. either you would be fine with any of them, or the real choice is one you have not written down.'];
   }
 
-  const pullWinner = clearWinner(entries, 'pull');
-  const stingWinner = clearWinner(entries, 'sting');
-  const observations = [];
-
-  if (pullWinner && stingWinner && pullWinner.index !== stingWinner.index) {
-    observations.push(`${pullWinner.entry.name} pulls hardest today. ${stingWinner.entry.name} would sting most to lose at ten years. those are two different futures.`);
+  const said = [];
+  if (same) {
+    said.push(`${name(today)} pulls hardest today, and it is also the one you would miss most.`);
+  } else if (pulled.length === 2 && String(pulled) === String(missed)) {
+    said.push(`${names(pulled)} pull about the same today, and you would miss them about the same in ten years.`);
+  } else {
+    said.push([
+      today >= 0 ? `${name(today)} pulls hardest today.` : `today ${names(pulled)} pull about the same.`,
+      later >= 0 ? `in ten years you would miss ${name(later)} most.` : `in ten years you would miss ${names(missed)} about the same.`,
+      ...(today >= 0 && later >= 0 ? ['they change places at the cross.'] : []),
+    ].join(' '));
   }
 
-  if (pullWinner && stingWinner && pullWinner.index === stingWinner.index) {
-    observations.push('want and mourning point at the same future. whatever keeps you standing at this fork, it is not on this map.');
+  const inInk = (index) => marks[index].reversibility === 'ink';
+  const ask = 'ask somebody who has to live with the answer to mark the same three.';
+  if (today < 0 && later < 0) {
+    said.push(`nothing here settles it. mark it again in a week, or ${ask}`);
+  } else if (same) {
+    said.push(inInk(today) ? 'it is in ink, and there is no way back. what would you need to know first?' : 'it is in pencil too. you could start, and still come back.');
+  } else if (later < 0) {
+    said.push(inInk(today) ? `there is no way back from ${name(today)}, and only today puts it ahead. mark it again in a week and see if that holds.` : `${name(today)} is in pencil. you could try it, and still come back.`);
+  } else if (today < 0) {
+    said.push(inInk(later) ? `${name(later)} is in ink, so there is no trying it first. ${ask}` : `${name(later)} is in pencil. you could try it, and still come back.`);
+  } else if (inInk(today)) {
+    said.push(inInk(later) ? `both are in ink, so there is no trying either one first. ${ask}` : `${name(today)} is in ink and ${name(later)} is in pencil. start with ${name(later)}, and you can still change your mind.`);
+  } else {
+    said.push(inInk(later) ? `${name(today)} is in pencil. you could try it first, and still choose ${name(later)} later.` : `both are in pencil. you could try ${name(today)}, and still come back for ${name(later)}.`);
   }
 
-  if (stingWinner && stingWinner.entry.reversibility === 'pencil') {
-    observations.push(`${stingWinner.entry.name} would sting most to lose, and it is written in pencil. it is a future you could test and still return from.`);
+  const last = only(lowest(marks, 'pull'));
+  if (!same && last >= 0 && last === only(lowest(marks, 'miss'))) {
+    said.push(`${name(last)} is last on both. without it, this is a choice between two.`);
   }
-
-  if (pullWinner && pullWinner.entry.reversibility === 'ink') {
-    observations.push(`${pullWinner.entry.name} pulls hardest, and it is the one you cannot walk back.`);
-  }
-
-  const inkEntries = entries.map((entry, index) => ({ entry, index })).filter((item) => item.entry.reversibility === 'ink');
-  if (inkEntries.length === 1) {
-    const onlyInk = inkEntries[0];
-    const minPull = Math.min(...pulls);
-    const minSting = Math.min(...stings);
-    if (onlyInk.entry.pull === minPull && onlyInk.entry.sting === minSting) {
-      observations.push(`${onlyInk.entry.name} is the only branch in ink, and the one you would miss least.`);
-    }
-  }
-
-  if (entries.every((entry) => entry.reversibility === 'ink')) {
-    observations.push('all three are in ink. standing still is starting to look like a fourth branch.');
-  }
-
-  if (entries.every((entry) => entry.reversibility === 'pencil')) {
-    observations.push('all three are in pencil. whatever this decision costs, it is not permanence.');
-  }
-
-  const byPull = entries.map((entry, index) => ({ entry, index })).sort((a, b) => b.entry.pull - a.entry.pull);
-  if (Math.abs(byPull[0].entry.pull - byPull[1].entry.pull) <= EPSILON && Math.abs(byPull[0].entry.sting - byPull[1].entry.sting) > EPSILON) {
-    observations.push(`today cannot tell ${byPull[0].entry.name} from ${byPull[1].entry.name}. ten years from now can.`);
-  }
-
-  return observations.length ? observations.slice(0, 2) : ['the marks do not point to one answer. that is the map, not a failure of it.'];
+  return said;
 }
 
-function clearWinner(entries, key) {
-  const ranked = entries.map((entry, index) => ({ entry, index })).sort((a, b) => b.entry[key] - a.entry[key]);
-  return ranked[0].entry[key] - ranked[1].entry[key] > EPSILON ? ranked[0] : null;
+// what to call whoever made each of two sets. the one made in this tab is you
+function whose(state) {
+  const given = [state.first.by, state.here ? 'you' : state.by];
+  const known = given[0].toLowerCase() === given[1].toLowerCase() ? ['', ''] : given;
+  const unknown = [state.here ? 'whoever sent this' : 'the first person', 'the second person'];
+  return {
+    short: known.map((name, n) => name || ['first', 'second'][n]),
+    who: known.map((name, n) => name || unknown[n]),
+    marks: known.map((name, n) => (name === 'you' ? 'your marks' : name ? `${name}\u2019s marks` : ['first marks', 'second marks'][n])),
+  };
 }
 
 // two sets of marks on the same three futures
 export function readBoth(input, as = String) {
   const state = normalizeState(input);
-  const [first, second] = [state.first.marks, state.marks];
+  const sets = [state.first.marks, state.marks];
+  const { who } = whose(state);
   const name = (index) => as(nameOf(state, index));
-  const gaps = [0, 1, 2].flatMap((index) => ['pull', 'sting'].map((key) => ({ index, key, wide: Math.abs(first[index][key] - second[index][key]) })));
+  const gaps = [0, 1, 2].flatMap((index) => ['pull', 'miss'].map((key) => ({ index, key, wide: Math.abs(sets[0][index][key] - sets[1][index][key]) })));
   const widest = gaps.reduce((a, b) => (b.wide > a.wide ? b : a));
-  const split = [0, 1, 2].filter((index) => first[index].reversibility !== second[index].reversibility).map(name);
+  const split = [0, 1, 2].filter((index) => sets[0][index].reversibility !== sets[1][index].reversibility);
   if (!split.length && widest.wide <= EPSILON) {
-    return ['the two sets of marks agree. whatever is missing here, it is not a second opinion.'];
+    return ['the two sets of marks match. if it is still hard to decide, the reason is not on this map.'];
   }
 
-  const observations = [];
+  const said = [];
   // the one disagreement that somebody can go and settle
   if (split.length) {
-    const who = split.length > 1 ? `${split.slice(0, -1).join(', ')} and ${split.at(-1)} are` : `${split[0]} is`;
-    observations.push(`${who} in ink in one set and in pencil in the other. whether you could walk it back is a fact, not a feeling. find out first.`);
+    said.push(`the two sets disagree on whether ${list(split.map(name))} can be walked back. that can be found out, so start there.`);
   }
-  const [a, b] = [clearWinner(first, 'sting'), clearWinner(second, 'sting')];
-  if (a && b) {
-    observations.push(a.index === b.index
-      ? `both sets would miss ${name(a.index)} most.`
-      : `the first set would miss ${name(a.index)} most. the second would miss ${name(b.index)}. start the talk there.`);
+  const [a, b] = sets.map((marks) => only(highest(marks, 'miss')));
+  if (a >= 0 && a === b) {
+    said.push(`${name(a)} is the one ${state.here ? 'you would both' : 'both would'} miss most.`);
+  } else if (a >= 0 && b >= 0) {
+    said.push(`${who[0]} would miss ${name(a)} most, and ${who[1]} would miss ${name(b)}.${split.length ? '' : ' start the talk there.'}`);
   }
   if (widest.wide > EPSILON * 3) {
-    const word = widest.key === 'pull' ? pullQuality : stingQuality;
-    observations.push(`the widest gap is over ${name(widest.index)}. in the first set it ${word(first[widest.index][widest.key])}. in the second it ${word(second[widest.index][widest.key])}.`);
+    const [one, two] = sets.map((marks) => marks[widest.index][widest.key]);
+    said.push(`the widest gap is over ${name(widest.index)}. ${widest.key === 'pull'
+      ? `today it ${pulls(one, who[0])} and ${pulls(two, who[1])}.`
+      : `${who[0]} ${misses(one)}, and ${who[1]} ${misses(two)}.`}`);
   }
-  return observations.length ? observations : ['the two sets are close, and no one future splits them.'];
+  return said.length ? said : ['the two sets are close, and no one option splits them.'];
 }
 
-function pullQuality(value) {
-  const score = clampInt(value);
-  if (score <= 20) return 'barely pulls today';
-  if (score <= 45) return 'pulls lightly today';
-  if (score <= 65) return 'pulls steadily today';
-  if (score <= 85) return 'pulls strongly today';
-  return 'pulls hard today';
-}
-
-function stingQuality(value) {
-  const score = clampInt(value);
-  if (score <= 20) return 'barely stings at ten years';
-  if (score <= 45) return 'stings lightly at ten years';
-  if (score <= 65) return 'stings steadily at ten years';
-  if (score <= 85) return 'stings sharply at ten years';
-  return 'stings like a scar at ten years';
-}
+const inFifths = (value, words) => words[[20, 45, 65, 85, 100].findIndex((top) => value <= top)];
+const pulls = (value, who) => inFifths(value, [`barely pulls ${who}`, `pulls ${who} lightly`, `pulls ${who} steadily`, `pulls ${who} strongly`, `pulls ${who} hard`]);
+const misses = (value) => inFifths(value, ['would hardly miss it', 'would miss it a little', 'would miss it', 'would miss it a lot', 'would miss it badly']);
+const inWords = ({ pull, miss, reversibility }) => [
+  inFifths(pull, ['barely pulls today', 'pulls lightly today', 'pulls steadily today', 'pulls strongly today', 'pulls hard today']),
+  inFifths(miss, ['hardly missed in ten years', 'missed a little in ten years', 'missed in ten years', 'missed a lot in ten years', 'missed badly in ten years']),
+  reversibility,
+].join(', ');
 
 /* ── a link that holds a map ────────────────────────────────────────────── */
 
@@ -192,9 +202,10 @@ export function mapLink(input) {
   const state = normalizeState(input);
   const q = new URLSearchParams({ decide: state.decision });
   state.futures.forEach((future) => q.append('way', future));
-  [state.first, { marks: state.marks, on: state.on }].filter(Boolean).forEach((set) => {
-    q.append('marks', set.marks.map((mark) => `${mark.pull}.${mark.sting}.${mark.reversibility}`).join('-'));
+  [state.first, { marks: state.marks, on: state.on, by: state.by }].filter(Boolean).forEach((set) => {
+    q.append('marks', set.marks.map((mark) => `${mark.pull}.${mark.miss}.${mark.reversibility}`).join('-'));
     q.append('on', set.on);
+    q.append('by', set.by);
   });
   return `#${q}`;
 }
@@ -203,10 +214,12 @@ export function readLink(hash) {
   const q = new URLSearchParams(String(hash).replace(/^#/, ''));
   const decision = cleanText(q.get('decide'), LIMIT.decision);
   const futures = q.getAll('way').map((way) => cleanText(way, LIMIT.future)).filter(Boolean);
+  const [days, names] = [q.getAll('on'), q.getAll('by')];
   const sets = q.getAll('marks').slice(0, 2).map((text, index) => ({
     marks: text.split('-').map((mark) => SIGN.exec(mark)).filter(Boolean)
-      .map(([, pull, sting, reversibility]) => ({ pull, sting, reversibility, pullSet: true, stingSet: true })),
-    on: q.getAll('on')[index],
+      .map(([, pull, miss, reversibility]) => ({ pull, miss, reversibility, pullSet: true, missSet: true })),
+    on: days[index],
+    by: names[index],
   }));
   if (!decision || futures.length !== 3 || !sets.length || sets.some((set) => set.marks.length !== 3)) return null;
   const [first, second] = sets;
@@ -239,18 +252,20 @@ function waver(seed, point) {
 
 const along = (t, [a, b, c, d]) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
 
-// from how hard it pulls today to how much it stings at ten years
+// from how hard it pulls today to how much it would be missed in ten years
 function strand(mark, name, index, top, bottom) {
   const seed = seedForName(name, index);
-  const [leftY, rightY] = [vertical(mark.pull, top, bottom), vertical(mark.sting, top, bottom)];
+  const [leftY, rightY] = [vertical(mark.pull, top, bottom), vertical(mark.miss, top, bottom)];
   return [leftY, leftY + waver(seed, 1), rightY + waver(seed, 2), rightY];
 }
 const bendsAt = (left, right) => [left, left + (right - left) * 0.42, right - (right - left) * 0.42, right];
 const curve = (xs, ys) => `C ${r(xs[1])} ${r(ys[1])} ${r(xs[2])} ${r(ys[2])} ${r(xs[3])} ${r(ys[3])}`;
 
-export function mapGeometry(input, width = 760, height = 360, side = width <= 420 ? 96 : 124) {
+const isCompact = (width) => width <= 560;
+
+export function mapGeometry(input, width = 760, height = 360, side = isCompact(width) ? 96 : 170) {
   const state = normalizeState(input);
-  const compact = width <= 420;
+  const compact = isCompact(width);
   const [top, bottom] = [66, height - 34];
   const [startX, splitX, leftX, rightX] = [compact ? 4 : 16, compact ? 26 : 70, compact ? 84 : 176, width - side];
   const xs = bendsAt(leftX, rightX);
@@ -274,29 +289,36 @@ export function mapGeometry(input, width = 760, height = 360, side = width <= 42
 // where the one that pulls hardest today passes the one you would miss most.
 // no cross when they are the same future, or when either is too close to call
 function crossingOf(entries, xs) {
-  const [a, b] = [clearWinner(entries, 'pull'), clearWinner(entries, 'sting')];
-  if (!a || !b || a.index === b.index) return null;
+  const [from, to] = [only(highest(entries, 'pull')), only(highest(entries, 'miss'))];
+  if (from < 0 || to < 0 || from === to) return null;
+  const [a, b] = [entries[from].ys, entries[to].ys];
   let [low, high] = [0, 1];
   for (let i = 0; i < 24; i += 1) {
     const t = (low + high) / 2;
-    if (along(t, a.entry.ys) < along(t, b.entry.ys)) low = t;
+    if (along(t, a) < along(t, b)) low = t;
     else high = t;
   }
-  return { x: along(low, xs), y: along(low, a.entry.ys), between: [a.index, b.index] };
+  return { x: along(low, xs), y: along(low, a), between: [from, to] };
 }
 
-// the whole name, on two lines if it needs them: three branches that begin the
-// same way have to stay three branches
-export function labelLines(name, limit) {
+// how many columns of a typewriter a text takes. han, kana, hangul and most
+// pictures take two
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u;
+const letters = (text) => Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment);
+const cells = (text) => letters(text).reduce((sum, letter) => sum + (WIDE.test(letter) ? 2 : 1), 0);
+
+// the whole name, on as many lines as it needs: three branches that begin the
+// same way have to stay three branches. a typewriter is counted, another face measured
+export function labelLines(name, limit, wide = cells) {
   const lines = [''];
-  cleanText(name, 80).split(' ').forEach((word) => {
-    const line = lines[lines.length - 1];
-    if (line && line.length + 1 + word.length > limit) lines.push(word);
-    else lines[lines.length - 1] = line ? `${line} ${word}` : word;
-    while (lines[lines.length - 1].length > limit) {
-      const long = lines.pop();
-      lines.push(long.slice(0, limit), long.slice(limit));
-    }
+  cleanText(name, LIMIT.decision).split(' ').forEach((word) => {
+    const longer = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+    if (wide(longer) <= limit) { lines[lines.length - 1] = longer; return; }
+    if (lines.at(-1)) lines.push('');
+    letters(word).forEach((letter) => {
+      if (wide(lines.at(-1) + letter) > limit) lines.push('');
+      lines[lines.length - 1] += letter;
+    });
   });
   return lines;
 }
@@ -317,12 +339,14 @@ function apart(labels, top, bottom) {
   return order;
 }
 
+// what each axis asks, and the words at its two ends
+const AXES = { pull: ['pulls today', 'hard', 'barely'], miss: ['missed in ten years', 'badly', 'hardly'] };
 const pen = (reversibility) => (reversibility === 'ink' ? 2.5 : 1.5);
 
-function mapFigure(input, { width = 760, height = 360, side, limit = 14, size = 12 } = {}) {
+function mapFigure(input, { width = 760, height = 360, side, limit = 20, size = 12 } = {}) {
   const map = mapGeometry(input, width, height, side);
   const step = size + 3;
-  const x = map.rightX + (width <= 420 ? 10 : 18);
+  const x = map.rightX + (isCompact(width) ? 10 : 18);
   const labels = apart(map.entries.map((entry) => {
     const lines = labelLines(entry.name, limit);
     return { index: entry.index, lines, kind: entry.reversibility, y: entry.rightY, tall: (lines.length + 1) * step };
@@ -331,7 +355,7 @@ function mapFigure(input, { width = 760, height = 360, side, limit = 14, size = 
     width,
     height,
     parts: [
-      ...[[map.leftX, 'pulls today', 'hard', 'barely'], [map.rightX, 'stings at ten years', 'a scar', 'a shrug']].flatMap(([at, what, most, least]) => [
+      ...[[map.leftX, ...AXES.pull], [map.rightX, ...AXES.miss]].flatMap(([at, what, most, least]) => [
         { d: `M ${at} ${map.top - 12} V ${map.bottom + 12}`, stroke: COLORS.strongHairline, pen: 1 },
         { lines: [what], x: at, y: 14, anchor: 'middle', size: size + 1, class: 'map-label' },
         { lines: [most], x: at, y: map.top - 20, anchor: 'middle', size: size - 1, color: COLORS.faint },
@@ -350,35 +374,47 @@ function mapFigure(input, { width = 760, height = 360, side, limit = 14, size = 
 const cross = ({ x, y }, arm) => `M ${r(x - arm)} ${r(y - arm)} L ${r(x + arm)} ${r(y + arm)} M ${r(x + arm)} ${r(y - arm)} L ${r(x - arm)} ${r(y + arm)}`;
 
 // two sets of marks, one small map for each future, with the gap filled in
-function bothFigure(input, { width = 760, columns = 3, tall = 222 } = {}) {
+function bothFigure(input, { width = 760, columns = 3, tall = 272, height } = {}) {
   const state = normalizeState(input);
-  const gutter = 30;
+  const { short } = whose(state);
+  const stacked = columns === 1;
+  const gutter = stacked ? 0 : 34;
   const across = (width - gutter * (columns - 1)) / columns;
+  const ruler = document.createElement('canvas').getContext('2d');
+  ruler.font = `17px ${SERIF}`;
+  const names = state.futures.map((_, index) => labelLines(nameOf(state, index), across - 2, (text) => ruler.measureText(text).width));
+  const taller = (Math.max(...names.map((lines) => lines.length)) - 1) * 19;
+  const beside = Math.max(...short.map(cells)) * 6.7 + 12;
+  const each = height ?? tall + taller;
+  const head = stacked ? 26 : 0;
+  // a column of small maps has one pair of axes. side by side, each has its own
+  const axes = (left, right, y) => [[left, AXES.pull[0], undefined], [right, AXES.miss[0], 'end']].map(([x, what, anchor]) => (
+    { lines: stacked ? [what] : labelLines(what, 10), x, y, step: 14, anchor, size: 12, class: 'map-label' }));
   const parts = state.futures.flatMap((_, index) => {
-    const name = nameOf(state, index);
-    const left = columns === 1 ? 1 : index * (across + gutter) + 1;
-    const from = columns === 1 ? index * tall : 0;
-    const right = left + across - 54;
-    const [top, bottom] = [from + 50, from + tall - 18];
+    const left = (stacked ? 0 : index * (across + gutter)) + 1;
+    const from = head + (stacked ? index * each : 0);
+    const right = left + across - beside;
+    const [top, bottom] = [from + taller + 66, from + each - (stacked ? 34 : 62)];
     const xs = bendsAt(left, right);
-    const sets = [state.first.marks[index], state.marks[index]].map((mark, n) => ({ mark, n, ys: strand(mark, name + n, index, top, bottom), ...[{ stroke: COLORS.ink, word: 'first' }, { stroke: COLORS.rust, word: 'second' }][n] }));
+    const sets = [state.first.marks[index], state.marks[index]].map((mark, n) => ({ mark, n, ys: strand(mark, nameOf(state, index) + n, index, top, bottom), stroke: [COLORS.ink, COLORS.rust][n] }));
     const [a, b] = sets;
     const back = (values) => [...values].reverse();
     const [one, two] = [a.mark.reversibility, b.mark.reversibility];
     return [
-      { lines: [name], x: left, y: from + 15, size: 17, face: SERIF, color: COLORS.ink, class: 'both-name' },
-      { lines: [one === two ? `${one} in both` : `first in ${one}, second in ${two}`], x: left, y: from + 32, size: 11, color: one === two ? COLORS.faint : COLORS.rust },
+      { lines: names[index], x: left, y: from + 15, step: 19, size: 17, face: SERIF, color: COLORS.ink, class: 'both-name' },
+      { lines: [one === two ? `${one} in both` : `${short[0]}: ${one}, ${short[1]}: ${two}`], x: left, y: from + taller + 32, size: 11, color: one === two ? COLORS.faint : COLORS.rust },
       { d: `M ${r(xs[0])} ${r(a.ys[0])} ${curve(xs, a.ys)} L ${r(xs[3])} ${r(b.ys[3])} ${curve(back(xs), back(b.ys))} Z`, fill: COLORS.between, class: 'both-gap' },
-      ...[left, right].map((at) => ({ d: `M ${r(at)} ${top - 6} V ${bottom + 6}`, stroke: COLORS.strongHairline, pen: 1 })),
+      ...[[left, AXES.pull, undefined], [right, AXES.miss, 'end']].flatMap(([at, [, most, least], anchor]) => [
+        { d: `M ${r(at)} ${top - 6} V ${bottom + 6}`, stroke: COLORS.strongHairline, pen: 1 },
+        { lines: [most], x: at, y: top - 12, anchor, size: 10, color: COLORS.faint },
+        { lines: [least], x: at, y: bottom + 18, anchor, size: 10, color: COLORS.faint },
+      ]),
       ...sets.map((set) => ({ d: `M ${r(xs[0])} ${r(set.ys[0])} ${curve(xs, set.ys)}`, stroke: set.stroke, pen: pen(set.mark.reversibility), class: 'map-branch', branch: index })),
-      ...apart(sets.map((set) => ({ ...set, index: set.n, y: set.ys[3], tall: 9 })), top - 6, bottom + 12).map((set) => ({ lines: [set.word], x: right + 8, y: set.y + 4, size: 11, color: set.stroke })),
-      ...(columns === 3 || index === 2 ? [
-        { lines: ['pull', 'today'], x: left, y: bottom + 22, step: 14, size: 11, color: COLORS.faint },
-        { lines: ['sting at', 'ten years'], x: right, y: bottom + 22, step: 14, anchor: 'end', size: 11, color: COLORS.faint },
-      ] : []),
+      ...apart(sets.map((set) => ({ ...set, index: set.n, y: set.ys[3], tall: 9 })), top - 6, bottom + 12).map((set) => ({ lines: [short[set.n]], x: right + 8, y: set.y + 4, size: 11, color: set.stroke, class: 'both-who' })),
+      ...(stacked ? [] : axes(left, right, bottom + 38)),
     ];
   });
-  return { width, height: (columns === 1 ? tall * 3 : tall) + 24, parts };
+  return { width, height: stacked ? head + each * 3 : each, parts: [...(stacked ? axes(1, 1 + across - beside, 12) : []), ...parts] };
 }
 
 function makeSvgElement(tag, attrs = {}) {
@@ -397,8 +433,8 @@ function paintSvg(svg, { width, height, parts }) {
     const text = makeSvgElement('text', { ...shared, 'font-size': part.size, 'font-family': part.face ?? MONO, fill: part.color ?? COLORS.graphite, 'text-anchor': part.anchor });
     part.lines.forEach((line, i) => {
       const span = makeSvgElement('tspan', { x: r(part.x), y: r(part.y + i * (part.step ?? 0)) });
-      // read out as one name
-      span.textContent = i < part.lines.length - 1 ? `${line} ` : line;
+      // one name, also when it is copied. at the end of a line that is set to the right, the space would show
+      span.textContent = i < part.lines.length - 1 && part.anchor !== 'end' ? `${line} ` : line;
       text.append(span);
     });
     return text;
@@ -429,8 +465,8 @@ function paintCanvas(ctx, { parts }, x, y, scale) {
 
 const readings = (state, as) => (state.first ? readBoth(state, as) : readMap(state, as));
 const questionFor = (state) => (state.first
-  ? 'one question neither set can hold: who lives with the answer on an ordinary tuesday?'
-  : 'one question the map cannot hold: which of these doors is closing on its own, whether or not you choose?');
+  ? 'one thing the marks do not show: who lives with the answer every day?'
+  : 'one thing the map cannot show: which of these goes away if you wait?');
 
 export function dayWords(day, now = new Date()) {
   if (!day) return 'another day';
@@ -438,22 +474,31 @@ export function dayWords(day, now = new Date()) {
   return new Date(year, month - 1, date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(year === now.getFullYear() ? {} : { year: 'numeric' }) }).toLowerCase().replaceAll(' ', '\u00a0');
 }
 const today = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-const setsLine = (state) => `first marks, ${dayWords(state.first.on)}. second marks, ${dayWords(state.on)}.`;
+const setsLine = (state) => whose(state).marks.map((marks, n) => `${marks}, ${dayWords([state.first, state][n].on)}.`).join(' ');
 
 /* ── the picture ────────────────────────────────────────────────────────── */
 
-function wrap(ctx, text, maxWidth) {
-  const lines = [''];
-  String(text).split(/\s+/).filter(Boolean).forEach((word) => {
-    const longer = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
-    if (ctx.measureText(longer).width > maxWidth && lines.at(-1)) lines.push(word);
-    else lines[lines.length - 1] = longer;
+// words set in lines, with the names in italics. a full stop stays with the name before it
+function setLines(ctx, text, wide, font) {
+  const units = [];
+  text.split(/\u2068(.*?)\u2069/).forEach((part, i) => part.split(/(?= )/).filter(Boolean).forEach((word) => {
+    const piece = { word, font: i % 2 ? `italic ${font}` : font };
+    if (word.startsWith(' ') || !units.length) units.push([piece]);
+    else units.at(-1).push(piece);
+  }));
+  const width = (pieces) => pieces.reduce((sum, piece) => { ctx.font = piece.font; return sum + ctx.measureText(piece.word).width; }, 0);
+  const lines = [[]];
+  units.forEach((unit) => {
+    if (lines.at(-1).length && width([...lines.at(-1), ...unit]) > wide) lines.push([]);
+    const line = lines.at(-1);
+    line.push(...(line.length ? unit : unit.map((piece, i) => (i ? piece : { ...piece, word: piece.word.trimStart() }))));
   });
   return lines;
 }
 
 export function drawExportCanvas(canvas, input, now = new Date()) {
-  const state = normalizeState(input);
+  // a picture is passed on, and then "you" is somebody else
+  const state = normalizeState({ ...input, here: false });
   const ctx = canvas.getContext('2d');
   const [left, wide, rule] = [88, 904, 1168];
   canvas.width = 1080;
@@ -462,11 +507,14 @@ export function drawExportCanvas(canvas, input, now = new Date()) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const write = (text, y, font, step, color = COLORS.ink) => {
-    ctx.font = font;
     ctx.fillStyle = color;
-    wrap(ctx, text, wide).forEach((line, i) => ctx.fillText(line, left, y + i * step));
+    setLines(ctx, text, wide, font).forEach((line, i) => line.reduce((x, piece) => {
+      ctx.font = piece.font;
+      ctx.fillText(piece.word, x, y + i * step);
+      return x + ctx.measureText(piece.word).width;
+    }, left));
   };
-  const tall = (text, font, step) => { ctx.font = font; return wrap(ctx, text, wide).length * step; };
+  const tall = (text, font, step) => setLines(ctx, text, wide, font).length * step;
   const [title, body, small] = [`44px ${SERIF}`, `29px ${SERIF}`, `22px ${MONO}`];
 
   write('fork', 112, `48px ${SERIF}`, 0);
@@ -476,11 +524,9 @@ export function drawExportCanvas(canvas, input, now = new Date()) {
   if (state.first) { write(setsLine(state), y - 8, small, 0, COLORS.graphite); y += 30; }
 
   // the figure takes what the words leave
-  const said = readings(state);
-  const words = said.reduce((sum, text) => sum + tall(text, body, 38) + 14, 0);
-  // there is room beside the map here, so each name fits on one line
-  const figure = state.first ? bothFigure(state, { width: 460, columns: 1, tall: 130 }) : mapFigure(state, { height: 460, side: 184, limit: LIMIT.future, size: 14 });
-  const room = rule - 30 - words - y;
+  const said = readings(state, tagged);
+  const room = rule - 30 - y - said.reduce((sum, text) => sum + tall(text, body, 38) + 14, 0);
+  const figure = state.first ? bothFigure(state, { width: 660, height: (room * 660) / wide }) : mapFigure(state, { height: 460, side: 184, limit: 18, size: 14 });
   const scale = Math.min(wide / figure.width, room / figure.height);
   paintCanvas(ctx, figure, left + (wide - figure.width * scale) / 2, y, scale);
   y += figure.height * scale + 52;
@@ -492,19 +538,20 @@ export function drawExportCanvas(canvas, input, now = new Date()) {
   write(now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }).toLowerCase(), 1308, small, 0, COLORS.graphite);
 }
 
-export function saveMapPng(input) {
+// says what there is to say once it is done: the share sheet speaks for itself
+export async function saveMapPng(input) {
   const canvas = document.createElement('canvas');
   drawExportCanvas(canvas, input);
-  canvas.toBlob(async (blob) => {
-    const file = new File([blob], 'fork-map.png', { type: 'image/png' });
-    // on a phone the share sheet is how a picture gets into the photos
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (error) { if (error.name === 'AbortError') return; }
-    }
-    const link = Object.assign(document.createElement('a'), { download: file.name, href: URL.createObjectURL(blob) });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-  }, 'image/png');
+  const blob = await new Promise((done) => { canvas.toBlob(done, 'image/png'); });
+  const file = new File([blob], 'fork-map.png', { type: 'image/png' });
+  // on a phone the share sheet is how a picture gets into the photos
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return ''; } catch (error) { if (error.name === 'AbortError') return ''; }
+  }
+  const link = Object.assign(document.createElement('a'), { download: file.name, href: URL.createObjectURL(blob) });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  return `downloading ${file.name}.`;
 }
 
 /* ── the page ───────────────────────────────────────────────────────────── */
@@ -512,7 +559,7 @@ export function saveMapPng(input) {
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   Object.entries(props).forEach(([key, value]) => {
-    if (key in node && typeof value !== 'string') node[key] = value;
+    if (key === 'value' || (key in node && typeof value !== 'string')) node[key] = value;
     else node.setAttribute(key, value);
   });
   node.append(...children);
@@ -525,8 +572,12 @@ function button(text, handler, kind = 'primary') {
   return node;
 }
 
-const sliderValueText = (value, low, high) => `about ${Math.round(clampInt(value) / 10)} of 10, from ${low} to ${high}`;
-const complete = (mark) => Boolean(mark.pullSet && mark.stingSet && mark.reversibility);
+// one that anybody can see the point of: a house that is sold stays sold
+const EXAMPLE = {
+  decision: 'what to do with the house',
+  futures: ['selling it', 'renting it', 'staying put'],
+  marks: [{ pull: 92, miss: 10, reversibility: 'ink' }, { pull: 36, miss: 42, reversibility: 'pencil' }, { pull: 16, miss: 94, reversibility: 'pencil' }],
+};
 
 function initForkApp() {
   const root = document.querySelector('[data-fork-app]');
@@ -541,24 +592,27 @@ function initForkApp() {
   const narrow = matchMedia('(max-width: 720px)');
   let confirmStart = false;
 
+  // each question is an entry in the browser's history, so its back button goes
+  // back a question. the tab keeps the answers, and the entry only which step
   const sent = readLink(location.hash);
   let state = sent ?? restore();
+  persist();
   // a link is read once. after that the tab holds it, and the words are out of
   // the address bar
-  if (sent) persist();
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  addEventListener('hashchange', () => { if (readLink(location.hash)) location.reload(); });
+  history.replaceState({ ...(sent ? {} : history.state), step: state.step }, '', location.pathname + location.search);
+  history.scrollRestoration = 'manual';
 
   function restore() {
     try {
-      return normalizeState(JSON.parse(sessionStorage.getItem(STORAGE_KEY)) ?? {});
+      const kept = JSON.parse(sessionStorage.getItem(STORAGE_KEY)) ?? {};
+      return normalizeState({ ...kept, step: history.state?.step ?? kept.step });
     } catch {
       return normalizeState();
     }
   }
   function persist() {
     try {
-      if (state.step === 'cover' && !state.first) sessionStorage.removeItem(STORAGE_KEY);
+      if (state.step === 'cover' && !state.first && !state.decision) sessionStorage.removeItem(STORAGE_KEY);
       else sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch { /* a private window may say no. the map still draws */ }
   }
@@ -568,9 +622,23 @@ function initForkApp() {
     persist();
   }
   function go(step, patch = {}) {
+    const from = state.step;
     note({ ...patch, step });
+    history.pushState({ step, from }, '');
     render();
   }
+  function back(step) {
+    if (history.state?.from === step) history.back();
+    else go(step);
+  }
+  addEventListener('popstate', ({ state: entry }) => {
+    // another fork's link, put in the address of this one
+    if (readLink(location.hash)) location.reload();
+    else if (!entry?.step) history.replaceState({ step: state.step }, '', location.pathname + location.search);
+    else if (canShow(state, entry.step)) { note({ step: entry.step }); render(); }
+    // it was erased since. there is nothing to go back to, so go on to the one before
+    else history.back();
+  });
 
   const screens = { cover: () => (state.first ? renderInvitation() : renderCover()), decision: renderDecision, futures: renderFutures, map: renderMap };
   const spoken = { cover: 'fork cover', decision: 'decision', futures: 'three futures', map: 'map' };
@@ -578,7 +646,9 @@ function initForkApp() {
   function render() {
     const rate = state.step.startsWith('rate') ? Number(state.step.slice(4)) : -1;
     confirmStart = false;
+    narrow.onchange = null;
     root.dataset.step = state.step;
+    root.toggleAttribute('data-sent', Boolean(state.first));
     els.body.replaceChildren();
     els.startOver.hidden = state.step === 'cover';
     els.startOver.textContent = 'start over';
@@ -589,69 +659,85 @@ function initForkApp() {
     scrollTo(0, 0);
   }
 
-  // one line that becomes three: what this is, before a word of it is read
-  function emblem() {
-    const svg = makeSvgElement('svg', { class: 'emblem', 'aria-hidden': 'true' });
-    const map = mapGeometry({ futures: ['stay put', 'take the offer', 'start over'], marks: [{ pull: 52, sting: 8 }, { pull: 96, sting: 40 }, { pull: 14, sting: 98 }] }, 420, 250, 20);
-    paintSvg(svg, { width: 420, height: 250, parts: [
-      { d: map.trunk, stroke: COLORS.ink, pen: 3, class: 'map-trunk' },
-      ...map.entries.map(({ path, index }) => ({ d: path, stroke: index === 1 ? COLORS.ink : COLORS.graphite, pen: index === 1 ? 3 : 1.7, class: 'map-branch' })),
-      { d: cross(map.crossing, 8), stroke: COLORS.rust, pen: 2.4, class: 'crossing-mark' },
-    ] });
+  // somebody's own words, large. on-prem stays in one piece, and a monster does not
+  function setTitle(text) {
+    els.title.replaceChildren(...text.split(/(\S+-\S+)/).map((part) => (part.includes('-') && part.length <= 16 ? el('span', {}, part) : part)));
+  }
+
+  // drawn once. turned, resized or sent to a printer, it is simply there
+  function drawing(label, figure) {
+    const svg = makeSvgElement('svg', { class: 'fork-map', role: 'img', 'aria-label': label });
+    const paint = () => {
+      paintSvg(svg, figure(narrow.matches));
+      svg.classList.toggle('is-narrow', narrow.matches);
+    };
+    paint();
+    narrow.onchange = () => { svg.classList.add('is-still'); paint(); };
     return svg;
   }
 
   function renderCover() {
     els.title.textContent = 'fork';
     els.body.append(
-      paragraph('one decision, three futures, and a map of what each would cost you.'),
-      paragraph('no account, no ai, nothing leaves this page. the map is gone when you close the tab, unless you save it.'),
-      paragraph('takes about three minutes.', 'copy small'),
-      button('draw the fork', () => go('decision')),
-      emblem(),
+      paragraph('one hard decision, three ways it could go, and a map of which one you would miss.'),
+      el('figure', {},
+        drawing(`an example map. ${readMap(EXAMPLE)[0]}`, (small) => mapFigure(EXAMPLE, small ? { width: 320, height: 264, limit: 12 } : { width: 540, height: 286, side: 150, limit: 18 })),
+        el('figcaption', { class: 'legend' }, `an example: ${EXAMPLE.decision}.`)),
+      button('draw your own', () => go('decision')),
+      paragraph('when it is drawn, you can send it to somebody who has to live with the answer too. they mark the same three before they see yours.'),
+      paragraph('about three minutes. no account, no ai, and nothing leaves this page unless you send it. close the tab and it is gone.', 'copy small'),
     );
   }
 
   // somebody sent this fork, or the same person did a month ago
   function renderInvitation() {
-    els.title.textContent = state.decision;
+    setTitle(state.decision);
     els.body.append(
-      paragraph(`someone is standing at this fork. it could go three ways: ${tagged(state.futures[0])}, ${tagged(state.futures[1])}, or ${tagged(state.futures[2])}.`),
-      paragraph(`they marked each one on ${dayWords(state.first.on)}. maybe that was you. mark them yourself before you look, and then both maps are drawn together.`),
-      paragraph('takes about two minutes. nothing leaves this page.', 'copy small'),
+      paragraph(`${state.first.by || 'somebody'} is deciding this, and wants your marks too. it could go three ways: ${tagged(state.futures[0])}, ${tagged(state.futures[1])}, or ${tagged(state.futures[2])}.`),
+      paragraph(`they marked all three on ${dayWords(state.first.on)}. mark them yourself before you see how. then both are drawn on one map.`),
       button('mark the three', () => go('rate0')),
+      paragraph('about two minutes. no account, no ai, and nothing leaves this page unless you send it.', 'copy small'),
     );
     els.title.setAttribute('tabindex', '-1');
   }
 
   function form(onSubmit, ...children) {
     const node = el('form', { class: 'stack', 'aria-labelledby': 'screen-title', noValidate: true }, ...children);
-    node.addEventListener('submit', (event) => { event.preventDefault(); onSubmit(); });
+    node.addEventListener('submit', (event) => { event.preventDefault(); onSubmit(event.submitter); });
     return node;
   }
-  function steps(nextText, back) {
-    return el('div', { class: 'actions' }, button(nextText), button('back', () => go(back), 'plain'));
-  }
+  const steps = (nextText, before) => el('div', { class: 'actions' }, button(nextText), button('back', () => back(before), 'plain'));
+
+  // a field that grows with what is in it, so that its beginning stays in sight.
+  // a browser may send what it checks the spelling of to a server, so it is off
   function line(props, hint, onInput) {
-    const input = el('input', { type: 'text', autocomplete: 'off', required: true, enterkeyhint: 'next', 'aria-describedby': hint.id, ...props });
-    input.addEventListener('input', () => onInput(input.value));
+    const input = el('textarea', { rows: '1', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', required: true, 'aria-invalid': 'false', 'aria-describedby': hint.id, ...props });
+    input.addEventListener('input', () => {
+      onInput(input.value);
+      input.setAttribute('aria-invalid', 'false');
+      hint.textContent = input.value.length >= input.maxLength ? `${input.maxLength} letters is as long as this can be.` : '';
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      // enter may be picking a word in japanese or chinese. safari only says so with its old number
+      if (!event.isComposing && event.keyCode !== 229) input.form.requestSubmit();
+    });
     return input;
   }
+  const ask = (hint, input, words) => {
+    hint.textContent = words;
+    if (words) input.setAttribute('aria-invalid', 'true');
+    input.focus();
+  };
 
   function renderDecision() {
     els.title.textContent = 'what are you deciding?';
-    const hint = el('p', { class: 'hint', id: 'decision-hint', hidden: Boolean(state.decision) }, 'give it a name, even a rough one.');
-    const input = line({ name: 'decision', maxLength: LIMIT.decision, value: state.decision, 'aria-labelledby': 'screen-title' }, hint, (decision) => {
-      note({ decision });
-      hint.hidden = Boolean(state.decision);
-    });
+    const hint = el('p', { class: 'hint', id: 'decision-hint', role: 'status' });
+    const input = line({ name: 'decision', rows: '2', maxLength: LIMIT.decision, enterkeyhint: 'go', value: state.decision, 'aria-labelledby': 'screen-title' }, hint, (decision) => note({ decision }));
     els.body.append(
-      paragraph('leave the job, stay in the city, say it out loud.', 'copy small'),
-      form(() => {
-        if (state.decision) { go('futures'); return; }
-        hint.hidden = false;
-        input.focus();
-      }, input, hint, steps('next', 'cover')),
+      paragraph('for example: leave the job, move to lisbon, or retire the old product.', 'copy small'),
+      form(() => (state.decision ? go('futures') : ask(hint, input, 'give it a name, even a rough one.')), input, hint, steps('next', 'cover')),
     );
     // the question names the field here, so it need not name the form as well
     input.form.removeAttribute('aria-labelledby');
@@ -660,101 +746,101 @@ function initForkApp() {
 
   function renderFutures() {
     els.title.textContent = 'name three ways it could go.';
-    const hint = el('p', { class: 'hint', id: 'futures-hint', hidden: true }, 'give each branch a name.');
-    const inputs = ['stay put', 'take the offer', 'start over'].map((placeholder, index) => line({
-      name: `future-${index}`, maxLength: LIMIT.future, placeholder, value: state.futures[index], 'aria-label': `${['first', 'second', 'third'][index]} way`,
+    const hint = el('p', { class: 'hint', id: 'futures-hint', role: 'status' });
+    const inputs = ['staying put', 'taking the offer', 'asking for more time'].map((placeholder, index) => line({
+      name: `future-${index}`, maxLength: LIMIT.future, placeholder, enterkeyhint: index < 2 ? 'next' : 'go', value: state.futures[index], 'aria-label': `${['first', 'second', 'third'][index]} way`,
     }, hint, (value) => note({ futures: state.futures.with(index, value) })));
     els.body.append(
       paragraph('a few words each. short enough to fit on a branch.', 'copy small'),
-      form(() => {
+      form((pressed) => {
         const empty = state.futures.indexOf('');
-        if (empty < 0) { go('rate0'); return; }
-        hint.hidden = false;
-        inputs[empty].focus();
+        // enter goes to the next empty one. only the button says that one is missing
+        if (empty < 0) go('rate0');
+        else ask(hint, inputs[empty], pressed ? 'give each of the three a name.' : '');
       }, ...inputs, hint, steps('next', 'decision')),
     );
     inputs[0].focus({ preventScroll: true });
   }
 
   function renderRate(index) {
-    els.title.textContent = nameOf(state, index);
-    const hint = el('p', { class: 'hint', id: `rate-hint-${index}`, hidden: complete(state.marks[index]) }, 'mark both lines and choose pencil or ink.');
-    const mark = (patch) => {
-      note({ marks: state.marks.with(index, { ...state.marks[index], ...patch }) });
-      hint.hidden = complete(state.marks[index]);
-    };
+    setTitle(nameOf(state, index));
     const now = state.marks[index];
+    const hint = el('p', { class: 'hint', id: `rate-hint-${index}`, role: 'status' });
+    let pressed = false;
+    // once somebody has pressed next too early: what is missing, and only that
+    const check = () => {
+      const { pullSet, missSet, reversibility } = state.marks[index];
+      const missing = [!pullSet && 'how hard it pulls', !missSet && 'how much you would miss it', !reversibility && 'pencil or ink'].filter(Boolean);
+      hint.textContent = pressed && missing.length ? `not marked yet: ${list(missing)}.` : '';
+      return !missing.length;
+    };
+    const mark = (patch) => { note({ marks: state.marks.with(index, { ...state.marks[index], ...patch }) }); check(); };
     const node = form(() => {
-      if (!complete(state.marks[index])) {
-        hint.hidden = false;
-        node.querySelector('[data-set="false"], [type="radio"]').focus();
-        return;
-      }
-      if (index < 2) go(`rate${index + 1}`);
+      pressed = true;
+      if (!check()) node.querySelector(state.marks[index].pullSet && state.marks[index].missSet ? '[type="radio"]' : '[data-set="false"]').focus();
+      else if (index < 2) go(`rate${index + 1}`);
       else go('map', { on: today(), here: true });
     },
-    slider('how hard does it pull, today?', 'barely', 'hard', now.pull, now.pullSet, hint, (pull) => mark({ pull, pullSet: true })),
-    slider('ten years from now, you chose something else. how much does losing this one sting?', 'a shrug', 'a scar', now.sting, now.stingSet, hint, (sting) => mark({ sting, stingSet: true })),
+    slider('how hard does it pull, today?', AXES.pull, now.pull, now.pullSet, hint, (pull) => mark({ pull, pullSet: true })),
+    slider('ten years from now, you went another way. how much do you miss this one?', AXES.miss, now.miss, now.missSet, hint, (miss) => mark({ miss, missSet: true })),
     el('fieldset', { class: 'choice-group', 'aria-describedby': hint.id },
-      el('legend', {}, 'if you take it and it goes wrong, can you walk it back?'),
-      ...[['pencil', 'pencil. i could walk it back.'], ['ink', 'ink. it writes over the rest.']].map(([value, words]) => {
+      el('legend', {}, 'if you choose it and it goes wrong, can you walk it back?'),
+      ...[['pencil', 'pencil. i could walk it back.'], ['ink', 'ink. there is no way back.']].map(([value, words]) => {
         const input = el('input', { type: 'radio', name: `reversibility-${index}`, value, checked: now.reversibility === value });
         input.addEventListener('change', () => mark({ reversibility: value }));
         return el('label', { class: 'choice' }, input, el('span', {}, words));
       })),
-    hint,
-    steps(index === 2 ? 'draw the map' : 'next', index ? `rate${index - 1}` : state.first ? 'cover' : 'futures'));
+    steps(index === 2 ? 'draw the map' : 'next', index ? `rate${index - 1}` : state.first ? 'cover' : 'futures'),
+    hint);
     els.body.append(paragraph(['first of three.', 'second of three.', 'last of three.'][index], 'copy small'), node);
     node.querySelector('input').focus({ preventScroll: true });
   }
 
   let sliders = 0;
-  function slider(question, low, high, value, isSet, hint, onMark) {
+  function slider(question, [, most, least], value, isSet, hint, onMark) {
     sliders += 1;
-    const input = el('input', { type: 'range', id: `slider-${sliders}`, min: '0', max: '100', step: '1', 'aria-describedby': hint.id, 'aria-valuetext': sliderValueText(value, low, high), 'data-set': String(isSet) });
+    const input = el('input', { type: 'range', id: `slider-${sliders}`, min: '0', max: '100', step: '1', 'aria-describedby': hint.id });
     input.value = String(value);
-    const mark = () => {
-      input.dataset.set = 'true';
-      input.setAttribute('aria-valuetext', sliderValueText(input.value, low, high));
-      onMark(clampInt(input.value));
+    // the handle has to start somewhere, and where it starts is not an answer
+    const said = el('span', { class: 'said', 'aria-hidden': 'true' });
+    const show = (marked) => {
+      const tenths = `${Math.round(clampInt(input.value) / 10)} of 10`;
+      input.dataset.set = String(marked);
+      input.setAttribute('aria-valuetext', marked ? `about ${tenths}, from ${least} to ${most}` : 'not marked yet');
+      said.textContent = marked ? tenths : 'not marked yet';
     };
+    const mark = () => { show(true); onMark(clampInt(input.value)); };
+    show(isSet);
     input.addEventListener('input', mark);
     // leaving it in the middle on purpose is a mark too
     input.addEventListener('pointerup', mark);
     input.addEventListener('keyup', (event) => { if (event.key === ' ') mark(); });
     return el('div', { class: 'slider-group' },
       el('label', { for: input.id }, question),
-      el('div', { class: 'range-row' }, el('span', {}, low), input, el('span', {}, high)));
+      el('div', { class: 'range-row' }, el('span', {}, least), input, el('span', {}, most), said));
   }
 
   function renderMap() {
     const both = Boolean(state.first);
-    els.title.textContent = state.decision || 'fork';
-    const svg = makeSvgElement('svg', { class: 'fork-map', role: 'img', 'aria-label': `fork map for ${state.decision || 'one decision'}${both ? ', two sets of marks' : ''}` });
-    const paint = () => {
-      const small = narrow.matches;
-      paintSvg(svg, both ? bothFigure(state, small ? { width: 320, columns: 1, tall: 132 } : {}) : mapFigure(state, small ? { width: 320, height: 420, limit: 12 } : {}));
-      svg.classList.toggle('is-narrow', small);
-    };
-    paint();
-    // drawn once. turned, resized or sent to a printer, it is simply there
-    narrow.onchange = () => { svg.classList.add('is-still'); paint(); };
+    setTitle(state.decision);
+    const svg = drawing(`fork map for ${state.decision}${both ? ', two sets of marks' : ''}`, (small) => (both
+      ? bothFigure(state, small ? { width: 320, columns: 1, tall: 184 } : { width: 680 })
+      : mapFigure(state, small ? { width: 320, height: 420, limit: 12 } : { height: 400, side: 184, limit: 18, size: 14 })));
+    const items = el('ul', { class: 'sr-only' }, ...state.futures.map((name, i) => el('li', {}, both
+      ? `${name}. ${whose(state).marks.map((marks, n) => `${marks}: ${inWords([state.first, state][n].marks[i])}.`).join(' ')}`
+      : `${name}: ${inWords(state.marks[i])}.`)));
 
-    const inWords = (mark) => `${pullQuality(mark.pull)}, ${stingQuality(mark.sting)}, ${mark.reversibility}`;
-    const list = el('ul', { class: 'sr-only' }, ...state.futures.map((_, i) => el('li', {}, both
-      ? `${nameOf(state, i)}. first marks: ${inWords(state.first.marks[i])}. second marks: ${inWords(state.marks[i])}.`
-      : `${nameOf(state, i)}, ${inWords(state.marks[i])}.`)));
-    const key = both ? setsLine(state) : mapGeometry(state).crossing
-      ? 'ink does not erase. pencil can. the cross is where today and ten years part ways.'
-      : 'ink does not erase. pencil can.';
-
-    els.body.append(...(both ? [paragraph(key, 'legend'), svg, list] : [svg, list, paragraph(key, 'legend')]),
-      el('div', { class: 'observations' }, ...readings(state, tagged).map((text) => paragraph(text, 'observation'))),
-      paragraph(questionFor(state), 'margin-question'),
-      el('div', { class: 'actions' },
-        button('save the map', () => saveMapPng(state)),
-        state.here ? button('change my marks', () => go('rate0'), 'secondary') : button('draw a fork of your own', startOver, 'secondary')),
-      sendSection(both));
+    const saved = el('p', { class: 'hint', role: 'status' });
+    els.body.append(...(both
+      ? [paragraph(setsLine(state), 'legend'), svg, items]
+      : [svg, items, paragraph('a thick line is in ink: no way back. a thin one is in pencil.', 'legend')]),
+    el('div', { class: 'observations' }, ...readings(state, tagged).map((text) => paragraph(text, 'observation'))),
+    paragraph(questionFor(state), 'margin-question'),
+    el('div', { class: 'actions' },
+      button('save the map', async () => { saved.textContent = ''; saved.textContent = await saveMapPng(state); }),
+      state.here ? button('change my marks', () => go('rate0'), 'secondary') : button('draw a fork of your own', startOver, 'secondary'),
+      saved),
+    sendSection(both));
     els.title.setAttribute('tabindex', '-1');
     els.title.focus({ preventScroll: true });
   }
@@ -762,7 +848,9 @@ function initForkApp() {
   // the link is the only way out of this page, so it says what it carries
   function sendSection(both) {
     const said = el('p', { class: 'hint', role: 'status' });
-    const field = el('input', { class: 'link-field', type: 'text', readOnly: true, hidden: true, 'aria-label': 'the link' });
+    const field = el('input', { class: 'box', type: 'text', readOnly: true, hidden: true, 'aria-label': 'the link' });
+    const name = el('input', { class: 'box', id: 'by', type: 'text', maxLength: LIMIT.by, autocomplete: 'given-name', spellcheck: 'false', enterkeyhint: 'go', value: state.by });
+    name.addEventListener('input', () => note({ by: name.value }));
     let [times, clearing] = [0, 0];
     const copy = async () => {
       const url = HERE + mapLink(state);
@@ -782,19 +870,25 @@ function initForkApp() {
         field.select();
       }
     };
+    const sending = el('form', { noValidate: true, 'aria-labelledby': 'send-title' },
+      // only marks that were made here can be signed here
+      ...(state.here ? [el('label', { for: 'by' }, 'your name (optional)'), name] : []),
+      el('div', { class: 'actions' }, button('copy the link', null, 'secondary'), said));
+    sending.addEventListener('submit', (event) => { event.preventDefault(); copy(); });
     return el('section', { class: 'send', 'aria-labelledby': 'send-title' },
       el('h2', { id: 'send-title' }, both ? 'send both back' : 'get a second set of marks'),
       paragraph(both
-        ? 'the link opens this page, with both sets on it.'
-        : 'send this fork to somebody who has to live with the answer too, or to yourself in a month. they mark the same three futures before they see yours.'),
-      el('div', { class: 'actions' }, button('copy the link', copy, 'secondary'), said),
+        ? 'the link opens this page with both sets of marks on it.'
+        : 'send this to somebody who has to live with the answer too, or to yourself in a month. they mark the same three before they see yours.'),
+      sending,
       field,
-      paragraph('the link holds your words and the marks. whoever has it can read them. this site never sees them.', 'copy small'));
+      paragraph('the link holds what you wrote and marked. whoever has it can read it. this site never sees it.', 'copy small'));
   }
 
   function startOver() {
     state = normalizeState();
     persist();
+    history.replaceState({ step: 'cover' }, '');
     render();
   }
   els.startOver.addEventListener('click', () => {

@@ -1,0 +1,154 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+// @ts-ignore public browser module has no TypeScript declarations.
+import * as price from '../public/lab/meeting-cost/price.js';
+
+const essay = readFileSync('src/content/blog/meeting-cost.md', 'utf8');
+const MIN = 60_000;
+const nine = new Date(2027, 0, 4, 9, 0).getTime();
+
+describe('the essay and the tool agree', () => {
+  // "a 1-hour sync with 20 people at $150K average salary, loaded, so call it $200K total comp"
+  const room = price.asRoom({ people: 20, pay: 150_000, minutes: 60, every: 'weekly' });
+
+  it('prices the essay’s own meeting at what the essay says', () => {
+    expect(essay).toContain('A 1-hour sync with 20 people at $150K average salary, loaded, so call it $200K total comp, costs about $1,900.');
+    expect(price.dollars(price.booked(room))).toBe('$1,923');
+    expect(essay).toContain('ticking up $0.53 every second');
+    expect(price.cents(price.perHour(room) / 3600)).toBe('$0.53');
+    expect(essay).toContain('about $96/hour');
+    expect(price.dollars(price.perHour(room) / 20)).toBe('$96');
+  });
+
+  it('comes to more in a year than the junior engineer it is compared with', () => {
+    expect(essay).toContain('Run that meeting weekly for a year and you\'ve spent more than a junior engineer\'s entire salary on it.');
+    const week = price.WORTH.find(([, text]: [number, string]) => text.includes('junior engineer for a week'))![0];
+    const month = price.WORTH.find(([, text]: [number, string]) => text.includes('junior engineer for a month'))![0];
+    // the same engineer, whichever way it is counted
+    expect(month / (week * 52 / 12)).toBeGreaterThan(0.95);
+    expect(month / (week * 52 / 12)).toBeLessThan(1.05);
+    expect(price.aYear(room)).toBeGreaterThan(99_000);
+  });
+});
+
+describe('what a meeting costs', () => {
+  const room = price.asRoom({ people: 8, pay: 150_000, minutes: 30, every: 'weekly' });
+
+  it('runs on the clock: a phone that slept still owes the money', () => {
+    const m = price.begin(room, nine);
+    expect(price.spent(m, nine + 30 * MIN).cost).toBeCloseTo(price.booked(room), 6);
+    expect(price.spent(m, nine + 60 * MIN).cost).toBeCloseTo(2 * price.booked(room), 6);
+    expect(price.spent(m, nine - 5 * MIN).cost).toBe(0);
+  });
+
+  it('charges people only while they are in the room', () => {
+    let m = price.begin(room, nine);
+    m = price.inTheRoom(m, 4, nine + 30 * MIN);
+    expect(price.spent(m, nine + 60 * MIN).cost).toBeCloseTo(1.5 * price.booked(room), 6);
+    expect(price.spent(m, nine + 60 * MIN).hours).toBeCloseTo(6, 6);
+    // what was already spent does not change when somebody leaves
+    expect(price.spent(m, nine + 30 * MIN).cost).toBeCloseTo(price.booked(room), 6);
+  });
+
+  it('takes a burst of presses as one change, and never empties the room', () => {
+    let m = price.begin(room, nine);
+    for (let i = 1; i <= 5; i++) m = price.inTheRoom(m, 8 - i, nine + 20 * MIN + i * 300);
+    expect(m.people).toHaveLength(2);
+    expect(m.people.at(-1)![1]).toBe(3);
+    expect(price.inTheRoom(m, 0, nine + 25 * MIN).people.at(-1)![1]).toBe(1);
+    // a correction right after starting is who was there from the start
+    expect(price.inTheRoom(price.begin(room, nine), 9, nine + 4000).people).toEqual([[nine, 9]]);
+  });
+
+  it('prices a room by role at the figures shown, typed over or not', () => {
+    const roles = price.asRoom({ by: 'roles', kind: 'bigtech', counts: [4, 1, 1], minutes: 60 });
+    expect(price.headcount(roles)).toBe(6);
+    expect(price.perHour(roles)).toBeCloseTo((4 * 280_000 + 420_000 + 600_000) / 2080, 6);
+    const typed = price.asRoom({ ...roles, pays: [200_000] });
+    expect(price.perHour(typed)).toBeCloseTo((4 * 200_000 + 420_000 + 600_000) / 2080, 6);
+  });
+});
+
+describe('the receipt', () => {
+  const room = price.asRoom({ people: 8, pay: 150_000, minutes: 30, every: 'weekly' });
+  const money = (s: string) => Number(s.replace(/[^\d.]/g, ''));
+  const adds = (slip: { rows: [string, string][] }) => slip.rows.reduce((all, [, much]) => all + money(much), 0);
+  const ending = (ms: number, m = price.begin(room, nine)) => price.receipt({ ...m, to: nine + ms });
+
+  it('sets apart what ran over', () => {
+    const slip = ending(31 * MIN + 40_000);
+    expect(slip.rows).toEqual([['8 people, 30:00', '$384.62'], ['8 people, 1:40 over', '$21.36']]);
+    expect(slip.total).toBe('$405.98');
+    expect(slip.when).toBe('January 4, 2027, 9:00 am to 9:31 am');
+    expect(slip.notes).toEqual(['4 h 13 min of work, between you', 'weekly, that’s $21,111 a year']);
+  });
+
+  it('says what was given back when it ended early', () => {
+    const slip = ending(25 * MIN);
+    expect(slip.rows).toEqual([['8 people, 25:00', '$320.51']]);
+    expect(slip.notes).toContain('5:00 early, $64.11 given back');
+    expect(slip.over).toBe(0);
+  });
+
+  it('says neither when it ended on time', () => {
+    const slip = ending(30 * MIN + 400);
+    expect(slip.rows.map(([what]: string[]) => what)).toEqual(['8 people, 30:00']);
+    expect(slip.notes.join()).not.toMatch(/early|over/);
+  });
+
+  it('gives a row to everybody who came and went', () => {
+    let m = price.inTheRoom(price.begin(room, nine), 10, nine + 12 * MIN);
+    m = price.inTheRoom(m, 4, nine + 20 * MIN);
+    const slip = ending(33 * MIN, m);
+    expect(slip.rows.map(([what]: string[]) => what)).toEqual(['8 people, 12:00', '10 people, 8:00', '4 people, 10:00', '4 people, 3:00 over']);
+    expect(adds(slip)).toBeCloseTo(money(slip.total), 2);
+  });
+
+  it('adds up to the cent whatever the room and however long it ran', () => {
+    for (let people = 1; people <= 40; people += 3) for (let s = 0; s < 5400; s += 211.37) {
+      const m = price.inTheRoom(price.begin(price.asRoom({ people, pay: 61_250 + people * 977, minutes: 45 }), nine), people + 2, nine + 13 * MIN);
+      const slip = ending(s * 1000, m);
+      expect(adds(slip), `${people} people, ${s} s`).toBeCloseTo(money(slip.total), 2);
+    }
+  });
+
+  it('charges what the clock showed when it was stopped', () => {
+    const m = price.begin(room, nine);
+    for (const ms of [999, 61_250, 31 * MIN + 870]) expect(ending(ms).total).toBe(price.cents(price.spent(m, nine + ms).cost));
+  });
+
+  it('copies exactly what it shows', () => {
+    const slip = ending(31 * MIN + 40_000);
+    const text = price.receiptText(slip, 'adrianlumley.co/lab/meeting-cost/');
+    for (const part of [slip.when, slip.each, slip.total, slip.worth, ...slip.notes, ...slip.rows.flat()]) expect(text).toContain(part);
+  });
+});
+
+describe('reading what people type and send', () => {
+  it('reads pay the ways people write it', () => {
+    for (const [typed, pay] of [['150000', 150_000], ['$150,000', 150_000], ['150k', 150_000], ['1.2M', 1_200_000], [' $ 95k ', 95_000]] as const) expect(price.readPay(typed)).toBe(pay);
+    for (const typed of ['', 'lots', '0', '-5', '1e9', '12 per hour']) expect(price.readPay(typed)).toBeNull();
+  });
+
+  it('opens the same room from its link', () => {
+    for (const room of [
+      price.asRoom({ people: 20, pay: 135_000, minutes: 50, every: 'monthly' }),
+      price.asRoom({ by: 'roles', kind: 'agency', counts: [2, 0, 1, 0, 1], pays: [99_000], minutes: 45, every: 'once' }),
+    ]) expect(price.readLink(price.roomLink(room))).toEqual(room);
+  });
+
+  it('makes a room out of any link, and no room out of none', () => {
+    expect(price.readLink('')).toBeNull();
+    expect(price.readLink('#what')).toBeNull();
+    expect(price.readLink('#people=-4&pay=x&minutes=99999&every=never')).toEqual({ ...price.STARTING_ROOM, minutes: 1440 });
+    expect(price.readLink('#roles=__proto__&count=9999.a')).toMatchObject({ kind: 'bigtech', counts: [999, 0, 0, 0, 0] });
+  });
+
+  it('writes a line for the invite, with the math one click away', () => {
+    const room = price.asRoom({ people: 8, pay: 150_000, minutes: 30, every: 'weekly' });
+    expect(price.inviteLine(room, 'https://example.test/#x')).toBe(
+      'price of this meeting: about $385, for 8 people and 30 minutes. weekly, that’s $20,000 a year.\nthe math: https://example.test/#x',
+    );
+    expect(price.inviteLine({ ...room, every: 'once' }, 'x')).not.toContain('a year');
+  });
+});

@@ -73,24 +73,3 @@ for (const toy of ['fork', 'ink-field', 'meeting-cost']) {
     }))).toMatch(/^script-src/);
   });
 }
-
-for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [1280, 800]] as const) {
-  test(`ink field: every control can be reached at ${width}x${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/lab/ink-field/');
-    const link = (await page.getByRole('link', { name: 'back to lab' }).boundingBox())!;
-    // real presses: they fail if anything else is on top, or if it cannot be scrolled to
-    await page.getByRole('link', { name: 'save print' }).hover();
-    await page.getByRole('button', { name: 'new pour' }).click();
-    const hide = page.getByRole('button', { name: 'hide console' });
-    await hide.click();
-    await expect(hide).toBeHidden();
-    const show = page.getByRole('button', { name: 'show console' });
-    // it slides into place
-    await expect.poll(async () => (await show.boundingBox())!.y, 'clear of the link').toBeGreaterThanOrEqual(link.y + link.height - 1);
-    await show.click();
-    await expect(page.locator('.console')).toBeVisible();
-    await expect.poll(async () => (await page.locator('.console').boundingBox())!.y).toBeGreaterThanOrEqual(link.y + link.height - 1);
-  });
-}

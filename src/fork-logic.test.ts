@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-// @ts-ignore public browser module has no TypeScript declarations.
 import { dayWords, labelLines, mapGeometry, mapLink, normalizeState, readBoth, readLink, readMap } from '../public/lab/fork/fork-logic.js';
 
 function state(overrides = {}) {
@@ -220,7 +219,7 @@ describe('a link that holds a fork', () => {
   const made = state({ decision: 'rent & stay, or buy? 50/50 #2', futures: ['rent, stay', 'buy + move', 'wait = drift'], on: '2027-01-01' });
 
   it('comes back as it was sent, to be marked again before it is seen', () => {
-    const read = readLink(mapLink(made));
+    const read = readLink(mapLink(made))!;
     expect(read).toMatchObject({ step: 'cover', decision: made.decision, futures: made.futures, first: { on: '2027-01-01', marks: made.marks } });
     expect(read.marks.some((mark: { pullSet: boolean; stingSet: boolean; reversibility: string }) => mark.pullSet || mark.stingSet || mark.reversibility)).toBe(false);
   });
@@ -233,11 +232,11 @@ describe('a link that holds a fork', () => {
   it('is refused when anything is missing, and bounded when anything is too much', () => {
     const link = mapLink(made);
     for (const broken of ['', '#', '#map', link.replace('decide=', 'd='), link.replace('way=', 'w='), link.replace('ink', 'chalk'), link.replace('-', ''), link.replace(/marks=[^&]+/, 'marks=')]) expect(readLink(broken), broken).toBeNull();
-    const long = readLink(`#decide=${'a'.repeat(500)}&way=${'b'.repeat(90)}&way=c&way=d&marks=999.0.ink-5.5.ink-5.5.ink&on=tomorrow`);
+    const long = readLink(`#decide=${'a'.repeat(500)}&way=${'b'.repeat(90)}&way=c&way=d&marks=999.0.ink-5.5.ink-5.5.ink&on=tomorrow`)!;
     expect(long.decision).toHaveLength(80);
     expect(long.futures[0]).toHaveLength(18);
-    expect(long.first.marks[0].pull).toBe(100);
-    expect(dayWords(long.first.on)).toBe('another day');
+    expect(long.first!.marks[0].pull).toBe(100);
+    expect(dayWords(long.first!.on)).toBe('another day');
   });
 
   it('says the day, and the year only when it is another one', () => {
@@ -258,16 +257,16 @@ describe('the drawing', () => {
 
   it('puts the cross only where the strongest pull passes the one that would be missed most', () => {
     const crossing = (...set: Mark[]) => mapGeometry(state({ marks: marks(...set) })).crossing;
-    expect(crossing([90, 10, 'ink'], [10, 90, 'pencil'], [50, 50, 'pencil']).between).toEqual([0, 1]);
+    expect(crossing([90, 10, 'ink'], [10, 90, 'pencil'], [50, 50, 'pencil'])!.between).toEqual([0, 1]);
     expect(crossing([90, 95, 'ink'], [10, 20, 'pencil'], [50, 50, 'pencil'])).toBeNull();
     // too close to call is not a winner
     expect(crossing([90, 10, 'ink'], [84, 90, 'pencil'], [50, 50, 'pencil'])).toBeNull();
     // the lines do cross there
     const { leftX, rightX, entries, crossing: at } = mapGeometry(state({ marks: marks([70, 30, 'ink'], [20, 95, 'pencil'], [50, 50, 'pencil']) }));
-    expect(at.x).toBeGreaterThan(leftX);
-    expect(at.x).toBeLessThan(rightX);
-    expect(at.y).toBeGreaterThan(Math.min(entries[0].leftY, entries[1].rightY));
-    expect(at.y).toBeLessThan(Math.max(entries[1].leftY, entries[0].rightY));
+    expect(at!.x).toBeGreaterThan(leftX);
+    expect(at!.x).toBeLessThan(rightX);
+    expect(at!.y).toBeGreaterThan(Math.min(entries[0].leftY, entries[1].rightY));
+    expect(at!.y).toBeLessThan(Math.max(entries[1].leftY, entries[0].rightY));
   });
 
   it('breaks a long name between words, and a long word where it must', () => {

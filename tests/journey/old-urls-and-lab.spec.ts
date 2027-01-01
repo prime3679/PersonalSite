@@ -54,7 +54,6 @@ for (const tool of TOOLS) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('lab');
     await page.getByRole('main').getByRole('link', { name: tool.link }).click();
     await expect(page).toHaveURL(tool.path);
-    // ink field's h1 sits in an aria-hidden opening overlay, so match the visible heading by name
     await expect(page.getByRole('heading', { name: tool.heading, exact: true }).first()).toBeVisible();
     await page.getByRole('link', { name: 'back to lab' }).first().click();
     await expect(page).toHaveURL(/\/lab\/$/);

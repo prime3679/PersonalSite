@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-// @ts-ignore public browser module has no TypeScript declarations.
 import * as price from '../public/lab/meeting-cost/price.js';
 
 const essay = readFileSync('src/content/blog/meeting-cost.md', 'utf8');
@@ -22,8 +21,8 @@ describe('the essay and the tool agree', () => {
 
   it('comes to more in a year than the junior engineer it is compared with', () => {
     expect(essay).toContain('Run that meeting weekly for a year and you\'ve spent more than a junior engineer\'s entire salary on it.');
-    const week = price.WORTH.find(([, text]: [number, string]) => text.includes('junior engineer for a week'))![0];
-    const month = price.WORTH.find(([, text]: [number, string]) => text.includes('junior engineer for a month'))![0];
+    const week = price.WORTH.find(([, text]) => text.includes('junior engineer for a week'))![0];
+    const month = price.WORTH.find(([, text]) => text.includes('junior engineer for a month'))![0];
     // the same engineer, whichever way it is counted
     expect(month / (week * 52 / 12)).toBeGreaterThan(0.95);
     expect(month / (week * 52 / 12)).toBeLessThan(1.05);
@@ -72,7 +71,7 @@ describe('what a meeting costs', () => {
 describe('the receipt', () => {
   const room = price.asRoom({ people: 8, pay: 150_000, minutes: 30, every: 'weekly' });
   const money = (s: string) => Number(s.replace(/[^\d.]/g, ''));
-  const adds = (slip: { rows: [string, string][] }) => slip.rows.reduce((all, [, much]) => all + money(much), 0);
+  const adds = (slip: ReturnType<typeof price.receipt>) => slip.rows.reduce((all, [, much]) => all + money(much), 0);
   const ending = (ms: number, m = price.begin(room, nine)) => price.receipt({ ...m, to: nine + ms });
 
   it('sets apart what ran over', () => {

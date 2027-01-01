@@ -42,6 +42,7 @@ export const ROLES = {
 // what the money would have bought. each price is one that somebody can check:
 // claude pro is $20 a month, a macbook air $1,099 (march 2026), and a junior
 // engineer about $100,000 a year, as in the essay
+/** @type {[number, string][]} */
 export const WORTH = [
   [0, 'the clock is running.'],
   [100, 'that’s a nice team lunch.'],

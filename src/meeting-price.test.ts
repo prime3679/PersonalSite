@@ -42,6 +42,14 @@ describe('what a meeting costs', () => {
     expect(price.spent(m, nine - 5 * MIN).cost).toBe(0);
   });
 
+  it('never runs backwards when somebody sets the clock back', () => {
+    const m = price.inTheRoom(price.inTheRoom(price.begin(room, nine), 10, nine + 20 * MIN), 4, nine - 40 * MIN);
+    for (let i = 1; i < m.people.length; i++) expect(m.people[i]![0]).toBeGreaterThanOrEqual(m.people[i - 1]![0]);
+    const slip = price.receipt({ ...price.begin(room, nine), to: nine - 60 * MIN });
+    expect([slip.rows, slip.total, slip.over]).toEqual([[['8 people, 0:00', '$0.00']], '$0.00', 0]);
+    expect(JSON.stringify(slip)).not.toContain('-');
+  });
+
   it('charges people only while they are in the room', () => {
     let m = price.begin(room, nine);
     m = price.inTheRoom(m, 4, nine + 30 * MIN);
@@ -121,6 +129,14 @@ describe('the receipt', () => {
     narrow.mockRestore();
   });
 
+  it('names the second day when it ran past midnight', () => {
+    const late = Date.parse('2027-01-04T23:40:00');
+    const slip = price.receipt({ ...price.begin(room, late), to: late + 45 * MIN });
+    expect(slip.when).toBe('Jan 4, 2027, 11:40 pm to Jan 5, 12:25 am');
+    expect(price.receipt({ ...price.begin(room, nine), to: nine + 24 * 60 * MIN }).when).toBe('Jan 4, 2027, 9:00 am to Jan 5, 9:00 am');
+    expect(ending(31 * MIN).hours).toBe('9:00 to 9:31 am');
+  });
+
   it('says what was given back when it ended early', () => {
     const slip = ending(25 * MIN);
     expect(slip.rows).toEqual([['8 people, 25:00', '$320.51']]);
@@ -175,8 +191,28 @@ describe('the receipt', () => {
 
 describe('reading what people type and send', () => {
   it('reads pay the ways people write it', () => {
-    for (const [typed, pay] of [['150000', 150_000], ['$150,000', 150_000], ['150k', 150_000], ['1.2M', 1_200_000], [' $ 95k ', 95_000]] as const) expect(price.readPay(typed)).toBe(pay);
-    for (const typed of ['', 'lots', '0', '-5', '1e9', '12 per hour']) expect(price.readPay(typed)).toBeNull();
+    for (const [typed, pay] of [
+      ['150000', 150_000], ['$150,000', 150_000], ['150k', 150_000], ['1.2M', 1_200_000], [' $ 95k ', 95_000], ['90.5k', 90_500], ['90,5k', 90_500],
+      // as it is written elsewhere, and on other keyboards
+      ['150.000', 150_000], ['150 000', 150_000], ['150’000', 150_000], ['150.000,00', 150_000], ['150,000.00', 150_000], ['１５００００', 150_000], ['US$90k', 90_000],
+      // by the hour, the day, the week and the month
+      ['75/hr', 156_000], ['$75 an hour', 156_000], ['75 per hour', 156_000], ['75h', 156_000], ['$600 a day', 156_000], ['3k weekly', 156_000], ['6,000/mo', 72_000], ['150k a year', 150_000], ['100k annually', 100_000],
+    ] as const) expect(price.readPay(typed), typed).toBe(pay);
+    // other money is not dollars, and a range is not a number. none of it is guessed
+    for (const typed of ['', ' ', '$', 'lots', '0', '-5', '1e9', '1.2.3', ',,,', '£65000', '€150,000', '150k-200k', '150k?', '75/minute']) expect(price.readPay(typed), typed).toBeNull();
+  });
+
+  it('reads minutes and people the ways people write them', () => {
+    for (const [typed, minutes] of [['45', 45], ['90 min', 90], ['90m', 90], ['1h', 60], ['1 h', 60], ['2 hours', 120], ['1.5h', 90], ['1,5 h', 90], ['1h30', 90], ['1h 30', 90], ['1 hr 30 min', 90], ['1 hour and 15 minutes', 75], ['1:30', 90], ['0:45', 45], ['1,440', 1440]] as const) expect(price.readMinutes(typed), typed).toBe(minutes);
+    // 1.5 may be hours or minutes, so it is neither
+    for (const typed of ['', '0', '-15', '1.5', 'h', '1:75', '30 30', 'half an hour']) expect(price.readMinutes(typed), typed).toBeNull();
+    for (const [typed, people] of [['8', 8], [' 12 ', 12], ['007', 7], ['1,000', 1000], ['1.000', 1000], ['0', 0]] as const) expect(price.readCount(typed), typed).toBe(people);
+    for (const typed of ['', '-3', '12.5', 'ten', '1e3']) expect(price.readCount(typed), typed).toBeNull();
+  });
+
+  it('reads back every figure it shows', () => {
+    for (let pay = 7; pay < 99_999_999; pay = Math.round(pay * 1.37)) expect(price.readPay(price.dollars(pay))).toBe(pay);
+    for (let n = 1; n < 99_999; n = Math.ceil(n * 1.3)) expect([price.readCount(String(n)), price.readMinutes(String(Math.min(n, 9999)))]).toEqual([n, Math.min(n, 9999)]);
   });
 
   it('opens the same room from its link', () => {
@@ -189,8 +225,24 @@ describe('reading what people type and send', () => {
   it('makes a room out of any link, and no room out of none', () => {
     expect(price.readLink('')).toBeNull();
     expect(price.readLink('#what')).toBeNull();
-    expect(price.readLink('#people=-4&pay=x&minutes=99999&every=never')).toEqual({ ...price.STARTING_ROOM, minutes: 1440 });
-    expect(price.readLink('#roles=__proto__&count=9999.a')).toMatchObject({ kind: 'bigtech', counts: [999, 0, 0, 0, 0] });
+    expect(price.readLink('#people=-4&pay=x&minutes=99999&every=once')).toEqual({ ...price.STARTING_ROOM, minutes: 9999 });
+    expect(price.readLink('#roles=__proto__&count=999999.a&pay=&minutes=30&every=once')).toMatchObject({ kind: 'bigtech', counts: [99_999, 0, 0, 0, 0] });
+  });
+
+  it('knows a link that lost its end on the way, and takes no half number from it', () => {
+    for (const room of [price.asRoom({ people: 20, pay: 135_000, minutes: 50, every: 'monthly' }), price.asRoom({ by: 'roles', kind: 'agency', counts: [2, 0, 1], minutes: 45, every: 'weekdays' })]) {
+      const link = price.roomLink(room);
+      expect(price.cutShort(link)).toBe(false);
+      for (let end = link.indexOf('=') + 1; end < link.length; end++) {
+        const short = link.slice(0, end);
+        expect(price.cutShort(short), short).toBe(true);
+        // what it does say is right, and the rest is what a room starts with
+        const read = price.readLink(short)!;
+        const start = price.asRoom({ by: read.by, kind: read.kind });
+        for (const key of Object.keys(read)) expect([String(room[key as keyof typeof room]), String(start[key as keyof typeof start])], `${short}: ${key}`).toContain(String(read[key as keyof typeof read]));
+      }
+    }
+    for (const other of ['', '#', '#what', '#before']) expect(price.cutShort(other)).toBe(false);
   });
 
   it('writes a line for the invite, with the sum in it', () => {

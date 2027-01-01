@@ -39,19 +39,55 @@ export const ROLES = {
   },
 };
 
-const MOST = { people: 999, pay: 99_999_999, minutes: 1440 };
+// a whole company, and a whole week
+const MOST = { people: 99_999, pay: 99_999_999, minutes: 9_999 };
 const whole = (value, least, most, otherwise) => {
   const n = Math.round(Number(value));
   return Number.isFinite(n) && n >= least ? Math.min(n, most) : otherwise;
 };
 
-/** "$150,000", "150k", "1.2m" and "150000" are all pay. null when it is not a number. */
-export function readPay(text) {
-  const found = /^\$?\s*([\d,]*\.?\d+)\s*([km])?$/i.exec(String(text).trim());
-  if (!found) return null;
-  const times = { k: 1e3, m: 1e6 }[found[2]?.toLowerCase()] ?? 1;
-  return whole(Number(found[1].replaceAll(',', '')) * times, 1, MOST.pay, null);
+/* ── what people type. null when it cannot be read, and never a guess ───── */
+
+const typed = (text) => String(text).normalize('NFKC').trim().toLowerCase();
+
+// 150,000 and 150.000 and 150 000 are one number, and so are 1.5 and 1,5
+function readNumber(text, short = false) {
+  let t = text.replace(/[\s'\u2019]/g, '');
+  const [comma, dot] = [t.lastIndexOf(','), t.lastIndexOf('.')];
+  if (!short && /^\d{1,3}([.,]\d{3})+$/.test(t) && (comma < 0 || dot < 0)) t = t.replace(/[.,]/g, '');
+  else if ((dot >= 0 && comma > dot) || /^\d+,\d{1,2}$/.test(t)) t = t.replaceAll('.', '').replace(',', '.');
+  t = t.replaceAll(',', '');
+  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN;
 }
+const within = (n, least, most) => (n >= least ? Math.min(Math.round(n), most) : null);
+
+/** "12" and "1,000" are people. */
+export function readCount(text) {
+  const n = readNumber(typed(text));
+  return Number.isInteger(n) ? within(n, 0, MOST.people) : null;
+}
+
+/** "45", "90 min", "1h", "1.5 hours", "1h 30" and "1:30" are all minutes. */
+export function readMinutes(text) {
+  const t = typed(text);
+  const [, by, half] = /^(\d+):([0-5]\d)$/.exec(t) ?? [];
+  const [, h, m] = /^(?:(\d+(?:[.,]\d+)?)\s*(?:h|hrs?|hours?)\b)?\s*(?:and\s+)?(?:(\d[\d,]*)\s*(?:m|mins?|minutes?)?)?$/.exec(t.replace(/(\d)h(?=\d)/, '$1h ')) ?? [];
+  if (!by && !h && !m) return null;
+  return within(Number(by ?? h?.replace(',', '.') ?? 0) * 60 + Number(half ?? m?.replaceAll(',', '') ?? 0), 1, MOST.minutes);
+}
+
+// how often there is one of these in a year
+const IN_A_YEAR = { h: HOURS_A_YEAR, d: 260, w: 52, m: 12, y: 1, a: 1 };
+
+/** "$150,000", "150k", "1.2m", "150.000", "75/hr" and "6,000 a month" are all pay, in dollars a year. */
+export function readPay(text) {
+  const found = /^(?:us)?\$?\s*([\d.,\s'\u2019]*\d)\s*([km])?\s*(?:usd)?\s*(?:(?:\/|per|an?)?\s*(h(?:(?:ou)?rs?)?|d(?:ay)?|w(?:ee)?k|mo(?:nth)?|y(?:ea)?r?)|(hour|dai|week|month|year|annual)ly)?$/.exec(typed(text));
+  if (!found) return null;
+  const [, n, short, unit, often = 'y'] = found;
+  return within(readNumber(n, Boolean(short)) * ({ k: 1e3, m: 1e6 }[short] ?? 1) * IN_A_YEAR[(unit ?? often)[0]], 1, MOST.pay);
+}
+
+/* ── a room: who is in it, what they cost, and for how long ─────────────── */
 
 // just once: a yearly figure on a receipt is one that somebody asked for
 export const STARTING_ROOM = Object.freeze({ by: 'average', people: 8, pay: 150000, minutes: 30, every: 'once' });
@@ -98,8 +134,10 @@ export function otherWay(room) {
 
 export const begin = (room, now) => ({ room, from: now, to: null, people: [[now, headcount(room)]] });
 
-export function inTheRoom(meeting, people, now) {
+export function inTheRoom(meeting, people, clock) {
   const n = whole(people, 1, MOST.people, 1);
+  // somebody may have set the clock back in the meantime
+  const now = Math.max(clock, meeting.people.at(-1)[0]);
   // two changes inside ten seconds are one: somebody is pressing + + +
   const kept = meeting.people.filter(([since], i) => i === 0 || now - since > 10_000);
   if (kept.length === 1 && now - meeting.from < 10_000) return { ...meeting, people: [[meeting.from, n]] };
@@ -157,7 +195,8 @@ export function inviteLine(room, url) {
 /** the receipt. every row is money that was spent, and the rows add up to the
     total in whole cents. the page, the copy and the picture all read from here */
 export function receipt(meeting) {
-  const { room, from, to } = meeting;
+  const { room, from } = meeting;
+  const to = Math.max(from, meeting.to);
   const end = from + room.minutes * 60_000;
   const cent = (n) => Math.round(n * 100) / 100;
   const upTo = (t) => cent(spent(meeting, t).cost);
@@ -173,11 +212,14 @@ export function receipt(meeting) {
   const total = upTo(to);
   const saved = cent(booked(room)) - total;
   const { times, label } = EVERY[room.every];
-  const day = new Date(from).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-  // 9:00 to 9:31 am, and 11:45 am to 12:20 pm. some browsers put a narrow space before the am
+  const day = (t, year) => new Date(t).toLocaleDateString('en-US', { year, month: 'short', day: 'numeric' });
+  const later = day(from) === day(to) ? '' : `${day(to)}, `;
+  // 9:00 to 9:31 am, 11:45 am to 12:20 pm, and past midnight the day as well. some browsers put a narrow space before the am
   const [[start, half], [stop, ending]] = [from, to].map((t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase().split(/\s/));
+  const hours = `${start}${half === ending && !later ? '' : ` ${half}`} to ${later}${stop} ${ending}`;
   return {
-    when: `${day}, ${start}${half === ending ? '' : ` ${half}`} to ${stop} ${ending}`,
+    when: `${day(from, 'numeric')}, ${hours}`,
+    hours,
     each: `${cents(each(room))} an hour each${average(room) && `,${average(room)}`}`,
     rows,
     total: cents(total),
@@ -209,12 +251,16 @@ export function roomLink(room) {
   return `#${q}`;
 }
 
+/** every link ends with how often. one that does not has lost a piece on the way */
+export const cutShort = (hash) => /^#(people|roles)=/.test(hash) && !Object.hasOwn(EVERY, new URLSearchParams(hash.slice(1)).get('every') ?? '');
+
 export function readLink(hash) {
-  const q = new URLSearchParams(String(hash).replace(/^#/, ''));
-  if (!q.has('people') && !q.has('roles')) return null;
+  if (!/^#(people|roles)=/.test(hash)) return null;
+  // the last thing in a link that was cut may be half a number: 1,500 of 150,000
+  const q = new URLSearchParams(hash.slice(1, cutShort(hash) ? Math.max(1, hash.lastIndexOf('&')) : undefined));
   const rest = { minutes: q.get('minutes') ?? undefined, every: q.get('every') ?? undefined };
   const list = (key) => (q.get(key) ?? '').split('.');
   return q.has('roles')
     ? asRoom({ by: 'roles', kind: q.get('roles'), counts: list('count'), pays: list('pay').map((n) => n || undefined), ...rest })
-    : asRoom({ by: 'average', people: q.get('people'), pay: q.get('pay') ?? undefined, ...rest });
+    : asRoom({ by: 'average', people: q.get('people') ?? undefined, pay: q.get('pay') ?? undefined, ...rest });
 }

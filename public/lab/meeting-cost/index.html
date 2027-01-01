@@ -98,16 +98,19 @@
   .step button { min-height: 2.75rem; padding: 0; border: 0; background: none; font-size: 1.15rem; cursor: pointer; }
   .step button:active { background: var(--text); color: var(--ground); }
   .step input { width: 100%; padding: 0; border: 0; border-inline: 1px solid var(--line); border-radius: 0; background: none; text-align: center; }
+  .wrong, .row small.wrong, .before header .wrong { color: var(--over); }
   .pay, .pick { min-height: 2.75rem; border: 1px solid var(--edge); border-radius: 4px; background: var(--ground); }
   .pay { width: 9.15rem; padding: 0 .7rem; text-align: right; }
   .pick { max-width: 12.5rem; padding: 0 .5rem; }
   .roles .row { grid-template-columns: minmax(0, 1fr) auto; }
   .roles .pay { min-height: 1.9rem; width: 7.4rem; padding: 0 .4rem; margin-top: .15rem; border-color: var(--line); color: var(--quiet); text-align: left; }
   .roles .pay:focus { border-color: var(--edge); color: var(--text); }
+  .row .pay[aria-invalid='true'], .step:has([aria-invalid='true']) { border-color: var(--over); }
 
   .do { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .6rem; }
   .do .button { padding-inline: .5rem; }
   .do + .said { margin-top: .6rem; }
+  .past { display: grid; gap: .25rem; justify-items: start; }
 
   /* only where there is a mouse: on glass it would stay behind after a tap */
   @media (hover: hover) {
@@ -178,6 +181,21 @@
     /* a window this low is as good as the small one already */
     #on-top { display: none; }
   }
+
+  /* on paper, and in somebody's own colours, what is painted here is drawn with lines */
+  @media (forced-colors: active), print {
+    .tag svg { display: none; }
+    .tag__card { padding-left: 1rem; clip-path: none; border: 1px solid; }
+    .during__bar::before { background: CanvasText; }
+    .slip { border: 1px solid; }
+    .slip table { background: none; }
+    .slip tfoot { border-top: 1px dashed; }
+  }
+  @media print {
+    :root { --ground: #fff; --text: #000; --quiet: #333; --over: #000; }
+    .back, .room, .during__bar, .during__foot, .after > :not(.slip) { display: none; }
+    .after { margin-top: 0; }
+  }
 </style>
 </head>
 <body>
@@ -187,7 +205,7 @@
     <div class="ways"><a class="back" href="/lab/">back to lab</a><a class="back" href="/writing/meeting-cost/">why i built it</a></div>
     <header>
       <h1 id="name" tabindex="-1">meeting price tag</h1>
-      <p>what will this one cost?</p>
+      <p id="asks">what will this one cost?</p>
     </header>
     <output class="tag" id="tag" for="people pay minutes every">
       <span class="tag__card">
@@ -201,33 +219,33 @@
     <form class="room" id="room" aria-labelledby="name">
       <div class="rows" id="by-average">
         <div class="row">
-          <label for="people">people</label>
+          <div><label for="people">people</label><small id="people-hint"></small></div>
           <div class="step">
             <button type="button" data-step="people" data-by="-1" aria-label="one person fewer">&minus;</button>
-            <input id="people" name="people" type="text" inputmode="numeric" autocomplete="off" value="8" maxlength="3">
+            <input id="people" name="people" type="text" inputmode="numeric" autocomplete="off" value="8" maxlength="24" data-is="people" aria-describedby="people-hint">
             <button type="button" data-step="people" data-by="1" aria-label="one more person">+</button>
           </div>
         </div>
         <div class="row">
-          <label for="pay">average salary <small id="loaded">$200,000 with taxes and benefits, $96.15 an hour</small></label>
-          <input class="pay" id="pay" name="pay" type="text" inputmode="decimal" autocomplete="off" aria-describedby="loaded" value="$150,000" maxlength="14">
+          <div><label for="pay">average salary</label><small id="loaded">$200,000 with taxes and benefits, $96.15 an hour</small></div>
+          <input class="pay" id="pay" name="pay" type="text" inputmode="decimal" autocomplete="off" aria-describedby="loaded" value="$150,000" maxlength="24" data-is="pay">
         </div>
       </div>
 
       <div class="rows roles" id="by-roles" hidden>
         <div class="row">
-          <label for="kind">what kind of place <small>rough yearly cost, all in. type over any of it</small></label>
-          <select class="pick" id="kind" name="kind"></select>
+          <div><label for="kind">what kind of place</label><small id="rough">rough yearly cost, all in. type over any of it</small></div>
+          <select class="pick" id="kind" name="kind" aria-describedby="rough"></select>
         </div>
         <div id="roles"></div>
       </div>
 
       <div class="rows">
         <div class="row">
-          <label for="minutes">minutes booked</label>
+          <div><label for="minutes">minutes booked</label><small id="minutes-hint"></small></div>
           <div class="step">
             <button type="button" data-step="minutes" data-by="-1" aria-label="shorter">&minus;</button>
-            <input id="minutes" name="minutes" type="text" inputmode="numeric" autocomplete="off" value="30" maxlength="4">
+            <input id="minutes" name="minutes" type="text" inputmode="numeric" autocomplete="off" value="30" maxlength="24" data-is="minutes" aria-describedby="minutes-hint">
             <button type="button" data-step="minutes" data-by="1" aria-label="longer">+</button>
           </div>
         </div>
@@ -244,7 +262,8 @@
         <button class="button" type="button" id="invite">copy for invite</button>
       </div>
       <p class="said" id="said-before" role="status"></p>
-      <textarea class="by-hand" rows="4" aria-label="the line for the invite" readonly hidden></textarea>
+      <textarea class="by-hand" id="by-hand" rows="4" aria-label="the line for the invite" readonly hidden></textarea>
+      <div class="past" id="past"></div>
     </form>
   </section>
 
@@ -265,7 +284,6 @@
       <button class="button" type="button" id="on-top" hidden>keep it on top</button>
       <button class="button main" type="button" id="end">end meeting</button>
     </div>
-    <p class="vh" id="aloud" role="status"></p>
   </section>
 
   <section class="after" id="after" hidden aria-labelledby="adjourned">
@@ -294,6 +312,7 @@
     </div>
   </section>
 
+  <p class="vh" id="aloud" role="status"></p>
   <noscript><p style="padding:1.25rem">this one counts money in javascript, and javascript is off.</p></noscript>
 </main>
 <script type="module" src="app.js"></script>

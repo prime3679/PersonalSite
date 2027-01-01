@@ -10,36 +10,57 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ── what this tab was doing, or the room somebody sent ──────────────────────
 const sent = price.readLink(location.hash);
+let cut = price.cutShort(location.hash);
 // read once. after this the room is whatever is typed here, reload or not
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 addEventListener('hashchange', () => { if (price.readLink(location.hash)) location.reload(); });
 
 function kept() {
+  const sound = (m) => m && Number.isFinite(m.from) && (m.to === null || Number.isFinite(m.to)) && m.people?.length && m.people.flat().every(Number.isFinite);
+  const whole = (m) => (sound(m) ? { ...m, room: price.asRoom(m.room) } : null);
   try {
     const was = JSON.parse(sessionStorage.getItem(KEEP)) ?? {};
-    const m = was.meeting;
-    const sound = m && Number.isFinite(m.from) && (m.to === null || Number.isFinite(m.to)) && m.people?.length && m.people.flat().every(Number.isFinite);
-    return { room: was.room && price.asRoom(was.room), meeting: sound ? { ...m, room: price.asRoom(m.room) } : null };
+    return { room: price.asRoom(was.room), meeting: whole(was.meeting), past: (was.past ?? []).map(whole).filter((m) => m?.to) };
   } catch {
-    return {};
+    return { room: price.asRoom(), meeting: null, past: [] };
   }
 }
-const was = kept();
-// a meeting that is still running is never thrown away for a link
-let meeting = sent && was.meeting?.to !== null ? null : (was.meeting ?? null);
-let room = sent ?? was.room ?? price.asRoom();
+// the room that is priced, the meeting that runs or has just ended, and the receipts before it
+let { room, meeting, past } = kept();
 function keep() {
-  try { sessionStorage.setItem(KEEP, JSON.stringify({ room, meeting })); } catch { /* a private window may say no */ }
+  try { sessionStorage.setItem(KEEP, JSON.stringify({ room, meeting, past })); } catch { /* a private window may say no */ }
 }
+// nothing throws a receipt away: the last three can be taken out again
+function putAway() {
+  past = [meeting, ...past].slice(0, 3);
+  meeting = null;
+}
+if (sent) {
+  room = sent;
+  // and a meeting that is still running is not left for a link
+  if (meeting && meeting.to !== null) putAway();
+}
+// a page the browser kept as it was does not know what the tab has done since
+addEventListener('pageshow', ({ persisted }) => { if (persisted) location.reload(); });
 
 const link = () => HERE + price.roomLink(room);
 
 // ── screens ─────────────────────────────────────────────────────────────────
 function show(id, focus) {
   for (const screen of ['before', 'during', 'after']) $(screen).hidden = screen !== id;
+  moved();
   scrollTo(0, 0);
   if (focus) $(focus).focus({ preventScroll: true });
 }
+function moved() {
+  for (const field of document.querySelectorAll('.by-hand')) field.hidden = true;
+  // the second half of a double tap was meant for what was here before
+  document.body.animate({ pointerEvents: ['none', 'none'] }, 450);
+}
+// and a key that is still held down has answered one question, not the next one
+addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.repeat && !event.target.closest('.step')) event.preventDefault();
+}, true);
 
 const saying = {};
 let lastSaid = '';
@@ -75,22 +96,36 @@ function roleRow([name], i) {
   const row = document.createElement('div');
   row.className = 'row';
   row.innerHTML = `
-    <div><span class="name"></span><input class="pay" type="text" inputmode="decimal" autocomplete="off" maxlength="14" data-pay="${i}"></div>
+    <div><span class="name"></span><input class="pay" type="text" inputmode="decimal" autocomplete="off" maxlength="24" data-is="pays" data-row="${i}" aria-describedby="role-${i}"><small id="role-${i}"></small></div>
     <div class="step">
       <button type="button" data-role="${i}" data-by="-1">&minus;</button>
-      <input type="text" inputmode="numeric" autocomplete="off" maxlength="3" data-count="${i}">
+      <input type="text" inputmode="numeric" autocomplete="off" maxlength="24" data-is="counts" data-row="${i}" aria-describedby="role-${i}">
       <button type="button" data-role="${i}" data-by="1">+</button>
     </div>`;
   row.querySelector('.name').textContent = name;
-  row.querySelector('[data-pay]').setAttribute('aria-label', `yearly cost, ${name}`);
-  row.querySelector('[data-count]').setAttribute('aria-label', `how many, ${name}`);
+  row.querySelector('[data-is="pays"]').setAttribute('aria-label', `yearly cost, ${name}`);
+  row.querySelector('[data-is="counts"]').setAttribute('aria-label', `how many, ${name}`);
   for (const b of row.querySelectorAll('button')) b.setAttribute('aria-label', `${b.dataset.by > 0 ? 'one more' : 'one fewer'}, ${name}`);
   return row;
 }
 
-// put every field to what the room says, except one somebody is typing in
+// what the fields hold, how each is read, and what to type instead of something
+// that cannot be. text like that is never priced: it stays and says so, and
+// nothing starts on it
+const FIELDS = {
+  people: { read: (text) => price.readCount(text) || null, part: (people) => ({ people }), shown: () => room.people, like: '8' },
+  pay: { read: price.readPay, part: (pay) => ({ pay }), shown: () => price.dollars(room.pay), like: '95000, or $45 an hour' },
+  minutes: { read: price.readMinutes, part: (minutes) => ({ minutes }), shown: () => room.minutes, like: '90, or 1h 30' },
+  counts: { read: price.readCount, part: (n, i) => ({ counts: room.counts.with(i, n) }), shown: (i) => room.counts[i], like: '2' },
+  pays: { read: price.readPay, part: (pay, i) => ({ pays: room.pays.with(i, pay) }), shown: (i) => price.dollars(room.pays[i]), like: '200000, or $95 an hour' },
+};
+const field = (input) => FIELDS[input.dataset.is];
+const fields = () => [...$('room').querySelectorAll('[data-is]')].filter((input) => !input.closest('.rows[hidden]'));
+const unread = new Set();
+const complaint = (input) => `can’t use that. try ${field(input).like}`;
+
+// put every field to what the room says, except one somebody is typing in, or has to look at again
 function fill() {
-  const put = (el, value) => { if (el !== document.activeElement) el.value = value; };
   $('by-average').hidden = room.by !== 'average';
   $('by-roles').hidden = room.by !== 'roles';
   $('by').textContent = room.by === 'roles' ? 'use one average instead' : 'price it by role instead';
@@ -100,18 +135,20 @@ function fill() {
       $('roles').replaceChildren(...rows.map(roleRow));
       $('roles').dataset.kind = room.kind;
     }
-    put($('kind'), room.kind);
-    rows.forEach((_, i) => {
-      put($('roles').querySelector(`[data-pay="${i}"]`), price.dollars(room.pays[i]));
-      put($('roles').querySelector(`[data-count="${i}"]`), room.counts[i]);
-    });
-  } else {
-    put($('people'), room.people);
-    put($('pay'), price.dollars(room.pay));
-    $('loaded').textContent = `${price.dollars(room.pay * price.LOAD)} with taxes and benefits, ${price.cents(price.each(room))} an hour`;
+    $('kind').value = room.kind;
   }
-  put($('minutes'), room.minutes);
-  put($('every'), room.every);
+  $('every').value = room.every;
+  for (const input of fields()) {
+    const wrong = unread.has(input);
+    if (!wrong && input !== document.activeElement) input.value = field(input).shown(Number(input.dataset.row));
+    input.setAttribute('aria-invalid', wrong);
+  }
+  const loaded = room.by === 'average' ? `${price.dollars(room.pay * price.LOAD)} with taxes and benefits, ${price.cents(price.each(room))} an hour` : '';
+  for (const hint of $('room').querySelectorAll('small:not(#rough)')) {
+    const wrong = [...unread].find((input) => input.getAttribute('aria-describedby') === hint.id);
+    hint.textContent = wrong ? complaint(wrong) : hint.id === 'loaded' ? loaded : '';
+    hint.classList.toggle('wrong', Boolean(wrong));
+  }
 
   const tag = price.dollars(price.booked(room));
   $('price').textContent = tag;
@@ -125,34 +162,43 @@ function fill() {
 }
 function change(part) {
   room = price.asRoom({ ...room, ...part });
+  $('by-hand').hidden = true;
   fill();
 }
-const number = (text) => (/^\s*\d+\s*$/.test(text) ? Number(text) : null);
 const steps = {
   people: (by) => ({ people: Math.max(1, room.people + by) }),
   // in quarter hours, and in fives below that
   minutes: (by) => {
     const unit = room.minutes + by * 0.5 < 15 ? 5 : 15;
-    return { minutes: Math.max(5, by > 0 ? Math.floor(room.minutes / unit) * unit + unit : Math.ceil(room.minutes / unit) * unit - unit) };
+    return { minutes: Math.max(1, by > 0 ? Math.floor(room.minutes / unit) * unit + unit : Math.ceil(room.minutes / unit) * unit - unit) };
   },
 };
 
 $('room').addEventListener('click', (event) => {
   const b = event.target.closest('button');
+  unread.delete(b?.closest('.step')?.querySelector('input'));
   if (b?.dataset.step) change(steps[b.dataset.step](Number(b.dataset.by)));
   if (b?.dataset.role) change({ counts: room.counts.with(Number(b.dataset.role), Math.max(0, room.counts[b.dataset.role] + Number(b.dataset.by))) });
 });
 $('room').addEventListener('input', ({ target }) => {
-  const { dataset, id, value } = target;
-  if (id === 'people' || id === 'minutes') { const n = number(value); if (n) change({ [id]: n }); }
-  if (id === 'every') change({ every: value });
-  if (id === 'kind') change({ kind: value, pays: [] });
-  if (id === 'pay') { const pay = price.readPay(value); if (pay) change({ pay }); }
-  if (dataset.pay) { const pay = price.readPay(value); if (pay) change({ pays: room.pays.with(Number(dataset.pay), pay) }); }
-  if (dataset.count) { const n = number(value); if (n !== null) change({ counts: room.counts.with(Number(dataset.count), n) }); }
+  if (target.id === 'every') change({ every: target.value });
+  if (target.id === 'kind') { unread.clear(); change({ kind: target.value, pays: [] }); }
+  if (!target.dataset.is) return;
+  // somebody halfway through a number is not wrong yet
+  const n = field(target).read(target.value);
+  if (n === null) return;
+  unread.delete(target);
+  change(field(target).part(n, Number(target.dataset.row)));
 });
-// leaving a field puts it back to the figure that is being used
-$('room').addEventListener('focusout', () => requestAnimationFrame(fill));
+// a field that is left shows the figure that is being used, or says that it cannot be read
+$('room').addEventListener('focusout', ({ target }) => {
+  unread.delete(target);
+  if (target.dataset.is && target.value.trim() && field(target).read(target.value) === null) {
+    unread.add(target);
+    say('aloud', `${target.getAttribute('aria-label') ?? target.name}: ${complaint(target)}`);
+  }
+  requestAnimationFrame(fill);
+});
 $('room').addEventListener('focusin', ({ target }) => { if (target.matches('input')) target.select(); });
 
 // straight back again is exactly what was there, role by role
@@ -162,16 +208,26 @@ $('by').addEventListener('click', () => {
   const { minutes, every } = room;
   const next = turned && same(turned.to, room) ? price.asRoom({ ...turned.from, minutes, every }) : price.otherWay(room);
   turned = { from: room, to: next };
-  room = next;
-  fill();
+  unread.clear();
+  change(next);
 });
-const somebody = () => {
+// nothing starts, and nothing is copied, at a price that nobody typed
+const ready = () => {
+  const wrong = fields().find((input) => field(input).read(input.value) === null);
+  if (wrong) {
+    unread.add(wrong);
+    fill();
+    if (wrong === document.activeElement) say('aloud', complaint(wrong));
+    wrong.focus();
+    wrong.select();
+    return false;
+  }
   if (price.headcount(room)) return true;
   say('said-before', 'put at least one person in the room first.');
   $('roles').querySelector('[data-by="1"]')?.focus();
   return false;
 };
-$('invite').addEventListener('click', () => { if (somebody()) copy(price.inviteLine(room, link()), 'said-before', 'copied. paste it into the invite.'); });
+$('invite').addEventListener('click', () => { if (ready()) copy(price.inviteLine(room, link()), 'said-before', 'copied. paste it into the invite.'); });
 
 // ── during: the clock ───────────────────────────────────────────────────────
 let ticking = 0;
@@ -203,7 +259,7 @@ function tick() {
   const mark = over >= 0 && spoken < Infinity ? Infinity : Math.floor(ms / 300_000);
   if (mark > spoken) {
     spoken = mark;
-    $('aloud').textContent = mark === Infinity ? `time is up. ${amount} so far.` : `${price.minutes(mark * 5)}: ${amount}.`;
+    say('aloud', mark === Infinity ? `time is up. ${amount} so far.` : `${price.minutes(mark * 5)}: ${amount}.`);
   }
 }
 function whoIsIn() {
@@ -228,7 +284,7 @@ function stop() {
 }
 $('room').addEventListener('submit', (event) => {
   event.preventDefault();
-  if (!somebody()) return;
+  if (!ready()) return;
   meeting = price.begin(room, Date.now());
   keep();
   run(true);
@@ -277,7 +333,7 @@ if ('documentPictureInPicture' in window) {
 // ── after: the receipt ──────────────────────────────────────────────────────
 // twenty teeth, from the right edge to the left one
 $('slip').style.setProperty('--torn', `polygon(0 0, 100% 0, ${Array.from({ length: 41 }, (_, i) => `${100 - i * 2.5}% calc(100% - ${i % 2 ? 0 : 9}px)`).join()})`);
-function receipt(focus, fresh) {
+function print() {
   const slip = price.receipt(meeting);
   const p = (text) => Object.assign(document.createElement('p'), { textContent: text });
   $('when').textContent = slip.when;
@@ -290,15 +346,41 @@ function receipt(focus, fresh) {
   $('total').textContent = slip.total;
   $('notes').replaceChildren(...slip.notes.map(p));
   // ten minutes past the booking is usually somebody who forgot this was running
-  $('forgot').hidden = slip.over < 600_000;
-  $('forgot').textContent = `forgot to stop it? charge the booked ${price.minutes(meeting.room.minutes)}`;
+  $('forgot').hidden = slip.over < 600_000 && !meeting.ran;
+  $('forgot').textContent = meeting.ran
+    ? `it did run over? charge all ${price.clock(meeting.ran - meeting.from)}`
+    : `forgot to stop it? charge the booked ${price.minutes(meeting.room.minutes)}`;
+}
+function receipt(focus, fresh) {
+  print();
   $('slip').classList.toggle('fresh', Boolean(fresh));
   show('after', focus && 'adjourned');
 }
 $('copy').addEventListener('click', () => copy(price.receiptText(price.receipt(meeting), HERE), 'said-after', 'copied.'));
-$('resume').addEventListener('click', () => { meeting = { ...meeting, to: null }; keep(); run(true); });
-$('forgot').addEventListener('click', () => { meeting = { ...meeting, to: meeting.from + meeting.room.minutes * 60_000 }; keep(); receipt(true); });
-$('again').addEventListener('click', () => { meeting = null; fill(); show('before', 'name'); });
+$('resume').addEventListener('click', () => { meeting = { ...meeting, to: null, ran: undefined }; keep(); run(true); });
+// and back again: when it really ended is not forgotten
+$('forgot').addEventListener('click', () => {
+  const { from, to, ran, room: { minutes } } = meeting;
+  meeting = ran ? { ...meeting, to: ran, ran: undefined } : { ...meeting, to: from + minutes * 60_000, ran: to };
+  keep();
+  print();
+  moved();
+  say('said-after', `the total is ${$('total').textContent} now.`);
+});
+$('again').addEventListener('click', () => { putAway(); before(true); });
+function before(focus) {
+  $('past').replaceChildren(...past.map((m, i) => {
+    const { hours, total } = price.receipt(m);
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'plain', textContent: `receipt, ${hours}, ${total}` });
+    b.addEventListener('click', () => { [meeting] = past.splice(i, 1); keep(); receipt(true); });
+    return b;
+  }));
+  $('asks').textContent = cut ? 'the link was cut short on its way here. check the numbers, or ask for it once more.' : 'what will this one cost?';
+  $('asks').classList.toggle('wrong', cut);
+  cut = false; // said once is enough
+  fill();
+  show('before', focus && 'name');
+}
 
 // the same receipt, drawn. one that is torn off, on the black it was printed on
 function draw(slip) {
@@ -358,6 +440,6 @@ $('picture').addEventListener('click', () => {
 });
 
 // ── open ────────────────────────────────────────────────────────────────────
-fill();
+before(false);
 if (meeting?.to === null) run(false);
 else if (meeting) receipt(false, false);

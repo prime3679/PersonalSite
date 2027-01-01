@@ -19,6 +19,13 @@ describe('the essay and the tool agree', () => {
     expect(price.dollars(price.perHour(room) / 20)).toBe('$96');
   });
 
+  it('counts per minute, per hour and in all, and the rate follows whoever is there', () => {
+    expect(essay).toContain('it starts counting. Per minute. Per hour. Running total.');
+    const meeting = price.begin(room, nine);
+    expect(price.rate(meeting)).toBe('$32.05 a minute, $1,923 an hour');
+    expect(price.rate(price.inTheRoom(meeting, 10, nine + 5 * MIN))).toBe('$16.03 a minute, $962 an hour');
+  });
+
   it('comes to more in a year than the junior engineer it is compared with', () => {
     expect(essay).toContain('Run that meeting weekly for a year and you\'ve spent more than a junior engineer\'s entire salary on it.');
     const week = price.WORTH.find(([, text]) => text.includes('junior engineer for a week'))![0];

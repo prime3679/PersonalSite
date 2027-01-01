@@ -129,7 +129,8 @@
   .during__time { padding-top: .75rem; font-size: clamp(1.05rem, 2.4vw, 2rem); font-variant-numeric: tabular-nums; }
   .during__middle { align-self: center; min-width: 0; }
   .amount { display: block; font-size: min(calc((100vw - 2.5rem) / (var(--chars, 7) * .605)), 44vh); font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .during__worth { min-height: 1.5em; margin-top: .6rem; color: var(--quiet); font-size: clamp(1rem, 2.2vw, 1.75rem); font-style: italic; }
+  .during__rate { margin-top: .8rem; font-size: clamp(.875rem, 1.9vw, 1.5rem); font-variant-numeric: tabular-nums; text-wrap: balance; }
+  .during__worth { min-height: 1.5em; margin-top: .3rem; color: var(--quiet); font-size: clamp(1rem, 2.2vw, 1.75rem); font-style: italic; }
   .is-over .amount, .is-over .during__time, .is-over .during__bar { color: var(--over); }
   .during__foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .9rem 1.25rem; }
   .during .step { grid-template-columns: 2.9rem auto 2.9rem; align-items: center; }
@@ -170,7 +171,9 @@
   }
   @media (max-height: 30rem) and (min-width: 30rem) {
     .amount { font-size: min(calc((100vw - 2.5rem) / (var(--chars, 7) * .605)), 42vh); }
-    .during__worth { margin-top: 0; }
+    .during__rate, .during__worth { margin-top: 0; }
+    /* a window this low is as good as the small one already */
+    #on-top { display: none; }
   }
 </style>
 </head>
@@ -245,6 +248,7 @@
     <p class="during__time" id="time" role="timer"></p>
     <div class="during__middle">
       <span class="amount" id="amount">$0.00</span>
+      <p class="during__rate" id="rate"></p>
       <p class="during__worth" id="worth" aria-live="polite"></p>
     </div>
     <div class="during__foot">

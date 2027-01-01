@@ -763,12 +763,17 @@ function initForkApp() {
   function sendSection(both) {
     const said = el('p', { class: 'hint', role: 'status' });
     const field = el('input', { class: 'link-field', type: 'text', readOnly: true, hidden: true, 'aria-label': 'the link' });
+    let [times, clearing] = [0, 0];
     const copy = async () => {
       const url = HERE + mapLink(state);
       try {
         await navigator.clipboard.writeText(url);
         said.textContent = '';
-        requestAnimationFrame(() => { said.textContent = 'copied.'; });
+        clearTimeout(clearing);
+        // voiceover passes over a message that is word for word the last one
+        times += 1;
+        requestAnimationFrame(() => { said.textContent = times % 2 ? 'copied.' : 'copied.\u00a0'; });
+        clearing = setTimeout(() => { said.textContent = ''; }, 4000);
       } catch {
         // some apps will not let a page copy. then here it is, to copy by hand
         field.hidden = false;

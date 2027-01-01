@@ -291,7 +291,13 @@ $('water').addEventListener('submit', (event) => event.preventDefault());
 
 /* ── taking it along ────────────────────────────────────────────────────── */
 
-const say = (words) => { $('said').textContent = words; $('by-hand').hidden = true; };
+let lastSaid = '';
+function say(words) {
+  // voiceover passes over a message that is word for word the last one
+  if (words) lastSaid = words === lastSaid ? `${words}\u00a0` : words;
+  $('said').textContent = words && lastSaid;
+  $('by-hand').hidden = true;
+}
 const rest = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise((done) => { setTimeout(done); }));
 
 // a print is the whole sheet, dry, at its own size: not a picture of the screen

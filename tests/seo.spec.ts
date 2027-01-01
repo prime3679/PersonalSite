@@ -54,8 +54,11 @@ test.describe('technical canonicals and indexing', () => {
     await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website');
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
-      'https://adrianlumley.co/og/home.png',
+      'https://adrianlumley.co/images/lab/fork-card.png',
     );
+    const card = await page.request.get('/images/lab/fork-card.png');
+    expect(card.status()).toBe(200);
+    expect(card.headers()['content-type']).toBe('image/png');
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
       'content',
       'summary_large_image',

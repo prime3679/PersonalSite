@@ -72,9 +72,9 @@ jobs:
           # safari's engine and firefox, on what differs between browsers. drawing with
           # no graphics card is slow in both, so the rest of the lawn stays above
           - { part: safari lawn, browser: webkit, run: npx playwright test --project=webkit park.spec -g 'grass on the screen|holds still|still picture|from the keyboard|come back the same|keeps up with the lawn' }
-          - { part: safari pages, browser: webkit, run: npx playwright test --project=webkit e2e/homepage e2e/writing e2e/lab e2e/fork }
+          - { part: safari pages, browser: webkit, run: npx playwright test --project=webkit e2e/homepage e2e/writing e2e/lab e2e/fork e2e/meeting e2e/ink }
           - { part: firefox lawn, browser: firefox, run: xvfb-run -a npx playwright test --headed --project=firefox park.spec -g 'grass on the screen|holds still|still picture|from the keyboard|come back the same|keeps up with the lawn' }
-          - { part: firefox pages, browser: firefox, run: npx playwright test --project=firefox e2e/homepage e2e/writing e2e/lab e2e/fork }
+          - { part: firefox pages, browser: firefox, run: npx playwright test --project=firefox e2e/homepage e2e/writing e2e/lab e2e/fork e2e/meeting e2e/ink }
           - { part: phone widths, run: npm run build && node .hermes/verifiers/mobile-homepage.mjs }
     steps:
       - name: Checkout

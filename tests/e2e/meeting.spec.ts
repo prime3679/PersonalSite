@@ -63,9 +63,12 @@ test('a running meeting survives a reload and a sleeping laptop, and ends in a r
   // asleep: no timer fires, and the clock on the wall goes on
   await page.clock.fastForward('12:00');
   await expect(page.locator('#time')).toHaveText(/^(18:00|17:5\d) left$/);
+  await expect(page.locator('#rate')).toHaveText('$12.82 a minute, $769 an hour');
   await page.getByRole('button', { name: 'somebody joined' }).click();
+  await expect(page.locator('#rate')).toHaveText('$14.42 a minute, $865 an hour');
   await page.reload();
   await expect(page.locator('#in-room')).toHaveText('9 people');
+  await expect(page.locator('#rate')).toHaveText('$14.42 a minute, $865 an hour');
   const before = await dollars(page, '#amount');
   expect(before).toBeGreaterThan(150);
   await page.clock.fastForward('20:00');
@@ -122,7 +125,7 @@ test('pricing by role keeps the people, and every figure can be typed over', asy
   await expect(page.locator('#during')).toBeHidden();
 });
 
-for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 640]] as const) {
+for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [1280, 640]] as const) {
   test(`meeting price tag fits ${width}x${height}: big to press, nothing off the side`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, '#people=999&pay=9999999&minutes=90&every=weekdays');
@@ -135,7 +138,7 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 640]] 
     await page.getByRole('button', { name: 'start meeting' }).click();
     await page.clock.fastForward('01:20:00');
     expect(await sideways()).toBeLessThanOrEqual(0);
-    await expect(page.getByRole('button', { name: 'end meeting' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'end meeting' })).toBeInViewport({ ratio: 1 });
     const amount = (await page.locator('#amount').boundingBox())!;
     expect(amount.x).toBeGreaterThanOrEqual(0);
     expect(amount.x + amount.width).toBeLessThanOrEqual(width);

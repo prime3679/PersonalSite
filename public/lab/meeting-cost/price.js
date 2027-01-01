@@ -123,6 +123,12 @@ export function spent(meeting, now) {
   return { hours, cost: hours * (perHour(meeting.room) / headcount(meeting.room)), ms: until - meeting.from };
 }
 
+/** what it is costing, with whoever is in the room now */
+export function rate(meeting) {
+  const hour = (perHour(meeting.room) / headcount(meeting.room)) * meeting.people.at(-1)[1];
+  return `${cents(hour / 60)} a minute, ${dollars(hour)} an hour`;
+}
+
 /* ── words ──────────────────────────────────────────────────────────────── */
 
 export const dollars = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });

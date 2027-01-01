@@ -42,10 +42,13 @@ function show(id, focus) {
 }
 
 const saying = {};
+let lastSaid = '';
 function say(where, text) {
   clearTimeout(saying[where]);
   $(where).textContent = '';
-  requestAnimationFrame(() => { $(where).textContent = text; });
+  // voiceover passes over a message that is word for word the last one
+  lastSaid = text === lastSaid ? `${text}\u00a0` : text;
+  requestAnimationFrame(() => { $(where).textContent = lastSaid; });
   saying[where] = setTimeout(() => { $(where).textContent = ''; }, 4000);
 }
 
@@ -206,10 +209,14 @@ function tick() {
     $('aloud').textContent = mark === Infinity ? `time is up. ${amount} so far.` : `${price.minutes(mark * 5)}: ${amount}.`;
   }
 }
+function whoIsIn() {
+  $('in-room').textContent = price.people(meeting.people.at(-1)[1]);
+  $('rate').textContent = price.rate(meeting);
+}
 function run(focus) {
   clearInterval(ticking);
   spoken = Math.floor(price.spent(meeting, Date.now()).ms / 300_000);
-  $('in-room').textContent = price.people(meeting.people.at(-1)[1]);
+  whoIsIn();
   $('worth').textContent = '';
   tick();
   show('during', focus && 'running');
@@ -234,7 +241,7 @@ $('during').addEventListener('click', ({ target }) => {
   const by = Number(target.closest('button')?.dataset.room ?? 0);
   if (!by) return;
   meeting = price.inTheRoom(meeting, meeting.people.at(-1)[1] + by, Date.now());
-  $('in-room').textContent = price.people(meeting.people.at(-1)[1]);
+  whoIsIn();
   keep();
   tick();
 });

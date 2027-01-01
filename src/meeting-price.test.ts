@@ -202,6 +202,18 @@ describe('reading what people type and send', () => {
     for (const typed of ['', ' ', '$', 'lots', '0', '-5', '1e9', '1.2.3', ',,,', '£65000', '€150,000', '150k-200k', '150k?', '75/minute']) expect(price.readPay(typed), typed).toBeNull();
   });
 
+  it('asks what a small number is, and never takes it for dollars a year', () => {
+    for (const [typed, asks] of [['120', '120k a year, or $120 an hour?'], ['$45', '45k a year, or $45 an hour?'], [' 92.5 ', '92.5k a year, or $92.5 an hour?']] as const) {
+      expect(price.whichPay(typed)).toBe(asks);
+      expect(price.readPay(typed), typed).toBeNull();
+      // and both of its answers can be typed as they stand
+      const [thousands, hourly] = asks.slice(0, -1).split(', or ');
+      expect(price.readPay(thousands!)).toBe(Number(typed.replace('$', '')) * 1000);
+      expect(price.readPay(hourly!)).toBe(Number(typed.replace('$', '')) * 2080);
+    }
+    for (const typed of ['0', '1000', '1,500', '120k', '45/hr', '120 a month', 'lots', '']) expect(price.whichPay(typed), typed).toBeNull();
+  });
+
   it('reads minutes and people the ways people write them', () => {
     for (const [typed, minutes] of [['45', 45], ['90 min', 90], ['90m', 90], ['1h', 60], ['1 h', 60], ['2 hours', 120], ['1.5h', 90], ['1,5 h', 90], ['1h30', 90], ['1h 30', 90], ['1 hr 30 min', 90], ['1 hour and 15 minutes', 75], ['1:30', 90], ['0:45', 45], ['1,440', 1440]] as const) expect(price.readMinutes(typed), typed).toBe(minutes);
     // 1.5 may be hours or minutes, so it is neither
@@ -211,7 +223,7 @@ describe('reading what people type and send', () => {
   });
 
   it('reads back every figure it shows', () => {
-    for (let pay = 7; pay < 99_999_999; pay = Math.round(pay * 1.37)) expect(price.readPay(price.dollars(pay))).toBe(pay);
+    for (let pay = 1000; pay < 99_999_999; pay = Math.round(pay * 1.37)) expect(price.readPay(price.dollars(pay))).toBe(pay);
     for (let n = 1; n < 99_999; n = Math.ceil(n * 1.3)) expect([price.readCount(String(n)), price.readMinutes(String(Math.min(n, 9999)))]).toEqual([n, Math.min(n, 9999)]);
   });
 

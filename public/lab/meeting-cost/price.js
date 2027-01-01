@@ -79,10 +79,16 @@ export function readMinutes(text) {
 // how often there is one of these in a year
 const IN_A_YEAR = { h: HOURS_A_YEAR, d: 260, w: 52, m: 12, y: 1, a: 1 };
 
+/** 120 is thousands a year, or dollars an hour. it is not for this page to say which, so it asks */
+export function whichPay(text) {
+  const [, n] = /^(?:us)?\$?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:usd)?$/.exec(typed(text)) ?? [];
+  return readNumber(n ?? '') > 0 ? `${n}k a year, or $${n} an hour?` : null;
+}
+
 /** "$150,000", "150k", "1.2m", "150.000", "75/hr" and "6,000 a month" are all pay, in dollars a year. */
 export function readPay(text) {
   const found = /^(?:us)?\$?\s*([\d.,\s'\u2019]*\d)\s*([km])?\s*(?:usd)?\s*(?:(?:\/|per|an?)?\s*(h(?:(?:ou)?rs?)?|d(?:ay)?|w(?:ee)?k|mo(?:nth)?|y(?:ea)?r?)|(hour|dai|week|month|year|annual)ly)?$/.exec(typed(text));
-  if (!found) return null;
+  if (!found || whichPay(text)) return null;
   const [, n, short, unit, often = 'y'] = found;
   return within(readNumber(n, Boolean(short)) * ({ k: 1e3, m: 1e6 }[short] ?? 1) * IN_A_YEAR[(unit ?? often)[0]], 1, MOST.pay);
 }

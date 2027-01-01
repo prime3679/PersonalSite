@@ -51,6 +51,8 @@
   button, input, select { font: inherit; color: inherit; }
   button, a { touch-action: manipulation; }
   :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  ::selection { background: var(--text); color: var(--ground); }
+  .tag ::selection, .slip ::selection { background: var(--ink); color: var(--paper); }
   .vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* the way back to the site, in this tool's own type and ink */
@@ -62,10 +64,14 @@
     border: 1px solid var(--edge); border-radius: 4px;
     background: transparent; cursor: pointer;
     font-size: .9375rem;
+    position: relative;
   }
   .button:active { background: #333; }
   .button.main { border-color: var(--text); background: var(--text); color: var(--ground); }
   .button.main:active { background: #bbb; }
+  /* laid over the words of the button, so that it keeps its size, and its name */
+  .copied::after { content: 'copied'; content: 'copied' / ''; position: absolute; inset: 0; display: grid; place-content: center; border-radius: 3px; background: var(--ground); }
+  .main.copied::after { background: var(--text); }
   .plain { min-height: 44px; padding: 0; border: 0; background: none; color: var(--quiet); font-size: .875rem; text-align: left; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
   .plain:active { color: var(--text); }
   .said { min-height: 1.5em; color: var(--quiet); font-size: .875rem; }
@@ -241,13 +247,13 @@
           <div><label for="people">people</label><small id="people-hint"></small></div>
           <div class="step">
             <button type="button" data-step="people" data-by="-1" aria-label="one person fewer">&minus;</button>
-            <input id="people" name="people" type="text" inputmode="numeric" autocomplete="off" value="8" maxlength="24" data-is="people" aria-describedby="people-hint">
+            <input id="people" name="people" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="8" maxlength="24" data-is="people" aria-describedby="people-hint">
             <button type="button" data-step="people" data-by="1" aria-label="one more person">+</button>
           </div>
         </div>
         <div class="row">
           <div><label for="pay">average salary</label><small id="loaded">$200,000 with taxes and benefits, $96.15 an hour</small></div>
-          <input class="pay" id="pay" name="pay" type="text" inputmode="decimal" autocomplete="off" aria-describedby="loaded" value="$150,000" maxlength="24" data-is="pay">
+          <input class="pay" id="pay" name="pay" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-describedby="loaded" value="$150,000" maxlength="24" data-is="pay">
         </div>
       </div>
 
@@ -264,7 +270,7 @@
           <div><label for="minutes">minutes booked</label><small id="minutes-hint"></small></div>
           <div class="step">
             <button type="button" data-step="minutes" data-by="-1" aria-label="shorter">&minus;</button>
-            <input id="minutes" name="minutes" type="text" inputmode="numeric" autocomplete="off" value="30" maxlength="24" data-is="minutes" aria-describedby="minutes-hint">
+            <input id="minutes" name="minutes" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="30" maxlength="24" data-is="minutes" aria-describedby="minutes-hint">
             <button type="button" data-step="minutes" data-by="1" aria-label="longer">+</button>
           </div>
         </div>
@@ -277,7 +283,7 @@
       <button class="plain" type="button" id="by">price it by role instead</button>
 
       <div class="do">
-        <button class="button main" type="submit" id="start">start meeting</button>
+        <button class="button main" type="button" id="start">start meeting</button>
         <button class="button" type="button" id="invite">copy for invite</button>
       </div>
       <p class="said" id="said-before" role="status"></p>

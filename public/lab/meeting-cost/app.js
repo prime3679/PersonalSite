@@ -74,12 +74,16 @@ function say(where, text) {
   saying[where] = setTimeout(() => { $(where).textContent = ''; }, 4000);
 }
 
-async function copy(text, where, done) {
+async function copy(text, button, where, done) {
   const field = $(where).nextElementSibling;
   try {
     await navigator.clipboard.writeText(text);
     field.hidden = true;
     say(where, done);
+    // and on the button, where people are looking. on a phone the line under it can be off the screen
+    button.classList.add('copied');
+    clearTimeout(saying[button.id]);
+    saying[button.id] = setTimeout(() => button.classList.remove('copied'), 2500);
   } catch {
     // some apps will not let a page copy. then here it is, to copy by hand
     field.hidden = false;
@@ -91,16 +95,18 @@ async function copy(text, where, done) {
 
 // ── before: the price ───────────────────────────────────────────────────────
 for (const [value, { label }] of Object.entries(price.EVERY)) $('every').add(new Option(label, value));
+// shown, but not offered: it is what the figures are as soon as one of them is somebody's own
+$('kind').add(Object.assign(new Option('your figures', ''), { hidden: true }));
 for (const [value, { label }] of Object.entries(price.ROLES)) $('kind').add(new Option(label, value));
 
 function roleRow([name], i) {
   const row = document.createElement('div');
   row.className = 'row';
   row.innerHTML = `
-    <div><span class="name"></span><input class="pay" type="text" inputmode="decimal" autocomplete="off" maxlength="24" data-is="pays" data-row="${i}" aria-describedby="role-${i}"><small id="role-${i}"></small></div>
+    <div><span class="name"></span><input class="pay" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="24" data-is="pays" data-row="${i}" aria-describedby="role-${i}"><small id="role-${i}"></small></div>
     <div class="step">
       <button type="button" data-role="${i}" data-by="-1">&minus;</button>
-      <input type="text" inputmode="numeric" autocomplete="off" maxlength="24" data-is="counts" data-row="${i}" aria-describedby="role-${i}">
+      <input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="24" data-is="counts" data-row="${i}" aria-describedby="role-${i}">
       <button type="button" data-role="${i}" data-by="1">+</button>
     </div>`;
   row.querySelector('.name').textContent = name;
@@ -115,19 +121,21 @@ function roleRow([name], i) {
 // nothing starts on it
 const FIELDS = {
   people: { read: (text) => price.readCount(text) || null, shown: String, like: '8' },
-  pay: { read: price.readPay, shown: price.dollars, like: '95000, or $45 an hour' },
+  pay: { read: price.readPay, shown: price.dollars, like: '95000, or $45 an hour', ask: price.whichPay },
   minutes: { read: price.readMinutes, shown: String, like: '90, or 1h 30' },
   counts: { read: price.readCount, shown: String, like: '2' },
-  pays: { read: price.readPay, shown: price.dollars, like: '200000, or $95 an hour' },
+  pays: { read: price.readPay, shown: price.dollars, like: '200000, or $95 an hour', ask: price.whichPay },
 };
 const field = (input) => FIELDS[input.dataset.is];
 // the figure that is being used for a field, and another one put in its place
 const held = ({ dataset: { is, row } }) => (row ? room[is][row] : room[is]);
 const put = ({ dataset: { is, row } }, n) => change({ [is]: row ? room[is].with(Number(row), n) : n });
+// what is in a field. a figure that it showed by itself is not questioned, however small
+const inside = (input) => (input.value === field(input).shown(held(input)) ? held(input) : field(input).read(input.value));
 const fields = () => [...$('room').querySelectorAll('[data-is]')].filter((input) => !input.closest('.rows[hidden]'));
 const unread = new Set();
 let had = null; // what a field held when somebody went into it
-const complaint = (input) => `can’t use that. try ${field(input).like}`;
+const complaint = (input) => field(input).ask?.(input.value) ?? `can’t use that. try ${field(input).like}`;
 
 // put every field to what the room says, except one somebody is typing in, or has to look at again
 function fill() {
@@ -140,7 +148,7 @@ function fill() {
       $('roles').replaceChildren(...rows.map(roleRow));
       $('roles').dataset.kind = room.kind;
     }
-    $('kind').value = room.kind;
+    $('kind').value = rows.every(([, pay], i) => pay === room.pays[i]) ? room.kind : '';
   }
   $('every').value = room.every;
   for (const input of fields()) {
@@ -187,18 +195,18 @@ $('room').addEventListener('click', (event) => {
 });
 $('room').addEventListener('input', ({ target }) => {
   if (target.id === 'every') change({ every: target.value });
-  if (target.id === 'kind') { unread.clear(); change({ kind: target.value, pays: [] }); }
+  if (target.id === 'kind' && target.value) { unread.clear(); change({ kind: target.value, pays: [] }); }
   if (!target.dataset.is) return;
   // somebody halfway through a number is not wrong yet. but what cannot be read is
   // not priced by the part of it that could be, "1" of "1e6"
-  const n = field(target).read(target.value);
+  const n = inside(target);
   if (n !== null) unread.delete(target);
   put(target, n ?? had);
 });
 // a field that is left shows the figure that is being used, or says that it cannot be read
 $('room').addEventListener('focusout', ({ target }) => {
   unread.delete(target);
-  if (target.dataset.is && target.value.trim() && field(target).read(target.value) === null) {
+  if (target.dataset.is && target.value.trim() && inside(target) === null) {
     unread.add(target);
     say('aloud', `${target.getAttribute('aria-label') ?? target.labels[0].textContent}: ${complaint(target)}`);
   }
@@ -208,6 +216,14 @@ $('room').addEventListener('focusin', ({ target }) => {
   if (!target.dataset.is) return;
   target.select();
   had = held(target);
+});
+// the price is there already, so return says "that is the number" and not "start". it
+// reads the field as leaving it does, and puts the keyboard of a phone away
+$('room').addEventListener('keydown', ({ key, target, isComposing, keyCode }) => {
+  if (key !== 'Enter' || !target.dataset.is || isComposing || keyCode === 229) return;
+  target.blur();
+  fill();
+  if (unread.has(target) || !matchMedia('(pointer: coarse)').matches) target.focus();
 });
 
 // straight back again is exactly what was there, role by role
@@ -222,7 +238,7 @@ $('by').addEventListener('click', () => {
 });
 // nothing starts, and nothing is copied, at a price that nobody typed
 const ready = () => {
-  const wrong = fields().find((input) => field(input).read(input.value) === null);
+  const wrong = fields().find((input) => inside(input) === null);
   if (wrong) {
     unread.add(wrong);
     fill();
@@ -236,7 +252,7 @@ const ready = () => {
   $('roles').querySelector('[data-by="1"]')?.focus();
   return false;
 };
-$('invite').addEventListener('click', () => { if (ready()) copy(price.inviteLine(room, link()), 'said-before', 'copied. paste it into the invite.'); });
+$('invite').addEventListener('click', () => { if (ready()) copy(price.inviteLine(room, link()), $('invite'), 'said-before', 'copied. paste it into the invite.'); });
 
 // ── during: the clock ───────────────────────────────────────────────────────
 let ticking = 0;
@@ -291,8 +307,7 @@ function stop() {
   small?.window.close();
   document.title = 'meeting price tag | what this meeting costs, live';
 }
-$('room').addEventListener('submit', (event) => {
-  event.preventDefault();
+$('start').addEventListener('click', () => {
   if (!ready()) return;
   meeting = price.begin(room, Date.now());
   keep();
@@ -365,7 +380,7 @@ function receipt(focus, fresh) {
   $('slip').classList.toggle('fresh', Boolean(fresh));
   show('after', focus && 'adjourned');
 }
-$('copy').addEventListener('click', () => copy(price.receiptText(price.receipt(meeting), HERE), 'said-after', 'copied.'));
+$('copy').addEventListener('click', () => copy(price.receiptText(price.receipt(meeting), HERE), $('copy'), 'said-after', 'copied.'));
 $('resume').addEventListener('click', () => { meeting = { ...meeting, to: null, ran: undefined }; keep(); run(true); });
 // and back again: when it really ended is not forgotten
 $('forgot').addEventListener('click', () => {

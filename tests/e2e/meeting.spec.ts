@@ -56,9 +56,17 @@ test('people write amounts their own way, and one that cannot be read is never p
     await expect(page.locator('#during')).toBeHidden();
     await expect(page.locator('#said-before')).toBeEmpty();
   }
-  await salary.press('Enter');
-  await expect(page.locator('#during')).toBeHidden();
   await expect(page.locator('#price')).toHaveText(was!);
+  // 120 is thousands a year, or dollars an hour. it asks which
+  for (const [typed, means] of [['120k', '$120,000'], ['$120 an hour', '$249,600']]) {
+    await salary.fill('120');
+    await salary.press('Tab');
+    await expect(salary).toHaveAccessibleDescription('120k a year, or $120 an hour?');
+    await salary.fill(typed!);
+    await salary.press('Tab');
+    await expect(salary).toHaveValue(means!);
+  }
+  await salary.fill('£65000');
   // an amount puts it right at once
   await salary.fill('65000');
   await expect(salary).toHaveAttribute('aria-invalid', 'false');
@@ -96,6 +104,65 @@ test('people write amounts their own way, and one that cannot be read is never p
   await page.getByRole('button', { name: 'use one average instead' }).click();
   await page.getByRole('button', { name: 'start meeting' }).click();
   await expect(page.locator('#during')).toBeVisible();
+});
+
+test('return says that a number is done, and starts nothing', async ({ page }) => {
+  await open(page);
+  const salary = page.getByLabel('average salary');
+  await salary.fill('95000');
+  await salary.press('Enter');
+  await expect(salary).toHaveValue('$95,000');
+  await expect(salary).toBeFocused();
+  await salary.fill('lots');
+  await salary.press('Enter');
+  await expect(salary).toHaveAttribute('aria-invalid', 'true');
+  await expect(salary).toBeFocused();
+  // and typing goes on where it was
+  await page.keyboard.type('80k');
+  await page.keyboard.press('Enter');
+  await expect(salary).toHaveValue('$80,000');
+  await page.getByLabel('how often').press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#during')).toBeHidden();
+  await page.getByRole('button', { name: 'start meeting' }).press('Enter');
+  await expect(page.locator('#during')).toBeVisible();
+});
+
+test('a phone puts its keyboard away when a number is done', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: browser.browserType().name() !== 'firefox', viewport: { width: 390, height: 664 } });
+  const page = await context.newPage();
+  await open(page);
+  test.skip(!await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'this browser cannot pretend to be a phone');
+  const salary = page.getByLabel('average salary');
+  await salary.fill('95000');
+  await salary.press('Enter');
+  await expect(salary).not.toBeFocused();
+  await salary.fill('lots');
+  await salary.press('Enter');
+  await expect(salary).toBeFocused();
+  await context.close();
+});
+
+// the line under the buttons says it as well, but that can be below the edge of a phone
+test('a button that copied says so itself, in the same place', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }); });
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page);
+  const words = (id: string) => page.locator(id).evaluate((node) => getComputedStyle(node, '::after').content);
+  for (const [id, name] of [['#invite', 'copy for invite'], ['#copy', 'copy receipt']] as const) {
+    const button = page.getByRole('button', { name, exact: true });
+    const place = () => button.evaluate((node) => { const { x, y, width, height } = node.getBoundingClientRect(); return [x, y + scrollY, width, height].map(Math.round); });
+    const was = await place();
+    await button.click();
+    expect(await words(id)).toMatch(/^"copied"/);
+    await expect(button, 'the name of it stays').toBeInViewport({ ratio: 1 });
+    expect(await place()).toEqual(was);
+    await page.clock.fastForward(3000);
+    expect(await words(id)).toBe('none');
+    if (id === '#copy') break;
+    await page.getByRole('button', { name: 'start meeting' }).click();
+    await page.getByRole('button', { name: 'end meeting' }).click();
+  }
 });
 
 test('the line for the invite carries the price and a link that opens the same room', async ({ page, context, browserName }) => {
@@ -295,11 +362,20 @@ test('pricing by role keeps the people, and every figure can be typed over', asy
   // the price stays where it was until somebody changes it
   await expect(page.locator('#price')).toHaveText(typed);
   await expect(page.getByLabel('yearly cost, IC, senior engineer')).toHaveValue('$160,000');
-  await page.getByLabel('what kind of place').selectOption('nonprofit');
+  // that is nobody's figure for big tech, and it does not say so
+  const kind = page.getByLabel('what kind of place');
+  const label = () => kind.evaluate((node: HTMLSelectElement) => node.selectedOptions[0]!.label);
+  expect(await label()).toBe('your figures');
+  await kind.selectOption('bigtech');
+  await expect(page.getByLabel('yearly cost, IC, senior engineer')).toHaveValue('$280,000');
+  expect(await label()).toBe('big tech');
+  await kind.selectOption('nonprofit');
+  expect(await label()).toBe('nonprofit');
   await expect(page.locator('#what')).toContainText('8 people');
   const was = await page.locator('#price').textContent();
   await page.getByRole('button', { name: 'one more, director', exact: true }).click();
   await page.getByLabel('yearly cost, director', { exact: true }).fill('200000');
+  expect(await label()).toBe('your figures');
   await expect(page.locator('#what')).toContainText('9 people');
   // 8 senior staff at $70,000 and a director at $200,000, for half an hour
   await expect(page.locator('#price')).toHaveText(`$${Math.round((8 * 70_000 + 200_000) / 2080 / 2)}`);

@@ -126,7 +126,8 @@ export function readMap(input, as = String) {
   if (today < 0 && later < 0) {
     said.push(`nothing here settles it. mark it again in a week, or ${ask}`);
   } else if (same) {
-    said.push(inInk(today) ? 'it is in ink, and there is no way back. what would you need to know first?' : 'it is in pencil too. you could start, and still come back.');
+    // no way back is on the map, and can be just what keeps somebody
+    said.push(...(inInk(today) ? ['it is in ink, and there is no way back. what would you need to know first?'] : ['it is in pencil too. you could start, and still come back.', 'whatever keeps you standing at this fork, it is not on this map.']));
   } else if (later < 0) {
     said.push(inInk(today) ? `there is no way back from ${name(today)}, and only today puts it ahead. mark it again in a week and see if that holds.` : `${name(today)} is in pencil. you could try it, and still come back.`);
   } else if (today < 0) {

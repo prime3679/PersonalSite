@@ -42,8 +42,10 @@ describe('what one set of marks comes to', () => {
     expect(read([20, 20, 'ink'], [90, 95, 'pencil'], [50, 50, 'ink'])).toEqual([
       'going pulls hardest today, and it is also the one you would miss most.',
       'it is in pencil too. you could start, and still come back.',
+      'whatever keeps you standing at this fork, it is not on this map.',
     ]);
-    expect(read([20, 20, 'ink'], [90, 95, 'ink'], [50, 50, 'ink'])[1]).toBe('it is in ink, and there is no way back. what would you need to know first?');
+    // no way back is on the map, and can be just what keeps somebody
+    expect(read([20, 20, 'ink'], [90, 95, 'ink'], [50, 50, 'ink']).slice(1)).toEqual(['it is in ink, and there is no way back. what would you need to know first?']);
   });
 
   it('calls a tie a tie', () => {

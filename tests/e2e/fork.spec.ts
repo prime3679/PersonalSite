@@ -330,7 +330,7 @@ for (const width of [320, 1280]) {
     const sets = (text: string) => text.split('-').map((mark) => { const [pull, miss, reversibility] = mark.split('.'); return { pull, miss, reversibility, pullSet: true, missSet: true }; });
     for (const futures of [short, long]) for (const marks of ['50.2.ink-50.2.pencil-49.1.ink', '50.100.ink-50.99.pencil-49.100.ink', '98.0.ink-2.100.pencil-50.50.ink']) {
       const given = { marks: sets('50.3.pencil-50.99.pencil-49.50.ink'), by: 'Maximilianus', on: '2026-12-01' };
-      for (const [first, here, by] of [[null, true, ''], [given, true, ''], [given, false, 'Wilhelmina M']] as const) {
+      for (const [first, here, by] of [[null, true, ''], [given, true, ''], [given, false, 'Wilhelmina M'], [{ ...given, by: '王'.repeat(12) }, false, '李'.repeat(12)]] as const) {
         // a map that is open gets its step from the page before it in the history, so come in from outside
         await page.goto('/lab/');
         await page.evaluate((state) => sessionStorage.setItem('fork.v2', JSON.stringify(state)), { step: 'map', decision: 'where to live', futures, marks: sets(marks), first, here, by });
@@ -345,9 +345,11 @@ for (const width of [320, 1280]) {
           ]);
         }), `${futures[0]} ${marks} ${first ? 'two sets' : 'one set'} ${by}`).toEqual([]);
         // what is said about ink and pencil is right under its own name, also beside a longer one
-        const under = await page.locator('.both-name').evaluateAll((all) => all.map((name) => name.nextElementSibling!.getBoundingClientRect().top - name.getBoundingClientRect().bottom));
-        expect(under).toHaveLength(first ? 3 : 0);
-        for (const gap of under) expect(Math.abs(gap - under[0]!), futures[0]).toBeLessThan(1);
+        const under = await page.locator('.both-name').evaluateAll((all) => all.map((name) => {
+          const line = (node: Element | null) => Number(node!.getAttribute('y'));
+          return line(name.nextElementSibling!.firstElementChild) - line(name.lastElementChild);
+        }));
+        expect(under, futures[0]).toEqual(first ? [17, 17, 17] : []);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       }
     }

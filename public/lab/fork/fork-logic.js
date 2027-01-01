@@ -407,7 +407,9 @@ function bothFigure(input, { width = 760, columns = 3, tall = 272 } = {}) {
   const under = names.map(({ length }) => (length - 1) * 19);
   const words = pens.map(({ lines }, i) => under[i] + (lines.length - 1) * 14);
   const taller = words.map((n) => (stacked ? n : Math.max(...words)));
-  const beside = Math.max(...short.map(cells)) * 6.7 + 12;
+  // whoever signs in wide letters gets two lines beside the maps, or there is no room for a map
+  const signed = short.map((name) => labelLines(name, LIMIT.by));
+  const beside = Math.max(...signed.flat().map(cells)) * 6.7 + 12;
   const head = stacked ? 26 : 0;
   const starts = taller.map((_, i) => head + (stacked ? taller.slice(0, i).reduce((sum, n) => sum + tall + n, 0) : 0));
   // a column of small maps has one pair of axes. side by side, each has its own
@@ -432,7 +434,8 @@ function bothFigure(input, { width = 760, columns = 3, tall = 272 } = {}) {
         { lines: [least], x: at, y: bottom + 18, anchor, size: 10, color: COLORS.faint },
       ]),
       ...sets.map((set) => ({ d: `M ${r(xs[0])} ${r(set.ys[0])} ${curve(xs, set.ys)}`, stroke: set.stroke, pen: pen(set.mark.reversibility), class: 'map-branch', branch: index })),
-      ...apart(sets.map((set) => ({ ...set, index: set.n, y: set.ys[3], tall: 11 })), top - 6, bottom + 12).map((set) => ({ lines: [short[set.n]], x: right + 8, y: set.y + 4, size: 11, color: set.stroke, class: 'both-who' })),
+      ...apart(sets.map((set) => ({ ...set, index: set.n, y: set.ys[3], tall: signed[set.n].length * 13 - 2 })), top - 6, bottom + 12)
+        .map((set) => ({ lines: signed[set.n], x: right + 8, y: set.y + 4 - (signed[set.n].length - 1) * 6.5, step: 13, size: 11, color: set.stroke, class: 'both-who' })),
       ...(stacked ? [] : axes(left, right, bottom + 38)),
     ];
   });

@@ -63,6 +63,7 @@ const blank = (less = 1) => new Paper(Math.round(view.width * less), Math.round(
 
 // what is up stays up until the paint is ready. if that is longer than `wait`, a draft
 function show(wait = Infinity) {
+  showTip(!$('tip').hidden);
   shown = false;
   patience = performance.now() + wait;
   wake();
@@ -98,7 +99,9 @@ function frame(time) {
 
   if (hand && !shown) line();
 
-  const until = performance.now() + (shown ? 7 : 12);
+  // with less motion there is nothing to keep smooth, and it only has to be there soon
+  const calm = lessMotion.matches && !hand;
+  const until = performance.now() + (calm ? 40 : shown ? 7 : 12);
   if (draft) {
     let more = true;
     while (more && draft.tick < draft.to && performance.now() < until) more = draft.step();
@@ -118,7 +121,7 @@ function frame(time) {
   if (hurry) now = Math.max(now, ink.tick);
 
   const behind = wet && (hurry || ink.tick < now);
-  if (shown) develop(ink.paper, context, 6);
+  if (shown) develop(ink.paper, context, calm ? 24 : 6);
   else if (!behind) {
     resize();
     develop(ink.paper, context, Infinity);
@@ -381,7 +384,7 @@ const rest = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promis
 
 // a print is the whole sheet, dry, at its own size: not a picture of the screen
 async function print(source) {
-  const [left, up, right, below] = extent(source);
+  const [left, up, right, below] = extent(source, 60);
   const scale = PRINT / Math.max(left + right, up + below);
   const paper = new Paper(Math.round((left + right) * scale), Math.round((up + below) * scale), scale, [left * scale, up * scale]);
   const sheet = Object.assign(document.createElement('canvas'), { width: paper.width, height: paper.height });
@@ -494,7 +497,6 @@ addEventListener('resize', () => {
     if (canvas.clientWidth === view.across && canvas.clientHeight === view.down) return;
     lift();
     again();
-    if (!$('tip').hidden) showTip();
   }, 120);
 });
 

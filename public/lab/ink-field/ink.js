@@ -107,35 +107,37 @@ export function normalizeDrawing(input = {}) {
 }
 // there is often more paper on a screen than the sheet, and a turned phone has other
 // paper. whoever paints past the edge brings that paper along, and what is around the
-// brush, on that side and no other. how far it all goes from 0, 0: left, up, right, down
+// brush, on that side and no other. how far it all goes from 0, 0: left, up, right, down.
+// a print has at least so much paper around every stroke, also around one on the edge
 const AROUND = 90;
-export function extent({ wide, tall, strokes }) {
+export function extent({ wide, tall, strokes }, least = 0) {
   const sheet = [wide / 2, tall / 2, wide / 2, tall / 2];
   const far = [...sheet];
   for (const [, ...list] of strokes) {
     for (const [x, y] of list) {
-      [-x, -y, x, y].forEach((out, i) => {
-        const past = out - sheet[i];
-        if (past > 0) far[i] = Math.max(far[i], out + Math.min(AROUND, 2 * past));
-      });
+      [-x, -y, x, y].forEach((out, i) => { far[i] = Math.max(far[i], out + Math.max(least, Math.min(AROUND, 2 * (out - sheet[i])))); });
     }
   }
   return far;
 }
-// where that goes on a screen. the sheet has the room between the words at the top and
-// the tools. what is past its edge can be under them, as it was when it was painted, so
-// that a drawing opened again on the same screen has not moved.
-// `scale` is pixels to a unit, and `middle` is where 0, 0 is
+// where that goes on a screen: between the words at the top and the tools, and as large
+// as it can. on a screen of the shape that the sheet was made for, everything stays where
+// it was painted, also what is under the tools, and a drawing that is opened again there
+// has not moved. `scale` is pixels to a unit, and `middle` is where 0, 0 is
 export function lay(drawing, { across, down, top, high }) {
+  const { wide, tall, strokes } = drawing;
+  const own = { scale: Math.min(across / wide, high / tall), middle: [across / 2, top + high / 2] };
+  // the brush can go a little past the edge of the screen
+  const seen = (place) => [across, down].every((far, i) => Math.abs((far / 2 - own.middle[i]) / own.scale - place[i]) < far / 2 / own.scale + 40);
+  if (Math.abs((across * tall) / (high * wide) - 1) < 0.005 && strokes.every(([, ...list]) => list.every(seen))) return own;
+
   const [left, up, right, below] = extent(drawing);
-  const half = drawing.tall / 2;
-  const foot = top + high;
-  const scale = Math.min(across / (left + right), high / drawing.tall, down / (up + below), (down - top) / (half + below), foot / (up + half));
+  const scale = Math.min(across / (left + right), high / (up + below));
   return {
     scale,
     middle: [
       Math.min(across - right * scale, Math.max(left * scale, across / 2)),
-      Math.min(foot - half * scale, down - below * scale, Math.max(top + half * scale, up * scale, top + high / 2)),
+      Math.min(top + high - below * scale, Math.max(top + up * scale, top + high / 2)),
     ],
   };
 }

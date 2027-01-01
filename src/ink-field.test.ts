@@ -313,25 +313,47 @@ describe('a link', () => {
     expect(far([[510, 0, 3]])).toEqual([500, 400, 530, 400]);
   });
 
+  it('has paper around every stroke in a print, also around one on the edge', () => {
+    const far = (...list: number[][]) => extent(normalizeDrawing({ seed: 1, wide: 1000, tall: 800, strokes: [[0, ...list]] }), 60);
+    expect(far([0, 0, 3], [-430, 330, 2]), 'there is enough already').toEqual([500, 400, 500, 400]);
+    expect(far([-300, 400, 3], [300, 400, 0])).toEqual([500, 400, 500, 460]);
+    expect(far([480, -410, 3])).toEqual([500, 470, 540, 400]);
+    // what is far past the edge has what it has on the screen
+    expect(far([700, 0, 3])).toEqual([500, 400, 790, 400]);
+  });
+
   it('lies on a screen as large as it can, and stays where it is when that screen is painted on', () => {
     const turned = { across: 664, down: 390, top: 40, high: 250 };
     const clean = normalizeDrawing({ seed: 1, ...phone });
     const was = lay(clean, turned);
     expect(was).toEqual({ scale: 250 / phone.tall, middle: [332, 165] });
-    // beside the sheet, and under the tools
-    const at = (x: number, y: number) => [Math.round((x - was.middle[0]) / was.scale), Math.round((y - was.middle[1]) / was.scale), 3];
-    const painted = normalizeDrawing({ ...clean, strokes: [[0, at(600, 200), at(40, 340)]] });
+    // beside the sheet
+    const at = ({ scale, middle: [x, y] } = was, ...places: [number, number][]) => places.map(([i, j]) => [Math.round((i - x!) / scale), Math.round((j - y!) / scale), 3]);
+    const painted = normalizeDrawing({ ...clean, strokes: [[0, ...at(was, [600, 200], [40, 250])]] });
     expect(lay(painted, turned)).toEqual(was);
-    // on any other screen all of it is there, and the sheet itself is clear of the words and the tools
-    for (const screen of [{ across: 390, down: 664, top: 44, high: 480 }, { across: 1440, down: 900, top: 50, high: 740 }, { across: 320, down: 200, top: 30, high: 120 }, { ...turned, across: 560 }]) {
-      const { scale, middle: [x, y] } = lay(painted, screen);
-      const [left, up, right, below] = extent(painted) as [number, number, number, number];
-      const over = [left * scale - x, up * scale - y, x + right * scale - screen.across, y + below * scale - screen.down, screen.top - (y - (phone.tall / 2) * scale), y + (phone.tall / 2) * scale - screen.top - screen.high];
-      expect(Math.max(...over), JSON.stringify(screen)).toBeLessThan(1e-9);
-      // and it could not be any larger
-      const larger = scale * 1.001;
-      const room = [screen.across - (left + right) * larger, screen.high - phone.tall * larger, screen.down - (up + below) * larger, screen.down - screen.top - (phone.tall / 2 + below) * larger, screen.top + screen.high - (up + phone.tall / 2) * larger];
-      expect(Math.min(...room), JSON.stringify(screen)).toBeLessThan(0);
+
+    // on the screen it was begun on, whatever was painted there has not moved, also under the tools
+    const own = { across: 390, down: 664, top: 44, high: 564 };
+    const sheet = normalizeDrawing({ seed: 1, ...sheetFor(own.across, own.high) });
+    const first = lay(sheet, own);
+    const all = normalizeDrawing({ ...sheet, strokes: [[0, ...at(first, [2, 10], [200, 640], [389, 663])]] });
+    expect(lay(all, own)).toEqual(first);
+
+    // on any other screen all of it is there, clear of the words and the tools
+    for (const drawing of [painted, all]) {
+      for (const screen of [{ across: 390, down: 664, top: 44, high: 480 }, { across: 1440, down: 900, top: 50, high: 740 }, { across: 320, down: 200, top: 30, high: 120 }, { ...turned, across: 560 }]) {
+        const { scale, middle: [x, y] } = lay(drawing, screen) as { scale: number; middle: [number, number] };
+        const [left, up, right, below] = extent(drawing) as [number, number, number, number];
+        const over = [left * scale - x, x + right * scale - screen.across, screen.top - (y - up * scale), y + below * scale - screen.top - screen.high];
+        expect(Math.max(...over), JSON.stringify(screen)).toBeLessThan(1e-9);
+        // and it could not be any larger
+        const larger = scale * 1.001;
+        expect(Math.min(screen.across - (left + right) * larger, screen.high - (up + below) * larger), JSON.stringify(screen)).toBeLessThan(0);
+      }
     }
+    // what was painted beside the sheet on a turned phone comes along when it is turned back
+    const upright = lay(sheet, own);
+    const both = normalizeDrawing({ ...sheet, strokes: [[0, [500, 0, 3], [700, 20, 3]]] });
+    expect(lay(both, own).scale).toBeLessThan(upright.scale);
   });
 });

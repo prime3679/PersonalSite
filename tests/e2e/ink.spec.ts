@@ -75,7 +75,11 @@ test('a new sheet paints itself, and can be painted on, undone and cleared', asy
   await drag(page, line(width * 0.3, height * 0.4, width * 0.6, height * 0.5));
   const mine = await dry(page);
   const [across, down] = [48, Math.round((48 * height) / width)];
-  const at = (x: number, y: number) => mine[Math.floor((y / height) * down) * across + Math.floor((x / width) * across)]!;
+  // the darkest of the nine squares around a place: a line can run between two of them
+  const at = (x: number, y: number) => {
+    const [column, row] = [Math.floor((x / width) * across), Math.floor((y / height) * down)];
+    return Math.max(...[-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => mine[(row + i) * across + column + j]!)));
+  };
   expect(at(width * 0.45, height * 0.45), 'ink under the brush').toBeGreaterThan(40);
   expect(at(width * 0.9, height * 0.1), 'and none where nobody painted').toBeLessThan(6);
 
@@ -143,7 +147,9 @@ test('a drawing outlives a turned phone and a reload', async ({ page }) => {
   const upright = await dry(page);
   await page.setViewportSize({ width: 844, height: 390 });
   await expect.poll(() => page.evaluate(() => { const { width, height } = document.getElementById('paper') as HTMLCanvasElement; return width > height; })).toBe(true);
-  expect((await dry(page)).filter((tone) => tone > 12).length, 'still there on its side').toBeGreaterThan(5);
+  await dry(page);
+  // a stroke of a third of its length, in squares that are small enough for it
+  expect((await tones(page, 120)).filter((tone) => tone > 12).length, 'still there on its side').toBeGreaterThan(8);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => { const { width, height } = document.getElementById('paper') as HTMLCanvasElement; return width < height; })).toBe(true);
   expect(await dry(page)).toEqual(upright);
@@ -153,13 +159,13 @@ test('a drawing outlives a turned phone and a reload', async ({ page }) => {
 
 // the ring that shows where the keyboard has the brush begins at 0, 0. it says where that
 // is on the screen, and how large a unit
+const ring = (page: Page) => page.locator('#tip').evaluate((node) => (node as HTMLElement).style.translate.split(' ').map(parseFloat) as [number, number]);
 async function lies(page: Page) {
-  const ring = () => page.locator('#tip').evaluate((node) => (node as HTMLElement).style.translate.split(' ').map(parseFloat) as [number, number]);
   await paper(page).focus();
   await page.keyboard.press('ArrowRight');
-  const [right] = await ring();
+  const [right] = await ring(page);
   await page.keyboard.press('ArrowLeft');
-  const [x, y] = await ring();
+  const [x, y] = await ring(page);
   await paper(page).evaluate((node) => (node as HTMLElement).blur());
   return { x, y, scale: (right - x) / 32 };
 }
@@ -168,6 +174,28 @@ async function turn(page: Page, width: number, height: number) {
   await expect.poll(() => page.evaluate(() => { const { width, height } = document.getElementById('paper') as HTMLCanvasElement; return width / height; })).toBeCloseTo(width / height, 1);
   return dry(page);
 }
+
+// how dark it is along each side of the print: top, right, bottom and left
+async function sides(page: Page) {
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^save/ }).click()]);
+  const file = (await fs.readFile((await download.path())!)).toString('base64');
+  const plain = await page.context().newPage();
+  const found = await plain.evaluate(async (file) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${file}`)).blob());
+    const [across, down] = [100, Math.round((100 * image.height) / image.width)];
+    const small = Object.assign(document.createElement('canvas'), { width: across, height: down }).getContext('2d')!;
+    small.imageSmoothingQuality = 'high';
+    small.drawImage(image, 0, 0, across, down);
+    return [[0, 0, across, 1], [across - 1, 0, 1, down], [0, down - 1, across, 1], [0, 0, 1, down]].map(([x, y, w, h]) => {
+      const { data } = small.getImageData(x!, y!, w!, h!);
+      return Array.from({ length: data.length / 4 }, (_, i) => Math.round(100 - data[i * 4]! / 2.39));
+    });
+  }, file);
+  await plain.close();
+  return found;
+}
+type Drawing = { wide: number; tall: number; strokes: [number, ...[number, number, number][]][] };
+const drawing = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('ink.v1')!).drawing as Drawing);
 
 test('paper that was painted on beside the sheet comes along, and goes again with an undo', async ({ page }) => {
   await page.addInitScript(() => { Math.random = () => 0.5; });
@@ -190,30 +218,64 @@ test('paper that was painted on beside the sheet comes along, and goes again wit
 
   await turn(page, 390, 664);
   const after = await lies(page);
-  const { wide, strokes: [, beside] } = await page.evaluate(() => JSON.parse(sessionStorage.getItem('ink.v1')!).drawing as { wide: number; strokes: [[], [number, ...[number, number, number][]]] });
-  const last = after.x + (beside.at(-1) as number[])[0]! * after.scale;
+  const { wide, strokes: [, beside] } = await drawing(page);
+  const last = after.x + (beside!.at(-1) as number[])[0]! * after.scale;
   expect(after.x - (wide / 2) * after.scale, 'no paper on the side where nobody painted').toBeCloseTo(0, 0);
   expect(last, 'the end of the stroke, and the paper around it').toBeLessThan(390 - 30 * after.scale);
   expect(last).toBeGreaterThan(390 - 120 * after.scale);
 
   // the print is cut where the sheet is, and not through the stroke
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^save/ }).click()]);
-  const file = (await fs.readFile((await download.path())!)).toString('base64');
-  const plain = await page.context().newPage();
-  const edge = await plain.evaluate(async (file) => {
-    const image = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${file}`)).blob());
-    const small = Object.assign(document.createElement('canvas'), { width: 100, height: Math.round((100 * image.height) / image.width) }).getContext('2d')!;
-    small.imageSmoothingQuality = 'high';
-    small.drawImage(image, 0, 0, small.canvas.width, small.canvas.height);
-    const { data } = small.getImageData(99, 0, 1, small.canvas.height);
-    return Math.max(...Array.from({ length: small.canvas.height }, (_, i) => 100 - data[i * 4]! / 2.39));
-  }, file);
-  expect(edge, 'the right edge of the print is paper').toBeLessThan(30);
-  await plain.close();
+  const [, right] = await sides(page);
+  expect(Math.max(...right!), 'the right edge of the print is paper').toBeLessThan(30);
 
-  await tool(page, 'undo').click();
+  // and the ring of the keyboard is where the brush is, also when the sheet has changed under it
+  await paper(page).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ControlOrMeta+z');
   expect(await dry(page)).toEqual(upright);
+  expect((await ring(page))[0]).toBeCloseTo(before.x + 32 * before.scale, 1);
+  await page.keyboard.press('ArrowLeft');
   expect(await lies(page), 'as large as it was').toEqual(before);
+});
+
+test('what is painted along the edge of the sheet is not cut in the print', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0.5; });
+  await page.setViewportSize({ width: 390, height: 664 });
+  await still(page);
+  await tool(page, 'clear').click();
+  const { x, y, scale } = await lies(page);
+  const { wide, tall } = await drawing(page);
+  const [side, foot] = [(wide / 2) * scale, (tall / 2) * scale];
+  // from the right, where the link at the top is not in the way
+  for (const edge of [y + foot - 1, y - foot + 1]) await drag(page, line(x + side * 0.6, edge, x - side * 0.6, edge));
+  await dry(page);
+  expect(await strokes(page)).toBe(2);
+  // a fine line may run off the paper, and the stroke itself may not
+  const [top, , bottom] = await sides(page);
+  for (const side of [top!, bottom!]) expect(side.filter((tone) => tone > 30).length / side.length, 'how much of that side is ink').toBeLessThan(0.3);
+});
+
+test('a drawing that goes down to the foot of a phone has not moved after a reload, and is clear of the tools on another screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await still(page);
+  await tool(page, 'clear').click();
+  // a finger does not stop where the sheet ends. it goes on under the tools
+  await drag(page, line(60, 480, 330, 655));
+  const there = await dry(page);
+  const before = await lies(page);
+  await page.reload();
+  expect(await dry(page)).toEqual(there);
+  expect(await lies(page)).toEqual(before);
+
+  await turn(page, 1280, 800);
+  const { y, scale } = await lies(page);
+  const [[, ...stroke]] = (await drawing(page)).strokes as [[number, ...[number, number, number][]]];
+  const lowest = Math.max(...stroke.map(([, down]) => down));
+  expect(lowest * before.scale + before.y, 'it did go under them').toBeGreaterThan(640);
+  const tools = (await tool(page, 'undo').boundingBox())!;
+  expect(y + (lowest + 17) * scale, 'all of it can be seen').toBeLessThan(tools.y);
+
+  expect(await turn(page, 390, 664)).toEqual(there);
 });
 
 // every browser lets a page copy; only chromium lets a test read what it copied

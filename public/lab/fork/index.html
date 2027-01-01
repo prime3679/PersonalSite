@@ -64,7 +64,7 @@
   p { margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
   .copy, .observation, .margin-question { font-size: clamp(1.05rem, 4.2vw, 1.2rem); line-height: 1.45; max-width: 36rem; }
   .copy.small, .hint { color: var(--graphite); font-size: 1rem; line-height: 1.45; }
-  .stack > .hint { color: var(--rust); }
+  .stack > .hint, .notice { color: var(--rust); }
   /* still there when it is empty, or its words would not be read out */
   .stack > .hint:empty { margin-top: calc(-1 * var(--gap)); }
   .legend { color: var(--graphite); font-family: var(--mono); font-size: 0.78rem; line-height: 1.5; }
@@ -86,6 +86,7 @@
     border: 1px solid var(--ink); border-radius: 3px; background: var(--ink); color: var(--paper);
     font-family: var(--mono); font-size: 0.85rem; cursor: pointer;
   }
+  .put-away { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .control-button:active { background: #5a5046; }
   .control-button.secondary { background: transparent; color: var(--ink); }
   .control-button.secondary:active { background: #ddd4c1; }
@@ -102,16 +103,19 @@
   .slider-group { display: grid; gap: 8px; }
   .slider-group label, .choice-group legend { max-width: 30rem; font-size: clamp(1.05rem, 4.2vw, 1.2rem); line-height: 1.35; }
   .range-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; color: var(--graphite); font-family: var(--mono); font-size: 0.78rem; }
-  input[type="range"] { appearance: none; width: 100%; min-height: 44px; margin: 0; background: transparent; cursor: pointer; }
-  input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--graphite); }
-  input[type="range"]::-moz-range-track { height: 2px; background: var(--graphite); }
-  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -11px; border: 2px solid var(--ink); border-radius: 50%; background: var(--ink); }
-  input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; background: var(--ink); }
-  /* hollow until it is marked */
-  input[data-set="false"]::-webkit-slider-thumb { background: var(--paper); border-style: dashed; }
-  input[data-set="false"]::-moz-range-thumb { background: var(--paper); border-style: dashed; }
-  input[data-set="false"]::-webkit-slider-runnable-track { background: repeating-linear-gradient(90deg, var(--graphite) 0 5px, transparent 5px 10px); }
-  input[data-set="false"]::-moz-range-track { background: repeating-linear-gradient(90deg, var(--graphite) 0 5px, transparent 5px 10px); }
+  input[type="range"] { width: 100%; min-height: 44px; margin: 0; cursor: pointer; }
+  /* drawn by hand, and hollow until it is marked. where the system picks the colours it draws the slider too */
+  @media (forced-colors: none) {
+    input[type="range"] { appearance: none; background: transparent; }
+    input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--graphite); }
+    input[type="range"]::-moz-range-track { height: 2px; background: var(--graphite); }
+    input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -11px; border: 2px solid var(--ink); border-radius: 50%; background: var(--ink); }
+    input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; background: var(--ink); }
+    input[data-set="false"]::-webkit-slider-thumb { background: var(--paper); border-style: dashed; }
+    input[data-set="false"]::-moz-range-thumb { background: var(--paper); border-style: dashed; }
+    input[data-set="false"]::-webkit-slider-runnable-track { background: repeating-linear-gradient(90deg, var(--graphite) 0 5px, transparent 5px 10px); }
+    input[data-set="false"]::-moz-range-track { background: repeating-linear-gradient(90deg, var(--graphite) 0 5px, transparent 5px 10px); }
+  }
   .said { grid-column: 2; margin-top: -14px; text-align: center; }
 
   .choice-group { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
@@ -139,7 +143,24 @@
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   .is-still * { animation: none; stroke-dashoffset: 0; opacity: 1; }
-  @media print { .fork-map * { animation: none; stroke-dashoffset: 0; opacity: 1; } .ways, .actions, .send { display: none; } }
+  @media print {
+    .fork-map * { animation: none; stroke-dashoffset: 0; opacity: 1; }
+    .ways, .actions, .send { display: none; }
+    .page.page { padding-block: 0; }
+    .screen, #screen-body { gap: 14px; }
+    /* on one page, also from a phone */
+    .fork-map.is-narrow { max-width: 18rem; }
+    .fork-map, .observation, .margin-question { break-inside: avoid; }
+  }
+  /* with the system's own colours, the map is drawn in them as well */
+  @media (forced-colors: active) {
+    .fork-map [stroke] { stroke: CanvasText; }
+    .fork-map text { fill: CanvasText; }
+    .fork-map [stroke="#d3cbb8"] { stroke: GrayText; }
+    .fork-map [stroke="#a8472c"] { stroke: LinkText; }
+    .fork-map text[fill="#a8472c"] { fill: LinkText; }
+    .fork-map .both-gap { fill: GrayText; fill-opacity: 0.4; }
+  }
 
   @media (max-width: 360px) {
     .range-row { gap: 9px; }

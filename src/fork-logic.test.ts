@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canShow, dayWords, labelLines, mapGeometry, mapLink, normalizeState, readBoth, readLink, readMap } from '../public/lab/fork/fork-logic.js';
+import { canShow, cutShort, dayWords, isSame, labelLines, mapGeometry, mapLink, normalizeState, readBoth, readLink, readMap } from '../public/lab/fork/fork-logic.js';
 
 type Mark = [pull: number, miss: number, reversibility: string];
 const marks = (...set: Mark[]) => set.map(([pull, miss, reversibility]) => ({ pull, miss, reversibility, pullSet: true, missSet: true }));
@@ -189,6 +189,29 @@ describe('a link that holds a fork', () => {
     expect(long.first!.by).toHaveLength(12);
     expect(long.first!.marks[0].pull).toBe(100);
     expect(dayWords(long.first!.on)).toBe('another day');
+  });
+
+  it('knows one that was cut short from one that never was a fork', () => {
+    const link = mapLink(made);
+    for (let length = '#decide='.length; length < link.indexOf('&on='); length += 1) expect(cutShort(link.slice(0, length)), link.slice(0, length)).toBe(true);
+    for (const whole of [link, '', '#', '#map', '#people=8&pay=150000']) expect(cutShort(whole), whole).toBe(false);
+  });
+
+  it('knows the fork it opened, whatever has been marked on it since', () => {
+    const sent = readLink(mapLink(made))!;
+    const marked = { ...sent, marks: made.marks, on: '2027-01-02', by: 'kim', step: 'map' };
+    for (const one of [sent, marked]) expect(isSame(one, sent)).toBe(true);
+    // the one it was made from is the sender's own, and a second set is another fork
+    expect(isSame(made, sent)).toBe(false);
+    const both = readLink(mapLink(marked))!;
+    expect(isSame(marked, both)).toBe(true);
+    expect(isSame(sent, both)).toBe(false);
+    expect(isSame({ ...sent, decision: 'another' }, sent)).toBe(false);
+  });
+
+  it('has no day that there never was', () => {
+    for (const day of ['2027-02-31', '2027-13-01', '2027-00-10', '0027-01-01', '2026-02-29', 'soon', '']) expect(normalizeState({ on: day }).on, day).toBe('');
+    for (const day of ['2028-02-29', '2027-12-31', '1999-01-01']) expect(normalizeState({ on: day }).on).toBe(day);
   });
 
   it('cannot turn the words around a name, or leave half a letter', () => {

@@ -43,7 +43,9 @@ const catchCopies = (page: Page) => page.addInitScript(() => {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { Object.assign(window, { copied: text }); } } });
 });
 const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied: string }).copied);
-const kept = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('fork.v2') || 'null'));
+// the fork that is open. the ones that were put away come after it
+const kept = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('fork.v2') || '[null]')[0]);
+const WHERE_TO_EAT = '#decide=where+to+eat&way=in&way=out&way=later&marks=1.2.ink-3.4.ink-5.6.pencil&on=2027-01-01';
 
 test('fork completes the full flow and draws the required map', async ({ page }) => {
   await completeFork(page);
@@ -149,18 +151,99 @@ test('the back button goes back a question, and the answers stay', async ({ page
   await heading(page, 'fork');
 });
 
-test('after starting over, back does not lead to what was erased', async ({ page }) => {
+test('starting over puts a map away, and a button or the back button brings it back', async ({ page }) => {
   await page.goto('/lab/');
   await completeFork(page);
+  const branches = page.locator('.map-branch');
+  // one press, or two quick ones: nothing is erased, so nothing asks whether it is sure
+  await page.getByRole('button', { name: 'start over' }).dblclick();
+  await heading(page, 'fork');
+  await page.goBack();
+  await heading(page, 'choose the next chapter');
+  await expect(branches).toHaveCount(3);
+
+  // with another one begun, and a reload
   await press(page, 'start over');
-  await press(page, 'this erases everything. start over.');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await press(page, 'draw your own');
+  await decision(page).fill('where to live');
+  await page.reload();
+  await expect(decision(page)).toHaveValue('where to live');
+  await press(page, 'start over');
+  await expect(page.getByRole('button', { name: /^bring back/ })).toHaveText(['bring back “where to live”', 'bring back “choose the next chapter”']);
+  await press(page, 'bring back “choose the next chapter”');
+  await expect(branches).toHaveCount(3);
+  await page.reload();
+  await expect(branches).toHaveCount(3);
+
+  // back goes through both of them, and out
+  await page.goBack();
   await heading(page, 'fork');
   await page.goBack();
-  await expect(decision(page)).toHaveValue('');
+  await expect(decision(page)).toHaveValue('where to live');
   await page.goBack();
   await heading(page, 'fork');
+  await page.goBack();
+  await expect(branches).toHaveCount(3);
+  for (const name of ['asking for time', 'taking the offer', 'staying put', 'name three ways it could go.', 'what are you deciding?', 'fork']) {
+    await page.goBack();
+    await heading(page, name);
+  }
   await page.goBack();
   await expect(page).toHaveURL(/\/lab\/$/);
+});
+
+test('a tab keeps the last five forks that were put away, and back passes over the ones before', async ({ page }) => {
+  await page.goto('/lab/fork/');
+  for (const name of ['one', 'two', 'three', 'four', 'five', 'six', 'seven']) {
+    await press(page, 'draw your own');
+    await decision(page).fill(name);
+    await press(page, 'start over');
+  }
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('fork.v2')!).map((one: { decision: string }) => one.decision))).toEqual(['', 'seven', 'six', 'five', 'four', 'three']);
+  await expect(page.getByRole('button', { name: /^bring back/ })).toHaveText(['bring back “seven”', 'bring back “six”', 'bring back “five”']);
+});
+
+test('two quick clicks answer one question, and a key held down does too', async ({ page }) => {
+  const untouched = async (name: string) => {
+    await heading(page, name);
+    await page.waitForTimeout(100);
+    await expect(page.locator('input[type="radio"]:checked')).toHaveCount(0);
+    await expect(page.locator('[data-set="true"]')).toHaveCount(0);
+  };
+  for (const [width, height] of [[390, 664], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab/');
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/lab/fork/');
+    await press(page, 'draw your own');
+    await decision(page).fill('choose the next chapter');
+    await press(page, 'next');
+    for (const [index, which] of ['first', 'second', 'third'].entries()) await way(page, which).fill(['a', 'b', 'c'][index]!);
+    await page.getByRole('button', { name: 'next', exact: true }).dblclick();
+    await untouched('a');
+    await markOne(page, [92, 12, ink]);
+    await page.getByRole('button', { name: 'next', exact: true }).dblclick();
+    await untouched('b');
+  }
+  await press(page, 'back');
+  await press(page, 'back');
+  await way(page, 'third').focus();
+  for (let i = 0; i < 4; i += 1) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await heading(page, 'a');
+  await expect(page.locator('#rate-hint-0')).toBeEmpty();
+});
+
+test('pressing twice to change the marks changes none', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 839 });
+  await completeFork(page);
+  await page.getByRole('button', { name: 'change my marks' }).dblclick();
+  await heading(page, 'staying put');
+  await page.waitForTimeout(100);
+  await expect(pull(page)).toHaveValue('92');
+  await expect(miss(page)).toHaveValue('12');
+  await expect(page.getByLabel(ink)).toBeChecked();
 });
 
 for (const width of [320, 390, 414]) {
@@ -226,10 +309,11 @@ for (const width of [320, 1280]) {
     const long = ['keeping the old one for two years', 'W'.repeat(32), 'selling all of it to the partner'];
     const sets = (text: string) => text.split('-').map((mark) => { const [pull, miss, reversibility] = mark.split('.'); return { pull, miss, reversibility, pullSet: true, missSet: true }; });
     for (const futures of [short, long]) for (const marks of ['50.2.ink-50.2.pencil-49.1.ink', '50.100.ink-50.99.pencil-49.100.ink', '98.0.ink-2.100.pencil-50.50.ink']) {
-      for (const first of [null, { marks: sets('50.3.pencil-50.99.pencil-49.50.ink'), by: 'Maximilianus', on: '2026-12-01' }]) {
+      const given = { marks: sets('50.3.pencil-50.99.pencil-49.50.ink'), by: 'Maximilianus', on: '2026-12-01' };
+      for (const [first, here, by] of [[null, true, ''], [given, true, ''], [given, false, 'Wilhelmina M']] as const) {
         // a map that is open gets its step from the page before it in the history, so come in from outside
         await page.goto('/lab/');
-        await page.evaluate((state) => sessionStorage.setItem('fork.v2', JSON.stringify(state)), { step: 'map', decision: 'where to live', futures, marks: sets(marks), first });
+        await page.evaluate((state) => sessionStorage.setItem('fork.v2', JSON.stringify(state)), { step: 'map', decision: 'where to live', futures, marks: sets(marks), first, here, by });
         await page.goto('/lab/fork/');
         await expect(page.locator('.fork-map')).toBeVisible();
         expect(await page.evaluate(() => {
@@ -239,7 +323,7 @@ for (const width of [320, 1280]) {
             ...words.slice(i + 1).filter((b) => touching(a, b)).map((b) => `${a.text} runs into ${b.text}`),
             ...(a.box.right > innerWidth ? [`${a.text} runs off the screen`] : []),
           ]);
-        }), `${futures[0]} ${marks} ${first ? 'two sets' : 'one set'}`).toEqual([]);
+        }), `${futures[0]} ${marks} ${first ? 'two sets' : 'one set'} ${by}`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       }
     }
@@ -292,19 +376,64 @@ test('a fork can be sent, and is marked again before the first marks are seen', 
   await page.goto('about:blank');
   await page.goto(`/lab/fork/${both.hash}`);
   await expect(page.locator('.map-branch')).toHaveCount(6);
-  await expect(page.locator('.legend')).toHaveText(/^sam’s marks, .+\. kim’s marks, .+\.$/);
+  await expect(page.locator('.legend')).toHaveText(/^this came in a link\. sam’s marks, .+\. kim’s marks, .+\.$/);
   await expect(page.locator('.sr-only li').first()).toHaveText('staying put. sam’s marks: pulls hard today, hardly missed in ten years, ink. kim’s marks: pulls hard today, hardly missed in ten years, pencil.');
+  // it opens on somebody's words, and says so before anything else
+  await expect(page.locator('#screen-body > :first-child')).toHaveText(/^this came in a link\. sam’s marks, /);
   await press(page, 'draw a fork of your own');
   await expect(page.getByRole('button', { name: 'draw your own' })).toBeVisible();
+  // one press too many is not the end of it
+  await page.goBack();
+  await expect(page.locator('.map-branch')).toHaveCount(6);
   for (const url of asked.filter((url) => url.startsWith('http'))) expect(url).not.toMatch(/chapter|offer|sam/);
 });
 
 test('another link put in the same address opens that fork', async ({ page }) => {
   await completeFork(page);
-  await page.evaluate(() => { location.hash = '#decide=where+to+eat&way=in&way=out&way=later&marks=1.2.ink-3.4.ink-5.6.pencil&on=2027-01-01'; });
+  await page.evaluate((hash) => { location.hash = hash; }, WHERE_TO_EAT);
   await heading(page, 'where to eat');
   await expect(page.locator('main')).toContainText('somebody is deciding this, and wants your marks too.');
   expect(new URL(page.url()).hash).toBe('');
+  await page.goBack();
+  await expect(page.locator('.map-branch')).toHaveCount(3);
+});
+
+test('a link opened over a map puts the map away, and opened again it goes on with what was marked', async ({ page }) => {
+  await completeFork(page);
+  await page.goto('/lab/');
+  await page.goto(`/lab/fork/${WHERE_TO_EAT}`);
+  await heading(page, 'where to eat');
+  await press(page, 'mark the three');
+  await markOne(page, [10, 90, ink]);
+  await page.goto('/lab/');
+  await page.goto(`/lab/fork/${WHERE_TO_EAT}`);
+  await heading(page, 'in');
+  await expect(pull(page)).toHaveValue('10');
+  await press(page, 'start over');
+  await press(page, 'bring back “choose the next chapter”');
+  await expect(page.locator('.map-branch')).toHaveCount(3);
+  // your own link, opened in your own tab, asks for a second set and keeps the first
+  await page.evaluate(() => {
+    const [{ decision, futures, marks, on }] = JSON.parse(sessionStorage.getItem('fork.v2')!);
+    const q = new URLSearchParams([['decide', decision], ...futures.map((way: string) => ['way', way]), ['marks', marks.map((m: Record<string, unknown>) => `${m.pull}.${m.miss}.${m.reversibility}`).join('-')], ['on', on]]);
+    location.hash = `#${q}`;
+  });
+  await expect(page.getByRole('button', { name: 'mark the three' })).toBeVisible();
+  await press(page, 'bring back “choose the next chapter”');
+  await expect(page.locator('.map-branch')).toHaveCount(3);
+});
+
+test('a link that was cut short says so, and leaves a map that is there alone', async ({ page }) => {
+  await page.goto(`/lab/fork/${WHERE_TO_EAT.slice(0, 60)}`);
+  await heading(page, 'fork');
+  await expect(page.locator('main')).toContainText('the link was cut short on its way here');
+  await page.reload();
+  await expect(page.locator('main')).not.toContainText('cut short');
+  await completeFork(page);
+  await page.evaluate((hash) => { location.hash = hash; }, WHERE_TO_EAT.slice(0, 60));
+  await expect(page.locator('main')).toContainText('the link was cut short on its way here');
+  await press(page, 'bring back “choose the next chapter”');
+  await expect(page.locator('.map-branch')).toHaveCount(3);
 });
 
 test('where an app will not let a page copy, the link is there to copy by hand', async ({ page }) => {
@@ -314,11 +443,11 @@ test('where an app will not let a page copy, the link is there to copy by hand',
   const field = page.getByRole('textbox', { name: 'the link' });
   await expect(field).toBeFocused();
   await expect(field).toHaveValue(/^https:\/\/adrianlumley\.co\/lab\/fork\/#decide=choose\+the\+next\+chapter&/);
-});
-
-test('a link with something missing opens an ordinary fork', async ({ page }) => {
-  await page.goto('/lab/fork/#decide=move&way=a&way=b&marks=1.2.ink');
-  await expect(page.getByRole('button', { name: 'draw your own' })).toBeVisible();
+  // and not any longer once it says something else
+  await page.getByRole('textbox', { name: 'your name (optional)' }).fill('sam');
+  await expect(field).toBeHidden();
+  await press(page, 'copy the link');
+  await expect(field).toHaveValue(/&by=sam$/);
 });
 
 test('fork moves focus to the map heading and exposes rich map summary text', async ({ page }) => {
@@ -458,13 +587,53 @@ test('fork renders reduced motion immediately', async ({ page }) => {
   await expect(page.locator('.map-branch').first()).toHaveCSS('stroke-dashoffset', '0px');
 });
 
-test('fork start over is confirmed and removes session state', async ({ page }) => {
+test('printed, the map is the one that was on the screen', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only chromium prints from a test');
   await completeFork(page);
-  await press(page, 'start over');
-  await expect(page.getByRole('button', { name: 'this erases everything. start over.' })).toBeFocused();
-  expect(await kept(page)).not.toBeNull();
+  // drawn again for the narrower paper, it came out taller than the pages that had been counted for it
+  await page.evaluate(() => { new MutationObserver(() => Object.assign(window, { redrawn: true })).observe(document.querySelector('.fork-map')!, { childList: true }); });
+  await page.pdf({ format: 'A4', margin: { top: '1cm', right: '1cm', bottom: '1cm', left: '1cm' } });
+  expect(await page.evaluate(() => 'redrawn' in window)).toBe(false);
+});
 
-  await press(page, 'this erases everything. start over.');
-  await heading(page, 'fork');
-  expect(await kept(page)).toBeNull();
+test('with the system’s own colours, nothing on a map is dark on dark', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only chromium can be asked for them');
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark', reducedMotion: 'reduce' });
+  for (const where of ['', WHERE_TO_EAT.replace(/$/, '&marks=90.80.pencil-10.20.ink-50.60.pencil&on=2027-01-02')]) {
+    await page.goto('/lab/');
+    await page.goto(`/lab/fork/${where}`);
+    const faint = await page.evaluate(() => {
+      const light = (colour: string) => { const [red, green, blue] = colour.match(/[\d.]+/g)!.map((n) => (Number(n) / 255) ** 2.2); return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue! + 0.05; };
+      const paper = light(getComputedStyle(document.body).backgroundColor.replace('rgba(0, 0, 0, 0)', getComputedStyle(document.documentElement).backgroundColor));
+      return [...document.querySelectorAll('.fork-map text, .fork-map [stroke]')]
+        .map((part) => [part.getAttribute('class'), getComputedStyle(part)[part.tagName === 'text' ? 'fill' : 'stroke']] as const)
+        .filter(([, colour]) => { const ratio = light(colour) / paper; return Math.max(ratio, 1 / ratio) < 3; });
+    });
+    expect(faint).toEqual([]);
+  }
+});
+
+test('the picture holds the longest words there can be', async ({ page }) => {
+  await page.goto('/lab/fork/');
+  const marks = (text: string) => text.split('-').map((mark) => { const [pull, miss, reversibility] = mark.split('.'); return { pull, miss, reversibility, pullSet: true, missSet: true }; });
+  const long = { decision: '我应该现在就离开这份做了十年的工作'.repeat(5), futures: ['留'.repeat(32), 'W'.repeat(32), 'selling all of it to the partner'], marks: marks('92.12.ink-24.94.pencil-58.52.pencil'), on: '2027-01-02', by: 'W'.repeat(12) };
+  for (const first of [null, { marks: marks('12.92.pencil-94.24.ink-10.90.ink'), on: '2026-12-01', by: 'M'.repeat(12) }]) {
+    const { height, outside, map } = await page.evaluate(async (state) => {
+      const from = '/lab/fork/fork-logic.js';
+      const { drawExportCanvas } = await import(from);
+      const canvas = document.createElement('canvas');
+      drawExportCanvas(canvas, state);
+      const ctx = canvas.getContext('2d')!;
+      const inked = (x: number, y: number, width: number, height: number) => {
+        const { data } = ctx.getImageData(x, y, width, height);
+        const rows = new Set<number>();
+        for (let i = 0; i < data.length; i += 4) if (data[i]! < 200) rows.add(Math.floor(i / 4 / width) + y);
+        return rows;
+      };
+      return { height: canvas.height, outside: inked(1000, 0, 80, canvas.height).size + inked(0, 0, 80, canvas.height).size + inked(0, canvas.height - 24, 1080, 24).size, map: inked(88, 0, 904, canvas.height).size };
+    }, { ...long, first });
+    expect(outside, 'nothing in the margins').toBe(0);
+    expect(height).toBeGreaterThan(1350);
+    expect(map).toBeGreaterThan(900);
+  }
 });

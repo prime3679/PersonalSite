@@ -402,27 +402,29 @@ function bothFigure(input, { width = 760, columns = 3, tall = 272 } = {}) {
     const lines = [`${short[0]}: ${one},`, `${short[1]}: ${two}`];
     return { lines: cells(lines.join(' ')) * 6.7 <= across ? [lines.join(' ')] : lines, color: COLORS.rust };
   });
-  const extra = (all) => Math.max(...all.map((lines) => lines.length)) - 1;
-  const under = extra(names) * 19;
-  const taller = under + extra(pens.map(({ lines }) => lines)) * 14;
+  // these words follow their own name, however many lines that takes. side by side the small
+  // maps then all begin at one height, and under each other each of them where its words end
+  const under = names.map(({ length }) => (length - 1) * 19);
+  const words = pens.map(({ lines }, i) => under[i] + (lines.length - 1) * 14);
+  const taller = words.map((n) => (stacked ? n : Math.max(...words)));
   const beside = Math.max(...short.map(cells)) * 6.7 + 12;
-  const each = tall + taller;
   const head = stacked ? 26 : 0;
+  const starts = taller.map((_, i) => head + (stacked ? taller.slice(0, i).reduce((sum, n) => sum + tall + n, 0) : 0));
   // a column of small maps has one pair of axes. side by side, each has its own
   const axes = (left, right, y) => [[left, AXES.pull[0], undefined], [right, AXES.miss[0], 'end']].map(([x, what, anchor]) => (
     { lines: stacked ? [what] : labelLines(what, 10), x, y, step: 14, anchor, size: 12, class: 'map-label' }));
   const parts = state.futures.flatMap((_, index) => {
     const left = (stacked ? 0 : index * (across + gutter)) + 1;
-    const from = head + (stacked ? index * each : 0);
+    const from = starts[index];
     const right = left + across - beside;
-    const [top, bottom] = [from + taller + 66, from + each - (stacked ? 34 : 62)];
+    const [top, bottom] = [from + taller[index] + 66, from + taller[index] + tall - (stacked ? 34 : 62)];
     const xs = bendsAt(left, right);
     const sets = [state.first.marks[index], state.marks[index]].map((mark, n) => ({ mark, n, ys: strand(mark, nameOf(state, index) + n, index, top, bottom), stroke: [COLORS.ink, COLORS.rust][n] }));
     const [a, b] = sets;
     const back = (values) => [...values].reverse();
     return [
       { lines: names[index], x: left, y: from + 15, step: 19, size: 17, face: SERIF, color: COLORS.ink, class: 'both-name' },
-      { ...pens[index], x: left, y: from + under + 32, step: 14, size: 11 },
+      { ...pens[index], x: left, y: from + under[index] + 32, step: 14, size: 11 },
       { d: `M ${r(xs[0])} ${r(a.ys[0])} ${curve(xs, a.ys)} L ${r(xs[3])} ${r(b.ys[3])} ${curve(back(xs), back(b.ys))} Z`, fill: COLORS.between, class: 'both-gap' },
       ...[[left, AXES.pull, undefined], [right, AXES.miss, 'end']].flatMap(([at, [, most, least], anchor]) => [
         { d: `M ${r(at)} ${top - 6} V ${bottom + 6}`, stroke: COLORS.strongHairline, pen: 1 },
@@ -434,7 +436,7 @@ function bothFigure(input, { width = 760, columns = 3, tall = 272 } = {}) {
       ...(stacked ? [] : axes(left, right, bottom + 38)),
     ];
   });
-  return { width, height: stacked ? head + each * 3 : each, parts: [...(stacked ? axes(1, 1 + across - beside, 12) : []), ...parts] };
+  return { width, height: starts.at(-1) + tall + taller.at(-1), parts: [...(stacked ? axes(1, 1 + across - beside, 12) : []), ...parts] };
 }
 
 function makeSvgElement(tag, attrs = {}) {
@@ -546,7 +548,7 @@ export function drawExportCanvas(canvas, input, now = new Date()) {
   const room = figure.height * scale;
   const rule = 1168 + room - spare;
   canvas.width = 1080;
-  canvas.height = rule + 182;
+  canvas.height = Math.round(rule + 182);
   ctx.fillStyle = COLORS.paper;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 

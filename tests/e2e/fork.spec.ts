@@ -45,9 +45,9 @@ const catchCopies = (page: Page) => page.addInitScript(() => {
 const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied: string }).copied);
 // the fork that is open. the ones that were put away come after it
 const kept = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('fork.v2') || '[null]')[0]);
-// through the history, once the page has been loaded again. the firefox that comes with
-// playwright stays where it is when it is told to go back then; firefox itself goes back
-const travel = (page: Page, by: number) => page.evaluate((steps) => { setTimeout(() => history.go(steps)); }, by);
+// a reload as the browser does it. page.reload() in playwright's firefox is a new visit:
+// one more entry in the history, and nothing in it of what was there
+const reload = (page: Page) => Promise.all([page.waitForEvent('load'), page.evaluate(() => { setTimeout(() => location.reload()); })]);
 const WHERE_TO_EAT = '#decide=where+to+eat&way=in&way=out&way=later&marks=1.2.ink-3.4.ink-5.6.pencil&on=2027-01-01';
 
 test('fork completes the full flow and draws the required map', async ({ page }) => {
@@ -135,22 +135,22 @@ test('the back button goes back a question, and the answers stay', async ({ page
   await page.goBack();
   await heading(page, 'taking the offer');
   // it is still there after a reload, and so is the way back
-  await page.reload();
+  await reload(page);
   await heading(page, 'taking the offer');
   await expect(miss(page)).toHaveValue('94');
-  await travel(page, -1);
+  await page.goBack();
   await heading(page, 'staying put');
-  await travel(page, -1);
+  await page.goBack();
   await heading(page, 'name three ways it could go.');
   await expect(way(page, 'first')).toHaveValue('staying put');
-  await travel(page, -1);
+  await page.goBack();
   await expect(decision(page)).toHaveValue('choose the next chapter');
-  await travel(page, 1);
+  await page.goForward();
   await heading(page, 'name three ways it could go.');
   // the one on the page is the same button
   await press(page, 'back');
   await heading(page, 'what are you deciding?');
-  await travel(page, -1);
+  await page.goBack();
   await heading(page, 'fork');
 });
 
@@ -170,29 +170,29 @@ test('starting over puts a map away, and a button or the back button brings it b
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await press(page, 'draw your own');
   await decision(page).fill('where to live');
-  await page.reload();
+  await reload(page);
   await expect(decision(page)).toHaveValue('where to live');
   await press(page, 'start over');
   await expect(page.getByRole('button', { name: /^bring back/ })).toHaveText(['bring back “where to live”', 'bring back “choose the next chapter”']);
   await press(page, 'bring back “choose the next chapter”');
   await expect(branches).toHaveCount(3);
-  await page.reload();
+  await reload(page);
   await expect(branches).toHaveCount(3);
 
   // back goes through both of them, and out
-  await travel(page, -1);
+  await page.goBack();
   await heading(page, 'fork');
-  await travel(page, -1);
+  await page.goBack();
   await expect(decision(page)).toHaveValue('where to live');
-  await travel(page, -1);
+  await page.goBack();
   await heading(page, 'fork');
-  await travel(page, -1);
+  await page.goBack();
   await expect(branches).toHaveCount(3);
   for (const name of ['asking for time', 'taking the offer', 'staying put', 'name three ways it could go.', 'what are you deciding?', 'fork']) {
-    await travel(page, -1);
+    await page.goBack();
     await heading(page, name);
   }
-  await travel(page, -1);
+  await page.goBack();
   await expect(page).toHaveURL(/\/lab\/$/);
 });
 
@@ -344,6 +344,10 @@ for (const width of [320, 1280]) {
             ...(a.box.right > innerWidth ? [`${a.text} runs off the screen`] : []),
           ]);
         }), `${futures[0]} ${marks} ${first ? 'two sets' : 'one set'} ${by}`).toEqual([]);
+        // what is said about ink and pencil is right under its own name, also beside a longer one
+        const under = await page.locator('.both-name').evaluateAll((all) => all.map((name) => name.nextElementSibling!.getBoundingClientRect().top - name.getBoundingClientRect().bottom));
+        expect(under).toHaveLength(first ? 3 : 0);
+        for (const gap of under) expect(Math.abs(gap - under[0]!), futures[0]).toBeLessThan(1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       }
     }
@@ -447,7 +451,7 @@ test('a link that was cut short says so, and leaves a map that is there alone', 
   await page.goto(`/lab/fork/${WHERE_TO_EAT.slice(0, 60)}`);
   await heading(page, 'fork');
   await expect(page.locator('main')).toContainText('the link was cut short on its way here');
-  await page.reload();
+  await reload(page);
   await expect(page.locator('main')).not.toContainText('cut short');
   await completeFork(page);
   await page.evaluate((hash) => { location.hash = hash; }, WHERE_TO_EAT.slice(0, 60));
@@ -551,7 +555,7 @@ test('fork announces slider values as they change and restores marked sliders', 
 
   await pull(page).fill('72');
   await expect(pull(page)).toHaveAttribute('aria-valuetext', 'about 7 of 10, from barely to hard');
-  await page.reload();
+  await reload(page);
   await expect(pull(page)).toHaveAttribute('aria-valuetext', 'about 7 of 10, from barely to hard');
   await expect(miss(page)).toHaveAttribute('aria-valuetext', 'not marked yet');
 });

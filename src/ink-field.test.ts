@@ -101,6 +101,79 @@ describe('the paint', () => {
     expect(Math.abs(a - b) / b).toBeLessThan(0.15);
   });
 
+  it('takes the last stroke off as if it had never been painted', () => {
+    // three strokes, each begun while the one before is still wet
+    const live = normalizeDrawing({ seed: 41, ...desk });
+    const ink = new Ink(live, sheet(live, 640), { marks: true });
+    let now = 0;
+    const tick = () => { now += 1; ink.step(); };
+    for (const way of [curve(60), curve(40, 300).map(([x, y]) => [y, x] as [number, number]), curve(50, 500)]) {
+      byHand(live, now, way, tick);
+      for (let i = 0; i < 25; i += 1) tick();
+    }
+    while (ink.step());
+    for (const left of [2, 1, 0]) {
+      expect(ink.back(left)).toBe(true);
+      while (ink.step());
+      expect(live.strokes).toHaveLength(left);
+      const fresh = paint(normalizeDrawing(JSON.parse(JSON.stringify(live))), sheet(live, 640));
+      for (const layer of ['ink', 'clay', 'wash'] as const) expect(ink.paper[layer], `${left} left: ${layer}`).toEqual(fresh.paper[layer]);
+      // and every square that is another one now will be coloured again
+      const [is, was] = [dark(ink.paper), dark(fresh.paper)];
+      expect(is).toEqual(was);
+    }
+  });
+
+  it('can go on after that, and says so when it has to be painted again', () => {
+    const live = normalizeDrawing({ seed: 42, ...desk });
+    const ink = new Ink(live, sheet(live), { marks: true });
+    const tick = () => { ink.step(); };
+    const stroke = (way: [number, number][]) => { byHand(live, ink.tick, way, tick); while (ink.step()); };
+    stroke(curve(40));
+    stroke(curve(30, 300));
+    expect(ink.back(1)).toBe(true);
+    stroke(curve(50, 600).map(([x, y]) => [x, -y] as [number, number]));
+    expect(dark(ink.paper)).toEqual(dark(paint(normalizeDrawing(JSON.parse(JSON.stringify(live)))).paper));
+    // not two at a time, and not without marks
+    expect(ink.back(0)).toBe(false);
+    expect(live.strokes).toHaveLength(2);
+    const plain = paint(normalizeDrawing(live));
+    expect(plain.back(1)).toBe(false);
+    // a stroke that the paint has not reached yet only has to be struck out
+    live.strokes.push([ink.tick + 50, [0, 0, 5]]);
+    expect(ink.back(2)).toBe(true);
+    expect(live.strokes).toHaveLength(2);
+  });
+
+  it('keeps no more to go back to than it has room for', () => {
+    const many = normalizeDrawing({ seed: 5, ...desk, strokes: Array.from({ length: 90 }, (_, i) => [i * 40, [-500 + i * 11, -200, 3], [-480 + i * 11, 200, 0]]) });
+    const ink = paint(many);
+    expect(ink.paper.marks).toHaveLength(0);
+    const marked = new Ink(many, sheet(many), { marks: true });
+    while (marked.step());
+    expect(marked.paper.marks.length).toBeGreaterThan(2);
+    expect(marked.paper.marks.length).toBeLessThanOrEqual(24);
+    const kept = marked.paper.marks.reduce((sum: number, { squares }: { squares: (Float32Array | null)[][] }) => sum + squares.reduce((n, copies) => n + copies.filter(Boolean).length, 0), 0);
+    expect(kept).toBeLessThanOrEqual(marked.paper.wet.length * 6);
+  });
+
+  it('has a rough draft that looks like it', () => {
+    const drawing = compose(3003, desk);
+    const [fine, rough] = [1, 4].map((every) => {
+      const paper = sheet(drawing);
+      const ink = new Ink(drawing, paper, { every });
+      let lines = 0;
+      while (ink.step()) lines += ink.threads.length;
+      const tones = dark(paper);
+      const sums = new Float64Array(32 * 18);
+      for (let y = 0; y < 180 && y < paper.height; y += 1) for (let x = 0; x < 320; x += 1) sums[Math.floor(y / 10) * 32 + Math.floor(x / 10)] += tones[y * 320 + x] / 100;
+      return { lines, sums };
+    });
+    expect(rough!.lines).toBeLessThan(fine!.lines * 0.3);
+    const off = fine!.sums.map((tone, i) => Math.abs(tone - rough!.sums[i]!));
+    expect(off.reduce((sum, n) => sum + n, 0) / off.length).toBeLessThan(0.03);
+  });
+
   it('goes another way in other water', () => {
     const drawing = compose(2121, desk);
     const usual = dark(paint(drawing).paper);
@@ -155,27 +228,45 @@ describe('a link', () => {
   byHand(drawing, 400, curve(60));
 
   it('brings back the whole drawing', () => {
-    expect(readInkLink(inkLink(drawing))).toEqual(normalizeDrawing(drawing));
+    expect(readInkLink(inkLink(drawing))).toEqual({ ...normalizeDrawing(drawing), cut: false });
+    // in any order, and with places far apart
+    const odd = normalizeDrawing({ seed: 0, wide: 6000, tall: 300, strokes: [[500_000, [4000, -4000, 900], [-4000, 4000, 0]], [0, [0, 0, 0]], [77, [-1, 1, 1], [0, 0, 0], [3, -3, 2]]] });
+    expect(readInkLink(inkLink(odd))).toEqual({ ...odd, cut: false });
+  });
+
+  it('says so when part of it was lost on the way', () => {
+    const link = inkLink(drawing);
+    for (const lost of [1, 2, 7, 40, 150]) {
+      const arrived = readInkLink(link.slice(0, -lost))!;
+      expect(arrived.cut, `${lost} letters short`).toBe(true);
+      // what did arrive is as it was
+      const flat = ({ strokes }: { strokes: unknown[] }) => JSON.stringify(strokes).replace(/\]+$/, '');
+      expect(flat(normalizeDrawing(drawing)).startsWith(flat(arrived))).toBe(true);
+    }
   });
 
   it('holds only what an address may hold', () => {
-    expect(inkLink(drawing)).toMatch(/^#[a-z0-9=&._-]+$/);
+    expect(inkLink(drawing)).toMatch(/^#[A-Za-z0-9=&_-]+$/);
+    // and no dash or stroke at the end, which some apps take for the end of a sentence
+    for (const seed of [1000, 1001, 1002, 1003, 1004, 1005]) expect(inkLink(compose(seed, desk))).toMatch(/[a-z0-9]$/);
   });
 
   it('stays short enough to send, even with an empty bottle', () => {
     const full = normalizeDrawing({ seed: 1, ...desk });
     for (let i = 0; places(full) < LIMIT; i += 1) byHand(full, i * 200, curve(90, 1100));
-    expect(inkLink(normalizeDrawing(full)).length).toBeLessThan(9000);
+    expect(inkLink(normalizeDrawing(full)).length).toBeLessThan(4500);
   });
 
   it('is nothing when it is broken, and never more than a sheet can hold', () => {
-    for (const hash of ['', '#', '#seed=12', '#strokes=0_0.0.0', '#seed=abcd&strokes=0_0.0.0', '#seed=12345&strokes=0']) expect(readInkLink(hash), hash).toBeNull();
-    const odd = readInkLink(`#seed=12&wide=999999&tall=-4&ink=900&strokes=zzzzz_zzzzz.zzzzz.zzzzz-x-_-.._0_1.1-${Array.from({ length: 4000 }, () => '0_2.2.2').join('-')}`)!;
-    expect(odd).toMatchObject({ seed: 12, wide: 6000, tall: 300, ink: 100, turbulence: SETTINGS.turbulence });
-    expect(places(odd)).toBeLessThanOrEqual(LIMIT);
-    for (const [t, ...list] of odd.strokes) {
-      expect(t).toBeLessThanOrEqual(500_000);
-      for (const [x, y, stay] of list as number[][]) expect(Math.max(Math.abs(x), Math.abs(y)) <= 4000 && stay <= 900).toBe(true);
+    for (const hash of ['', '#', '#seed=12', '#strokes=2', '#seed=abcd&strokes=2', '#seed=12345&strokes=2']) expect(readInkLink(hash), hash).toBeNull();
+    for (const strokes of ['', '!', '1', '-', '_____', '2', '20', 'ZZZZZZZZZZZZv', '2012.3.4', 'v'.repeat(9000), 'ZZZZZv'.repeat(5000), `Zv${'0222'.repeat(4000)}`, `ZZZv${'020000'.repeat(4000)}`]) {
+      const odd = readInkLink(`#seed=12&wide=999999&tall=-4&ink=900&strokes=${strokes}`)!;
+      expect(odd, strokes.slice(0, 20)).toMatchObject({ seed: 12, wide: 6000, tall: 300, ink: 100, turbulence: SETTINGS.turbulence });
+      expect(places(odd)).toBeLessThanOrEqual(LIMIT);
+      for (const [t, ...list] of odd.strokes) {
+        expect(t).toBeLessThanOrEqual(500_000);
+        for (const [x, y, stay] of list as number[][]) expect(Math.max(Math.abs(x), Math.abs(y)) <= 4000 && stay <= 900, strokes.slice(0, 20)).toBe(true);
+      }
     }
   });
 

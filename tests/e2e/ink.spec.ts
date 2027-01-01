@@ -3,6 +3,10 @@ import { promises as fs } from 'node:fs';
 
 const paper = (page: Page) => page.getByRole('application', { name: 'the paper' });
 const tool = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+// there is not always room for all of its name
+const example = (page: Page) => page.getByRole('button', { name: /example$/ });
+const AN_EXAMPLE = /^this one is an example\./;
+const strokes = (page: Page) => page.evaluate(() => { dispatchEvent(new Event('pagehide')); return JSON.parse(sessionStorage.getItem('ink.v1')!).drawing.strokes.length as number; });
 
 // the paper, brought down to squares: how dark each of them is, from 0 to 100
 const tones = (page: Page, across = 48) => page.evaluate((across) => {
@@ -81,8 +85,55 @@ test('a new sheet paints itself, and can be painted on, undone and cleared', asy
   await tool(page, 'undo').click();
   expect(await dry(page)).toEqual(opening);
 
-  await tool(page, 'another').click();
+  await example(page).click();
   await expect.poll(() => tones(page)).not.toEqual(opening);
+});
+
+test('the first stroke is on clean paper, and takes one undo', async ({ page }) => {
+  const opening = await still(page);
+  const how = page.locator('#how');
+  await expect(how).toHaveText(AN_EXAMPLE);
+  const { width, height } = page.viewportSize()!;
+  await drag(page, line(width * 0.3, height * 0.6, width * 0.5, height * 0.6));
+  const mine = await dry(page);
+  expect(await strokes(page)).toBe(1);
+  await expect(how).toBeHidden();
+  await drag(page, line(width * 0.6, height * 0.3, width * 0.6, height * 0.5));
+  await dry(page);
+  expect(await strokes(page), 'the next one is beside it').toBe(2);
+  await tool(page, 'undo').click();
+  expect(await dry(page)).toEqual(mine);
+  await tool(page, 'undo').click();
+  expect(await dry(page)).toEqual(opening);
+  await expect(how).toHaveText(AN_EXAMPLE);
+  await expect(how).toBeVisible();
+  await tool(page, 'undo').click();
+  await expect(page.getByRole('status')).toHaveText('there is nothing to undo.');
+  expect(await dry(page)).toEqual(opening);
+  // and it is all still so after a reload
+  await drag(page, line(width * 0.3, height * 0.6, width * 0.5, height * 0.6));
+  await dry(page);
+  await page.reload();
+  await dry(page);
+  expect(await strokes(page)).toBe(1);
+  await tool(page, 'undo').click();
+  expect(await dry(page)).toEqual(opening);
+});
+
+// one that runs for several seconds, and one that is undone while another is wet
+test('a stroke undone while the rest is wet leaves the rest as it was', async ({ page }) => {
+  await page.addInitScript(counted);
+  await page.goto('/lab/ink-field/');
+  await tool(page, 'clear').click();
+  const { width, height } = page.viewportSize()!;
+  await drag(page, line(width * 0.2, height * 0.4, width * 0.45, height * 0.35));
+  await drag(page, line(width * 0.5, height * 0.3, width * 0.7, height * 0.6));
+  await tool(page, 'undo').click();
+  const left = await dry(page);
+  expect(await strokes(page)).toBe(1);
+  // the same drawing, painted from the beginning
+  await page.reload();
+  expect(await dry(page)).toEqual(left);
 });
 
 test('a drawing outlives a turned phone and a reload', async ({ page }) => {
@@ -117,8 +168,32 @@ test('a copied link paints the same drawing again', async ({ page, browser }) =>
   const other = await browser.newPage({ viewport: { width, height }, baseURL: new URL(page.url()).origin, ignoreHTTPSErrors: true });
   const theirs = await still(other, link.hash);
   expect(theirs).toEqual(mine);
-  await expect(other.getByText('somebody painted this and sent it to you.')).toBeVisible();
+  await expect(other.getByText('somebody painted this and sent it to you. add to it, or clear it and paint your own.')).toBeVisible();
   expect(new URL(other.url()).hash).toBe('');
+
+  // opened where somebody has a drawing of their own, that one is an undo away. in the
+  // same page, and from another one
+  await tool(other, 'clear').click();
+  await drag(other, line(width * 0.6, height * 0.5, width * 0.8, height * 0.5));
+  const theirOwn = await dry(other);
+  for (const open of [() => other.evaluate((hash) => { location.hash = hash; }, link.hash), async () => { await other.goto('/lab/'); await other.goto(`/lab/ink-field/${link.hash}`); }]) {
+    await open();
+    await expect(other.getByText('undo to go back to your own.')).toBeVisible();
+    expect(await dry(other)).toEqual(mine);
+    await tool(other, 'undo').click();
+    expect(await dry(other)).toEqual(theirOwn);
+  }
+  // also when the link is opened twice, and after a reload
+  for (let i = 0; i < 2; i += 1) { await other.goto('/lab/'); await other.goto(`/lab/ink-field/${link.hash}`); }
+  await expect(other.getByText('undo to go back to your own.')).toBeVisible();
+  await other.reload();
+  expect(await dry(other)).toEqual(mine);
+  await tool(other, 'undo').click();
+  expect(await dry(other)).toEqual(theirOwn);
+
+  // and one that lost its end says so
+  await other.goto(`/lab/ink-field/${link.hash.slice(0, -12)}`);
+  await expect(other.getByText('the link was cut short, and part of it is missing.')).toBeVisible();
   await other.close();
 });
 
@@ -132,19 +207,23 @@ test('where a page may not copy, the link can be taken by hand, and a broken one
   const field = page.getByRole('textbox', { name: 'the link to this drawing' });
   await expect(field).toBeFocused();
   await expect(field).toHaveValue(/\/lab\/ink-field\/#seed=\d{4}&/);
+  // and it goes when it is no longer the link to what is on the paper
+  await tool(page, 'settings').click();
+  await page.getByRole('slider', { name: 'drift' }).fill('80');
+  await expect(field).toBeHidden();
 });
 
 test('the sliders paint the same strokes again in other water', async ({ page }) => {
   const usual = await still(page);
-  const strokes = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('ink.v1')!).drawing.strokes);
-  const before = await strokes();
+  const painted = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('ink.v1')!).drawing.strokes);
+  const before = await painted();
   await tool(page, 'settings').click();
   await expect(tool(page, 'settings')).toHaveAttribute('aria-expanded', 'true');
   const turbulence = page.getByRole('slider', { name: 'turbulence' });
   await turbulence.fill('95');
   await expect.poll(() => tones(page)).not.toEqual(usual);
   await dry(page);
-  expect(await strokes()).toEqual(before);
+  expect(await painted()).toEqual(before);
   await turbulence.fill('45');
   expect(await dry(page)).toEqual(usual);
 });
@@ -158,14 +237,12 @@ test('the print is a foot long at 300 to the inch, whatever the screen', async (
   let at = 2;
   while (bytes[at] === 0xff && !(bytes[at + 1]! >= 0xc0 && bytes[at + 1]! <= 0xc3)) at += 2 + bytes.readUInt16BE(at + 2);
   expect(Math.max(bytes.readUInt16BE(at + 5), bytes.readUInt16BE(at + 7))).toBe(3600);
-  await expect(page.getByRole('status')).toHaveText(/^saved as ink-field-\d{4}\.jpg\.$/);
+  await expect(page.getByRole('status')).toHaveText(/^downloading ink-field-\d{4}\.jpg\.$/);
 });
 
 // two fingers zoom the page. the first of them lands a moment before the browser knows
 test('the first finger of a pinch leaves nothing behind, and a stroke cut short later stays', async ({ page }) => {
-  await still(page);
-  const strokes = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('ink.v1')!).drawing.strokes.length as number);
-  const before = await strokes();
+  const opening = await still(page);
   const finger = { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, bubbles: true };
   await paper(page).evaluate((canvas, finger) => {
     canvas.setPointerCapture = () => {};
@@ -173,8 +250,7 @@ test('the first finger of a pinch leaves nothing behind, and a stroke cut short 
     canvas.dispatchEvent(new PointerEvent('pointermove', { ...finger, clientX: 206, clientY: 204 }));
     canvas.dispatchEvent(new PointerEvent('pointercancel', finger));
   }, finger);
-  await dry(page);
-  expect(await strokes()).toBe(before);
+  expect(await dry(page)).toEqual(opening);
 
   await paper(page).evaluate(async (canvas, finger) => {
     canvas.dispatchEvent(new PointerEvent('pointerdown', { ...finger, clientX: 200, clientY: 200 }));
@@ -185,7 +261,31 @@ test('the first finger of a pinch leaves nothing behind, and a stroke cut short 
     canvas.dispatchEvent(new PointerEvent('pointercancel', finger));
   }, finger);
   await dry(page);
-  expect(await strokes()).toBe(before + 1);
+  expect(await strokes(page)).toBe(1);
+  await expect(page.locator('#how')).toBeHidden();
+});
+
+// the hand rests on the glass before the pen does
+test('a pen takes the brush from the hand beside it', async ({ page }) => {
+  await still(page);
+  const places = await paper(page).evaluate(async (canvas) => {
+    canvas.setPointerCapture = () => {};
+    const send = (type: string, pointerType: string, clientX: number, clientY: number) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: pointerType === 'pen' ? 2 : 1, pointerType, isPrimary: true, button: 0, buttons: 1, bubbles: true, clientX, clientY }));
+    const rest = () => new Promise((done) => setTimeout(done, 16));
+    send('pointerdown', 'touch', 320, 420);
+    for (let i = 0; i < 5; i += 1) await rest();
+    send('pointerdown', 'pen', 100, 200);
+    for (let i = 0; i < 15; i += 1) { send('pointermove', 'pen', 100 + i * 8, 200); send('pointermove', 'touch', 320, 421); await rest(); }
+    send('pointerup', 'pen', 220, 200);
+    send('pointerup', 'touch', 320, 421);
+    // and a finger that lands a moment later is that hand again
+    send('pointerdown', 'touch', 330, 430);
+    for (let i = 0; i < 5; i += 1) await rest();
+    send('pointerup', 'touch', 330, 430);
+    return (JSON.parse(sessionStorage.getItem('ink.v1')!).drawing.strokes as number[][][]).map((stroke) => stroke.length - 1);
+  });
+  expect(places).toHaveLength(1);
+  expect(places[0], 'a line, and not the heel of a hand').toBeGreaterThan(3);
 });
 
 test('a keyboard can pour and paint', async ({ page }) => {
@@ -251,6 +351,26 @@ test.describe('with the screen turned by hand', () => {
     await other.close();
   });
 
+  test('a drawing that somebody sent is there in six seconds, also after a reload in the middle', async ({ page }) => {
+    await byHand(page);
+    // twenty drops, a second and a half apart
+    await page.goto('/lab/ink-field/');
+    const hash = await page.evaluate(async () => {
+      const path = '/lab/ink-field/ink.js';
+      const { inkLink } = await import(path) as { inkLink: (drawing: object) => string };
+      return inkLink({ seed: 9, strokes: Array.from({ length: 20 }, (_, i) => [i * 90, [(i % 5) * 120 - 240, Math.floor(i / 5) * 120 - 180, 4]]) });
+    });
+    const far = () => page.evaluate(() => { dispatchEvent(new Event('pagehide')); return (JSON.parse(sessionStorage.getItem('ink.v1')!) as { now: number }).now; });
+    await page.goto(`/lab/ink-field/${hash}`);
+    await page.reload();
+    await turn(page, 3, 60);
+    expect(await far()).toBeGreaterThan(700);
+    expect(await far()).toBeLessThan(1200);
+    await page.reload();
+    await turn(page, 6.1, 60);
+    expect(await far()).toBeGreaterThan(19 * 90);
+  });
+
   test('it dries, and two minutes later the paper is still paper', async ({ page }) => {
     await byHand(page);
     await page.goto('/lab/ink-field/');
@@ -262,14 +382,14 @@ test.describe('with the screen turned by hand', () => {
   });
 });
 
-for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [1280, 800]] as const) {
+for (const [width, height] of [[320, 200], [320, 568], [390, 844], [568, 320], [844, 390], [1280, 800]] as const) {
   test(`every tool can be reached at ${width}x${height}, and none lies over another`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await still(page);
     const back = (await page.getByRole('link', { name: 'back to lab' }).boundingBox())!;
     await tool(page, 'settings').click();
     const boxes = [];
-    for (const name of ['undo', 'clear', 'another', 'settings', /^save/, 'copy link']) {
+    for (const name of ['undo', 'clear', /example$/, 'settings', /^save/, 'copy link']) {
       const button = page.getByRole('button', { name, exact: typeof name === 'string' });
       // a real press: it fails if anything else is on top
       await button.click({ trial: true });
@@ -282,10 +402,20 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [
       expect(box.y + box.height).toBeLessThanOrEqual(height);
       for (const other of boxes) if (other !== box) expect(box.x + box.width <= other.x || other.x + other.width <= box.x || box.y + box.height <= other.y || other.y + other.height <= box.y).toBe(true);
     }
-    for (const name of ['turbulence', 'drift', 'ink', 'embers']) await page.getByRole('slider', { name, exact: true }).click({ trial: true });
+    for (const name of ['turbulence', 'drift', 'ink', 'red']) await page.getByRole('slider', { name, exact: true }).click({ trial: true });
     const panel = (await page.getByRole('form', { name: 'settings' }).boundingBox())!;
     expect(panel.y, 'clear of the link').toBeGreaterThanOrEqual(back.y + back.height);
     expect(panel.y + panel.height).toBeLessThanOrEqual(Math.min(...boxes.map((box) => box.y)));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test('with the system’s own colours the sliders can be seen', async ({ browser }) => {
+  const context = await browser.newContext({ forcedColors: 'active', colorScheme: 'dark' });
+  const page = await context.newPage();
+  await page.goto('/lab/ink-field/');
+  test.skip(!(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)), 'not in this browser');
+  await tool(page, 'settings').click();
+  for (const name of ['turbulence', 'drift', 'ink', 'red']) expect(await page.getByRole('slider', { name, exact: true }).evaluate((slider) => getComputedStyle(slider).appearance)).toBe('auto');
+  await context.close();
+});

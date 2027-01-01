@@ -42,7 +42,8 @@ export function current(seed, { turbulence, drift }) {
   const rough = turbulence / 100;
   const eddies = EDDIES.map(({ size, pace }, i) => {
     const way = next() * TAU;
-    return { size, x: next() * 1000, y: next() * 1000, dx: Math.cos(way) * pace, dy: Math.sin(way) * pace, turn: next() * TAU, strength: [0.55 + 1.1 * rough, 1.5 * rough, 1.35 * rough * rough][i] };
+    const [x, y, turn] = [next() * 1000, next() * 1000, next() * TAU];
+    return { size, x: x * 50, y: y * 50, dx: Math.cos(way) * pace, dy: Math.sin(way) * pace, c: Math.cos(turn), s: Math.sin(turn), strength: [0.55 + 1.1 * rough, 1.5 * rough, 1.35 * rough * rough][i] };
   });
   // it leans down the page, to one side or the other
   const lean = Math.PI / 2 + (next() - 0.5) * 2.1;
@@ -53,9 +54,9 @@ export function current(seed, { turbulence, drift }) {
     let [vx, vy] = [leanX, leanY];
     for (const e of eddies) {
       if (!e.strength) continue;
-      const c = Math.cos(e.turn), s = Math.sin(e.turn);
-      const px = (x * c - y * s + e.x * 50 + e.dx * t) / e.size;
-      const py = (x * s + y * c + e.y * 50 + e.dy * t) / e.size;
+      const { c, s } = e;
+      const px = (x * c - y * s + e.x + e.dx * t) / e.size;
+      const py = (x * s + y * c + e.y + e.dy * t) / e.size;
       const ix = Math.floor(px), iy = Math.floor(py);
       const fx = px - ix, fy = py - iy;
       const at = (i, j) => order[(order[(ix + i) & 255] + iy + j) & 255];
@@ -193,32 +194,69 @@ export class Hand {
 
 /* ── a link that holds a drawing ────────────────────────────────────────── */
 
-// each place is written as how far it is from the one before
-const zig = (n) => (n < 0 ? -2 * n - 1 : 2 * n).toString(36);
-const zag = (text) => { const n = /^[0-9a-z]{1,5}$/.test(text ?? '') ? Number.parseInt(text, 36) : NaN; return n % 2 ? -(n + 1) / 2 : n / 2; };
+// a brush mostly goes on the way it was going, so what is written is how each step
+// differs from the one before. five bits to a letter, and a sixth that says the number
+// goes on. the last letter is always a plain one: some apps leave a dash off a link
+const LETTERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+const write = (numbers) => numbers.map((n) => {
+  let [text, left] = ['', n < 0 ? -2 * n - 1 : 2 * n];
+  for (; left > 31; left = Math.floor(left / 32)) text += LETTERS[32 + (left % 32)];
+  return text + LETTERS[left];
+}).join('');
+function* read(text) {
+  let [n, times] = [0, 1];
+  for (const letter of text) {
+    const digit = LETTERS.indexOf(letter);
+    if (digit < 0 || times > 2 ** 30) return;
+    n += (digit % 32) * times;
+    times *= 32;
+    if (digit > 31) continue;
+    yield n % 2 ? -(n + 1) / 2 : n / 2;
+    [n, times] = [0, 1];
+  }
+}
 
 export function inkLink(input) {
   const { strokes, ...rest } = normalizeDrawing(input);
-  const ink = strokes.map(([t, ...list]) => [zig(t), ...list.map(([x, y, stay], i) => {
-    const [fromX, fromY] = i ? list[i - 1] : [0, 0];
-    return `${zig(x - fromX)}.${zig(y - fromY)}.${zig(stay)}`;
-  })].join('_')).join('-');
-  return `#${new URLSearchParams({ ...rest, strokes: ink })}`;
+  let was = 0;
+  const numbers = strokes.flatMap(([t, ...list]) => {
+    let [x, y, dx, dy] = [0, 0, 0, 0];
+    const since = t - was;
+    was = t;
+    return [since, list.length, ...list.flatMap(([toX, toY, stay], i) => {
+      const step = [toX - x - dx, toY - y - dy, stay];
+      // the first place is not a step
+      [dx, dy, x, y] = i ? [toX - x, toY - y, toX, toY] : [0, 0, toX, toY];
+      return step;
+    })];
+  });
+  return `#${new URLSearchParams({ ...rest, strokes: write([strokes.length, ...numbers]) })}`;
 }
+// `cut` when the link says there was more in it than arrived
 export function readInkLink(hash) {
   const q = new URLSearchParams(String(hash).replace(/^#/, ''));
   if (!/^\d{1,4}$/.test(q.get('seed') ?? '') || !q.has('strokes')) return null;
-  const strokes = q.get('strokes').split('-').map((stroke) => {
-    const [t, ...list] = stroke.split('_');
-    let [x, y] = [0, 0];
-    return [zag(t), ...list.map((place) => {
-      const [dx, dy, stay] = place.split('.').map(zag);
-      x += dx;
-      y += dy;
-      return [x, y, stay];
-    })];
-  });
-  return normalizeDrawing({ ...Object.fromEntries(q), strokes });
+  const numbers = read(q.get('strokes'));
+  const next = () => numbers.next().value;
+  const strokes = [];
+  const many = next();
+  let t = 0;
+  let cut = !(many >= 0);
+  for (let s = 0; s < Math.min(many, LIMIT) && !cut; s += 1) {
+    t += next();
+    const long = next();
+    const stroke = [t];
+    let [x, y, dx, dy] = [0, 0, 0, 0];
+    for (let i = 0; i < Math.min(long, LIMIT) && !cut; i += 1) {
+      const [toX, toY, stay] = [x + dx + next(), y + dy + next(), next()];
+      if (stay === undefined) { cut = true; break; }
+      stroke.push([toX, toY, stay]);
+      [dx, dy, x, y] = i ? [toX - x, toY - y, toX, toY] : [0, 0, toX, toY];
+    }
+    cut ||= !(long > 0);
+    strokes.push(stroke);
+  }
+  return { ...normalizeDrawing({ ...Object.fromEntries(q), strokes }), cut };
 }
 
 /* ── the paper: how much ink lies where, and what colour that makes ─────── */
@@ -226,6 +264,7 @@ export function readInkLink(hash) {
 const THIN = 0.85; // pixels. a finer line than this is this wide, and paler
 const CELL = 5; // a wash is soft, so it is kept coarse: one cell is five units
 export const TILE = 64;
+const MARKS = 24; // strokes that can be taken off at once
 const DEPTH = 8192;
 const DEEPEST = 5;
 // light goes through ink on its way to the paper and back: one layer makes the
@@ -253,22 +292,82 @@ export class Paper {
     this.down = Math.ceil(height / TILE);
     // 1 is wet, and can be coloured when there is time. 2 is under the brush
     this.wet = new Uint8Array(this.across * this.down).fill(1);
+    this.inked = new Uint8Array(this.wet.length);
     this.urgent = 1;
     this.next = 0;
     this.grain = grain(scale);
+    this.marks = [];
+    this.under = null; // what each square was at the last mark, if it changed since
   }
 
-  touch(x0, y0, x1, y1) {
-    const { wet, across, down, urgent } = this;
+  touch(x0, y0, x1, y1, inked = 0) {
+    const { wet, across, down, urgent, under } = this;
     const a = Math.max(0, x0 / TILE | 0), c = Math.min(across - 1, x1 / TILE | 0), d = Math.min(down - 1, y1 / TILE | 0);
-    for (let y = Math.max(0, y0 / TILE | 0); y <= d; y += 1) for (let x = a; x <= c; x += 1) if (wet[y * across + x] < urgent) wet[y * across + x] = urgent;
+    for (let y = Math.max(0, y0 / TILE | 0); y <= d; y += 1) {
+      for (let x = a; x <= c; x += 1) {
+        const i = y * across + x;
+        if (wet[i] < urgent) wet[i] = urgent;
+        if (under && under[i] === undefined) under[i] = this.copy(i);
+        this.inked[i] |= inked;
+      }
+    }
+  }
+
+  // the corners of a square, and the paint on it: nothing where there never was any
+  square(i) {
+    const x = (i % this.across) * TILE, y = Math.floor(i / this.across) * TILE;
+    return [x, y, Math.min(this.width, x + TILE), Math.min(this.height, y + TILE)];
+  }
+  copy(i) {
+    const [x0, y0, x1, y1] = this.square(i);
+    const wide = x1 - x0;
+    return [this.ink, this.clay].map((layer, k) => {
+      if (!(this.inked[i] & (1 << k))) return null;
+      const kept = new Float32Array(wide * (y1 - y0));
+      for (let y = y0, at = 0; y < y1; y += 1, at += wide) kept.set(layer.subarray(y * this.width + x0, y * this.width + x1), at);
+      return kept;
+    });
+  }
+
+  // from here on, a square is copied before it is painted over, so that a stroke can
+  // be taken off again without painting all the others. `state` is whatever goes with it
+  mark(state) {
+    const { marks, wet } = this;
+    const weight = () => marks.reduce((sum, { squares }) => sum + squares.reduce((n, kept) => n + kept.filter(Boolean).length, 0), 0);
+    // as many as weigh twice what the paper does
+    while (marks.length >= MARKS || weight() > wet.length * 4) marks.shift();
+    this.under = new Array(wet.length);
+    marks.push({ state, wash: this.wash.slice(), squares: this.under });
+  }
+  forget() { [this.marks, this.under] = [[], null]; }
+  // the paper as it was at the last mark, and what went with that
+  back() {
+    const { state, wash, squares } = this.marks.pop();
+    this.under = this.marks.at(-1)?.squares ?? null;
+    this.wash.set(wash);
+    squares.forEach((copies, i) => {
+      const [x0, y0, x1, y1] = this.square(i);
+      const wide = x1 - x0;
+      [this.ink, this.clay].forEach((layer, k) => {
+        const kept = copies[k];
+        if (!kept && !(this.inked[i] & (1 << k))) return;
+        for (let y = y0, at = 0; y < y1; y += 1, at += wide) {
+          const from = y * this.width + x0;
+          if (kept) layer.set(kept.subarray(at, at + wide), from);
+          else layer.fill(0, from, from + wide);
+        }
+      });
+      this.inked[i] = (copies[0] ? 1 : 0) | (copies[1] ? 2 : 0);
+      this.wet[i] ||= 1;
+    });
+    return state;
   }
 
   // the wet squares, for as long as `time` lasts, but always those under the brush
   *squares(time = Infinity) {
-    const { wet, across, width, height } = this;
+    const { wet } = this;
     const until = performance.now() + time;
-    const square = (i) => { wet[i] = 0; const x = (i % across) * TILE, y = Math.floor(i / across) * TILE; return [x, y, Math.min(width, x + TILE), Math.min(height, y + TILE)]; };
+    const square = (i) => { wet[i] = 0; return this.square(i); };
     for (let i = 0; i < wet.length; i += 1) if (wet[i] === 2) yield square(i);
     for (let n = 0; n < wet.length; n += 1) {
       const i = (this.next + n) % wet.length;
@@ -290,6 +389,7 @@ export class Paper {
     const x0 = Math.max(0, Math.ceil(px - wide)), x1 = Math.min(width - 1, Math.floor(px + wide));
     const y0 = Math.max(0, Math.ceil(py - wide)), y1 = Math.min(height - 1, Math.floor(py + wide));
     if (x0 > x1 || y0 > y1) return;
+    this.touch(x0, y0, x1, y1, clay ? 2 : 1);
     const into = clay ? this.clay : this.ink;
     const soft = 1 / (wide * wide);
     for (let j = y0; j <= y1; j += 1) {
@@ -299,7 +399,6 @@ export class Paper {
         if (k > 0) into[at] += amount * k * k;
       }
     }
-    this.touch(x0, y0, x1, y1);
   }
 
   // thinned ink, in the coarse layer
@@ -400,16 +499,38 @@ export class Ink {
   brushes = [];
   v = [0, 0];
 
-  constructor(drawing, paper) {
+  // with `marks`, strokes can be taken off it again. a rough one has only `every` fourth
+  // line of ink, say: the strokes are where they will be, in a fraction of the time
+  constructor(drawing, paper, { marks = false, every = 1 } = {}) {
     this.drawing = drawing;
     this.paper = paper;
+    this.marks = marks;
+    this.every = every;
+    this.spun = 0;
     this.flow = current(drawing.seed, drawing);
+  }
+
+  // as if there had been `n` strokes and no more. false when it has no mark for that,
+  // and has to be painted again
+  back(n) {
+    if (this.brushes.length > n) {
+      if (this.paper.marks.at(-1)?.state.done !== n) return false;
+      Object.assign(this, this.paper.back());
+      this.brushes.length = n;
+    }
+    this.drawing.strokes.length = n;
+    return true;
   }
 
   // one sixtieth of a second. false when everything is dry and nothing is to come
   step() {
     const { strokes, seed, ink } = this.drawing;
     const much = 0.4 + (ink / 100) * 1.2;
+    const begun = this.brushes.length;
+    if (this.marks && this.done === begun && strokes[begun]?.[0] <= this.tick) {
+      const copy = (list) => list.map((a) => ({ ...a }));
+      this.paper.mark({ tick: this.tick, done: begun, spun: this.spun, threads: copy(this.threads), pools: copy(this.pools) });
+    }
     let coming = false;
     let busy = 0;
     for (let s = this.done; s < strokes.length; s += 1) {
@@ -549,13 +670,15 @@ export class Ink {
     if (this.threads.length >= MOST.threads) return;
     const ember = next() < (this.drawing.embers / 100) * 0.07;
     const broad = !ember && next() < 0.14;
-    this.threads.push({
+    const thread = {
       x, y, vx, vy,
       age: 0, life: 50 + 560 * next() ** 3, left: 0, ember,
       quick: 0.5 + next() * 0.9,
       r: ember ? 1.1 + next() * 1.1 : broad ? 2.4 + next() * 5 : 0.6 + next() * 0.7,
-      much: much * (ember ? 0.5 + next() * 0.4 : broad ? 0.02 + next() * 0.035 : 0.09 + next() * 0.2),
-    });
+      much: this.every ** (ember ? 0.5 : 1) * much * (ember ? 0.5 + next() * 0.4 : broad ? 0.02 + next() * 0.035 : 0.09 + next() * 0.2),
+    };
+    this.spun += 1;
+    if (this.spun % this.every === 0) this.threads.push(thread);
   }
 
   puddle(next, x, y, r, much) {
@@ -564,7 +687,7 @@ export class Ink {
   }
 
   run() {
-    const { paper, flow, tick, v } = this;
+    const { paper, flow, tick, v, every } = this;
     this.threads = this.threads.filter((a) => {
       const spent = a.age / a.life;
       flow(a.x, a.y, tick, v);
@@ -572,7 +695,7 @@ export class Ink {
       const pace = a.quick * (1 - 0.55 * spent);
       a.vx += (v[0] * pace - a.vx) * 0.085;
       a.vy += (v[1] * pace - a.vy) * 0.085;
-      const far = Math.hypot(a.vx, a.vy) || 1e-9;
+      const far = Math.sqrt(a.vx * a.vx + a.vy * a.vy) || 1e-9;
       const gap = paper.gap(a.r);
       const r = a.r * (1 - 0.45 * spent);
       const much = a.much * (1 - spent) ** 1.25 * 0.58;
@@ -591,7 +714,7 @@ export class Ink {
       const spent = a.age / a.life;
       a.x += v[0] * a.quick * (1 - spent);
       a.y += v[1] * a.quick * (1 - spent);
-      paper.pool(a.x, a.y, a.r + a.grows * Math.sqrt(spent), a.much * (1 - spent));
+      if (a.age % every === 0) paper.pool(a.x, a.y, a.r + a.grows * Math.sqrt(spent), a.much * (1 - spent) * every);
       a.age += 1;
       return a.age < a.life;
     });

@@ -1,6 +1,6 @@
 // the page around the ink. what is kept is the drawing: a seed, four settings, and
-// where the brush was. the picture is always painted from that, so undoing a stroke,
-// turning the phone, other water and a large print are all the same thing: paint it again.
+// where the brush was. the picture is always painted from that, so turning the phone,
+// other water and a large print are all the same thing: paint it again.
 
 import { Hand, Ink, LIMIT, Paper, SETTINGS, TILE, compose, entire, inkLink, newSeed, normalizeDrawing, places, readInkLink, sheetFor } from './ink.js';
 
@@ -24,16 +24,18 @@ let now = 0; // how far the drawing is, in ticks. it stands still when everythin
 let pace = 1; // faster than one only while a drawing somebody sent is painted again
 let hurry = false; // straight to dry
 let hand = null; // whoever holds the brush
-let past = []; // what undo goes back to
+let example = false; // nobody painted this one: it only shows what the ink does
+let laid = 0; // how many strokes came with the sheet. undo takes them away with it
+let past = []; // the sheets before this one
 
 /* ── painting ───────────────────────────────────────────────────────────── */
 
 let view = null; // the size of the window, and how large a unit is on it
 let ink = null; // the paint. it can be behind `now`, and then it catches up
+let draft = null; // a small rough one, for as long as the real one is not there
+let stale = false; // and it is out of date already: the slider has moved on
 let shown = true;
 let patience = 0;
-let began = 0;
-let took = 0;
 
 const square = new ImageData(TILE, TILE);
 const pixels = new Uint32Array(square.data.buffer);
@@ -61,17 +63,17 @@ function look() {
 const fits = (seen) => seen?.across === canvas.clientWidth && seen.down === canvas.clientHeight;
 const blank = (less = 1) => new Paper(Math.round(view.width * less), Math.round(view.height * less), view.scale * less, view.middle.map((n) => n * view.sharp * less));
 
-// from the beginning, as fast as it goes. the old picture stays up meanwhile, and on
-// a machine that needs a while, a small rough one
-function again() {
-  if (!fits(view)) view = look();
-  const rough = took > 300 && now > 0;
-  if (rough) sketch();
-  ink = new Ink(drawing, blank());
+// what is up stays up until the paint is ready. if that is longer than `wait`, a draft
+function show(wait = Infinity) {
   shown = false;
-  began = performance.now();
-  patience = rough ? Infinity : began + (lessMotion.matches ? 1500 : 400);
+  patience = performance.now() + wait;
   wake();
+}
+// from the beginning, as fast as it goes
+function again(wait = lessMotion.matches ? 1500 : 200) {
+  if (!fits(view)) view = look();
+  ink = new Ink(drawing, blank(), { marks: true });
+  show(draft ? Infinity : wait);
 }
 
 let running = false;
@@ -86,35 +88,74 @@ function wake() {
 }
 
 function frame(time) {
-  if (!ink) { running = false; return; }
   // a slow machine shows fewer pictures of it, and not slower ink
-  owed += (Math.min(100, Math.max(0, time - last)) / TICK) * pace;
+  if (ink) owed += (Math.min(100, Math.max(0, time - last)) / TICK) * pace;
   last = time;
-  for (; owed >= 1; owed -= 1) {
+  for (; ink && owed >= 1; owed -= 1) {
     if (hurry) continue;
     if (hand && !hand.tick()) { lift(); if (places(drawing) >= LIMIT) say(EMPTY); }
     now += 1;
   }
   if (pace > 1 && now >= end()) pace = 1;
 
+  if (hand && !shown) line();
+
   const until = performance.now() + (shown ? 7 : 12);
+  if (draft) {
+    let more = true;
+    while (more && draft.tick < draft.to && performance.now() < until) more = draft.step();
+    if (!more || draft.tick >= draft.to) {
+      hang(draft.paper);
+      draft = stale ? sketch() : null;
+      stale = false;
+    }
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (!ink) { running = false; return; }
+
   let wet = true;
   while (wet && (hurry || ink.tick < now) && performance.now() < until) wet = ink.step();
   if (!wet) { now = ink.tick; hurry = false; }
   if (hurry) now = Math.max(now, ink.tick);
 
   const behind = wet && (hurry || ink.tick < now);
-  if (shown || !behind || performance.now() > patience) {
-    if (!shown && (canvas.width !== view.width || canvas.height !== view.height)) Object.assign(canvas, { width: view.width, height: view.height });
-    if (shown) develop(ink.paper, context, 6);
-    else if (!(hurry && lessMotion.matches)) {
-      develop(ink.paper, context, Infinity);
-      shown = true;
-      took = performance.now() - began;
-    }
+  if (shown) develop(ink.paper, context, 6);
+  else if (!behind) {
+    resize();
+    develop(ink.paper, context, Infinity);
+    shown = true;
+  } else if (performance.now() > patience) {
+    draft = sketch();
+    patience = Infinity;
   }
   if (wet || hand || !shown || ink.paper.wet.includes(1)) requestAnimationFrame(frame);
   else { running = false; keep(); }
+}
+
+// small, with a quarter of the lines, and close enough to see where it is going
+const small = document.createElement('canvas').getContext('2d', { alpha: false });
+function sketch() {
+  const less = Math.min(1, Math.sqrt(240_000 / (view.width * view.height)));
+  return Object.assign(new Ink({ ...drawing }, blank(less), { every: 4 }), { to: hurry ? Infinity : now });
+}
+function hang(paper) {
+  Object.assign(small.canvas, { width: paper.width, height: paper.height });
+  develop(paper, small);
+  resize();
+  context.drawImage(small.canvas, 0, 0, canvas.width, canvas.height);
+}
+// giving a canvas a size empties it
+function resize() {
+  if (canvas.width !== view.width || canvas.height !== view.height) Object.assign(canvas, { width: view.width, height: view.height });
+}
+// the paint is not there yet to follow the brush. a plain line shows where it goes
+function line() {
+  if (canvas.width !== view.width || canvas.height !== view.height) return;
+  Object.assign(context, { lineCap: 'round', lineJoin: 'round', lineWidth: 34 * view.scale, strokeStyle: '#2b251d' });
+  context.beginPath();
+  for (const place of [...hand.stroke.slice(1), [hand.x, hand.y]]) context.lineTo(...view.middle.map((n, i) => (n + place[i] / view.unit) * view.sharp));
+  context.stroke();
 }
 
 // when the brush is lifted for the last time
@@ -124,14 +165,30 @@ const end = () => Math.max(0, ...drawing.strokes.map(([t, ...list]) => list.redu
 
 function press(x, y, by) {
   if (hand || !ink) return;
+  if (example) {
+    // somebody's first stroke is on clean paper. it took the example with it, and
+    // undo brings that back
+    fade();
+    turn({ drawing: { ...drawing, strokes: [] }, now: 0, laid: 1, example: false }, '');
+  }
   if (places(drawing) >= LIMIT) { say(EMPTY); return; }
-  if (pace > 1) { now = Math.max(now, end()); pace = 1; }
+  // what was still to come of somebody else's comes first
+  now = Math.max(now, end());
+  pace = 1;
   hurry = false;
-  remember();
+  if (now - ink.tick > 60) show(200);
   hand = Object.assign(new Hand(drawing, now, x, y), { by });
-  $('how').classList.add('gone');
+  tell('');
   say('');
   wake();
+}
+// the example goes while the stroke comes
+function fade() {
+  if (lessMotion.matches) return;
+  const veil = $('veil');
+  Object.assign(veil, { width: canvas.width, height: canvas.height, hidden: false });
+  veil.getContext('2d').drawImage(canvas, 0, 0);
+  veil.animate({ opacity: [1, 0] }, { duration: 400, easing: 'ease-out' }).onfinish = () => Object.assign(veil, { width: 0, hidden: true });
 }
 
 function lift() {
@@ -144,11 +201,18 @@ function lift() {
 }
 
 const at = ({ clientX, clientY }) => [(clientX - view.middle[0]) * view.unit, (clientY - view.middle[1]) * view.unit];
+let pen = -Infinity; // when there last was one over the paper. the hand resting beside it does not paint
 canvas.addEventListener('pointerdown', (event) => {
   if (event.button || !event.isPrimary) return;
+  if (event.pointerType === 'pen') {
+    pen = event.timeStamp;
+    // and if it came down first, what it spilled is taken back
+    if (hand) { lift(); undo(); }
+  } else if (event.pointerType === 'touch' && event.timeStamp - pen < 1000) return;
   canvas.setPointerCapture(event.pointerId);
   press(...at(event), event.pointerId);
 });
+for (const type of ['pointermove', 'pointerup']) canvas.addEventListener(type, (event) => { if (event.pointerType === 'pen') pen = event.timeStamp; });
 canvas.addEventListener('pointermove', (event) => { if (hand?.by === event.pointerId) [hand.toX, hand.toY] = at(event); });
 canvas.addEventListener('pointerup', (event) => { if (hand?.by === event.pointerId) { [hand.toX, hand.toY] = at(event); lift(); } });
 canvas.addEventListener('pointercancel', (event) => {
@@ -205,49 +269,78 @@ function set(key, value) {
   document.querySelector(`output[for=${key}]`).value = value;
 }
 
-// strokes keep the clock running when they are taken back. a whole sheet has its own
-function remember(sheet = false) {
-  past.push({ seed: drawing.seed, wide: drawing.wide, tall: drawing.tall, strokes: [...drawing.strokes], now: sheet ? now : null, seen: view });
-  past = past.slice(-200);
-}
-function lay(next, from = 0, seen = null) {
+// a sheet is a drawing, how far it is, and whether it is an example. the last one put
+// away keeps its paint, and comes back as it was
+function put(sheet, words = hint(sheet)) {
   lift();
-  drawing = normalizeDrawing(next);
-  now = from;
-  pace = 1;
+  ({ drawing, now, laid, example } = sheet);
+  // what is still to come of it is painted in six seconds, however long it took
+  pace = Math.max(1, (end() - now) / 360);
   hurry = lessMotion.matches;
-  $('number').textContent = drawing.seed;
+  [draft, stale] = [null, false];
   for (const key of Object.keys(SETTINGS)) set(key, drawing[key]);
-  view = fits(seen) ? seen : look();
-  again();
+  if (sheet.ink && fits(sheet.view)) {
+    ({ ink, view } = sheet);
+    ink.paper.wet.fill(1);
+    show();
+  } else {
+    view = look();
+    again();
+  }
+  tell(words);
   keep();
 }
+function turn(sheet, words) {
+  lift();
+  for (const was of past) was.ink = null;
+  ink?.paper.forget();
+  past = [...past.slice(-50), { drawing, now, laid, example, ink, view }];
+  put(sheet, words);
+}
+const hint = ({ drawing, example }) => {
+  if (example) return 'this one is an example. press and drag to paint your own. hold still, and the ink pools.';
+  return drawing.strokes.length ? '' : 'press and drag to paint. hold still, and the ink pools.';
+};
+const tell = (words) => {
+  if (words) $('how').textContent = words;
+  $('how').classList.toggle('gone', !words);
+};
 
+// the last stroke, and when there is none of somebody's own, the sheet before
 function undo() {
   lift();
-  const { now: then, seen, ...before } = past.pop() ?? { now: null, seen: view, strokes: drawing.strokes.slice(0, -1) };
-  lay({ ...drawing, ...before }, then ?? now, seen);
+  const n = drawing.strokes.length;
+  if (n > laid || (n && !example && !past.length)) {
+    laid = Math.min(laid, n - 1);
+    hurry = lessMotion.matches;
+    if (ink?.back(n - 1)) show();
+    else {
+      drawing.strokes.length = n - 1;
+      again();
+    }
+    keep();
+    return true;
+  }
+  const was = past.pop();
+  if (was) put(was);
+  return Boolean(was);
 }
-$('undo').addEventListener('click', () => {
-  say(past.length || drawing.strokes.length ? '' : 'there is nothing to undo.');
-  undo();
-});
+const undoAndSay = () => say(undo() ? '' : 'there is nothing to undo.');
+$('undo').addEventListener('click', undoAndSay);
 addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() !== 'z' || !(event.metaKey || event.ctrlKey) || event.shiftKey) return;
   event.preventDefault();
-  undo();
+  undoAndSay();
 });
 $('clear').addEventListener('click', () => {
-  lift();
-  remember(true);
-  lay({ ...settings(), ...fresh(), seed: drawing.seed, strokes: [] });
+  turn({ drawing: normalizeDrawing({ ...settings(), ...fresh(), seed: drawing.seed }), now: 0, laid: 0, example: false });
   say('');
 });
-const another = () => {
-  const seed = newSeed();
-  lay({ ...compose(seed, fresh()), ...settings() });
+const sample = () => {
+  const drawing = { ...compose(newSeed(), fresh()), ...settings() };
+  return { drawing, now: 0, laid: drawing.strokes.length, example: true };
 };
-$('another').addEventListener('click', () => { lift(); remember(true); another(); say(''); });
+$('another').addEventListener('click', () => { turn(sample()); say(''); });
 
 /* ── the water, and what is in it ───────────────────────────────────────── */
 
@@ -258,38 +351,21 @@ $('settings').addEventListener('click', ({ currentTarget }) => {
   $('how').classList.add('gone');
 });
 
-// under a moving slider the same drawing is painted small and quick. once the
-// slider is let go it is painted properly
-const small = document.createElement('canvas').getContext('2d', { alpha: false });
-let waiting = 0;
-function sketch() {
-  waiting = 0;
-  const started = performance.now();
-  const less = Math.min(1, Math.sqrt(240_000 / (view.width * view.height)));
-  const paper = blank(less);
-  const quick = new Ink(drawing, paper);
-  while (quick.tick < now && quick.step());
-  Object.assign(small.canvas, { width: paper.width, height: paper.height });
-  develop(paper, small);
-  if (canvas.width !== view.width || canvas.height !== view.height) Object.assign(canvas, { width: view.width, height: view.height });
-  context.drawImage(small.canvas, 0, 0, canvas.width, canvas.height);
-  sketch.cost = performance.now() - started;
-}
+// under a moving slider there are drafts, one after the other. it is painted properly
+// once the slider is let go
 for (const key of Object.keys(SETTINGS)) {
   $(key).addEventListener('input', ({ target }) => {
     lift();
+    say('');
     drawing[key] = Number(target.value);
     set(key, target.value);
     ink = null;
-    if (!waiting) waiting = setTimeout(sketch, Math.min(400, sketch.cost ?? 0));
-  });
-  $(key).addEventListener('change', () => {
-    clearTimeout(waiting);
-    waiting = 0;
     hurry = lessMotion.matches;
-    again();
-    keep();
+    if (draft) stale = true;
+    else draft = sketch();
+    wake();
   });
+  $(key).addEventListener('change', () => { again(Infinity); keep(); });
 }
 $('water').addEventListener('submit', (event) => event.preventDefault());
 
@@ -349,7 +425,7 @@ $('save').addEventListener('click', async () => {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-    say(`saved as ${file.name}.`);
+    say(`downloading ${file.name}.`);
   } catch {
     say('this device could not make the print.');
   } finally {
@@ -373,31 +449,40 @@ $('link').addEventListener('click', async () => {
 
 /* ── coming and going ───────────────────────────────────────────────────── */
 
+// this sheet, and the one under it
+const bare = ({ drawing, now, laid, example }) => ({ drawing, now, laid, example });
 function keep() {
-  try { sessionStorage.setItem(KEPT, JSON.stringify({ drawing, now })); } catch { /* a private window: it is only not kept */ }
+  try { sessionStorage.setItem(KEPT, JSON.stringify({ ...bare({ drawing, now, laid, example }), before: past.length ? bare(past.at(-1)) : null })); } catch { /* a private window: it is only not kept */ }
 }
 function kept() {
   try {
-    const { drawing: was, now: then } = JSON.parse(sessionStorage.getItem(KEPT));
-    return was && Number.isFinite(then) ? { was, then } : null;
+    const { before, ...was } = JSON.parse(sessionStorage.getItem(KEPT));
+    const [sheet, under] = [was, before].map((one) => (one && Number.isFinite(one.now) ? { ...one, laid: one.laid ?? 0, drawing: normalizeDrawing(one.drawing) } : null));
+    return sheet && { sheet, under };
   } catch { return null; }
 }
 
 function arrive() {
   const sent = readInkLink(location.hash);
-  if (sent) {
-    history.replaceState(null, '', location.pathname + location.search);
-    if (drawing) { lift(); remember(true); }
-    lay(sent);
-    // all of it in six seconds, however long it took
-    pace = Math.max(1, end() / 360);
-    $('how').textContent = 'somebody painted this and sent it to you. add to it, or take a clear sheet.';
-    $('how').classList.remove('gone');
-  } else if (!drawing) {
-    const before = kept();
-    if (before) lay(before.was, before.then);
-    else another();
+  const own = drawing ? null : kept();
+  if (!sent) {
+    if (own?.under) past = [own.under];
+    if (!drawing) put(own?.sheet ?? sample());
+    return;
   }
+  history.replaceState(null, '', location.pathname + location.search);
+  const { cut, ...theirs } = sent;
+  const sheet = { drawing: theirs, now: 0, laid: theirs.strokes.length, example: false };
+  // what was on the paper is under it, in whatever way the link was opened, and however often
+  const same = (one) => JSON.stringify(one.strokes) === JSON.stringify(theirs.strokes);
+  if (drawing && !same(drawing)) turn(sheet);
+  else {
+    if (own) past = [own.under, own.sheet].filter((one) => one?.drawing.strokes.length && !one.example && !same(one.drawing));
+    put(sheet);
+  }
+  const mine = past.at(-1)?.drawing.strokes.length && !past.at(-1).example;
+  tell(`somebody painted this and sent it to you. ${cut ? 'the link was cut short, and part of it is missing. ' : ''}add to it, or ${mine ? 'undo to go back to your own' : 'clear it and paint your own'}.`);
+  keep();
 }
 addEventListener('hashchange', arrive);
 addEventListener('pagehide', () => { lift(); keep(); });

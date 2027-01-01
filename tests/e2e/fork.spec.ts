@@ -45,6 +45,9 @@ const catchCopies = (page: Page) => page.addInitScript(() => {
 const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied: string }).copied);
 // the fork that is open. the ones that were put away come after it
 const kept = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('fork.v2') || '[null]')[0]);
+// through the history, once the page has been loaded again. the firefox that comes with
+// playwright stays where it is when it is told to go back then; firefox itself goes back
+const travel = (page: Page, by: number) => page.evaluate((steps) => { setTimeout(() => history.go(steps)); }, by);
 const WHERE_TO_EAT = '#decide=where+to+eat&way=in&way=out&way=later&marks=1.2.ink-3.4.ink-5.6.pencil&on=2027-01-01';
 
 test('fork completes the full flow and draws the required map', async ({ page }) => {
@@ -135,19 +138,19 @@ test('the back button goes back a question, and the answers stay', async ({ page
   await page.reload();
   await heading(page, 'taking the offer');
   await expect(miss(page)).toHaveValue('94');
-  await page.goBack();
+  await travel(page, -1);
   await heading(page, 'staying put');
-  await page.goBack();
+  await travel(page, -1);
   await heading(page, 'name three ways it could go.');
   await expect(way(page, 'first')).toHaveValue('staying put');
-  await page.goBack();
+  await travel(page, -1);
   await expect(decision(page)).toHaveValue('choose the next chapter');
-  await page.goForward();
+  await travel(page, 1);
   await heading(page, 'name three ways it could go.');
   // the one on the page is the same button
   await press(page, 'back');
   await heading(page, 'what are you deciding?');
-  await page.goBack();
+  await travel(page, -1);
   await heading(page, 'fork');
 });
 
@@ -177,31 +180,48 @@ test('starting over puts a map away, and a button or the back button brings it b
   await expect(branches).toHaveCount(3);
 
   // back goes through both of them, and out
-  await page.goBack();
+  await travel(page, -1);
   await heading(page, 'fork');
-  await page.goBack();
+  await travel(page, -1);
   await expect(decision(page)).toHaveValue('where to live');
-  await page.goBack();
+  await travel(page, -1);
   await heading(page, 'fork');
-  await page.goBack();
+  await travel(page, -1);
   await expect(branches).toHaveCount(3);
   for (const name of ['asking for time', 'taking the offer', 'staying put', 'name three ways it could go.', 'what are you deciding?', 'fork']) {
-    await page.goBack();
+    await travel(page, -1);
     await heading(page, name);
   }
-  await page.goBack();
+  await travel(page, -1);
   await expect(page).toHaveURL(/\/lab\/$/);
 });
 
 test('a tab keeps the last five forks that were put away, and back passes over the ones before', async ({ page }) => {
-  await page.goto('/lab/fork/');
-  for (const name of ['one', 'two', 'three', 'four', 'five', 'six', 'seven']) {
+  await page.goto('/lab/');
+  await completeFork(page);
+  await press(page, 'start over');
+  for (const name of ['two', 'three', 'four', 'five', 'six', 'seven']) {
     await press(page, 'draw your own');
     await decision(page).fill(name);
     await press(page, 'start over');
   }
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('fork.v2')!).map((one: { decision: string }) => one.decision))).toEqual(['', 'seven', 'six', 'five', 'four', 'three']);
   await expect(page.getByRole('button', { name: /^bring back/ })).toHaveText(['bring back “seven”', 'bring back “six”', 'bring back “five”']);
+
+  // the words of the second are gone, and only its first question is still there
+  for (const words of ['seven', 'six', 'five', 'four', 'three', '']) {
+    await page.goBack();
+    await expect(decision(page)).toHaveValue(words);
+    await page.goBack();
+    await heading(page, 'fork');
+  }
+  // so is the first one, and its map and four of its questions with it: one step back is all it takes
+  await page.goBack();
+  await expect(decision(page)).toHaveValue('');
+  await page.goBack();
+  await heading(page, 'fork');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/lab\/$/);
 });
 
 test('two quick clicks answer one question, and a key held down does too', async ({ page }) => {
@@ -618,22 +638,36 @@ test('the picture holds the longest words there can be', async ({ page }) => {
   const marks = (text: string) => text.split('-').map((mark) => { const [pull, miss, reversibility] = mark.split('.'); return { pull, miss, reversibility, pullSet: true, missSet: true }; });
   const long = { decision: '我应该现在就离开这份做了十年的工作'.repeat(5), futures: ['留'.repeat(32), 'W'.repeat(32), 'selling all of it to the partner'], marks: marks('92.12.ink-24.94.pencil-58.52.pencil'), on: '2027-01-02', by: 'W'.repeat(12) };
   for (const first of [null, { marks: marks('12.92.pencil-94.24.ink-10.90.ink'), on: '2026-12-01', by: 'M'.repeat(12) }]) {
-    const { height, outside, map } = await page.evaluate(async (state) => {
+    const { height, outside, written, words } = await page.evaluate(async (state) => {
       const from = '/lab/fork/fork-logic.js';
-      const { drawExportCanvas } = await import(from);
+      const { drawExportCanvas, normalizeState } = await import(from);
       const canvas = document.createElement('canvas');
-      drawExportCanvas(canvas, state);
       const ctx = canvas.getContext('2d')!;
-      const inked = (x: number, y: number, width: number, height: number) => {
-        const { data } = ctx.getImageData(x, y, width, height);
-        const rows = new Set<number>();
-        for (let i = 0; i < data.length; i += 4) if (data[i]! < 200) rows.add(Math.floor(i / 4 / width) + y);
-        return rows;
+      // where every piece of text comes to stand, in whatever fonts this machine has
+      const written: Array<Record<'left' | 'right' | 'top' | 'bottom', number> & { text: string }> = [];
+      const write = ctx.fillText;
+      ctx.fillText = (text, x, y) => {
+        const { a, d, e, f } = ctx.getTransform();
+        const ink = ctx.measureText(text);
+        written.push({ text, left: e + a * (x - ink.actualBoundingBoxLeft), right: e + a * (x + ink.actualBoundingBoxRight), top: f + d * (y - ink.actualBoundingBoxAscent), bottom: f + d * (y + ink.actualBoundingBoxDescent) });
+        write.call(ctx, text, x, y);
       };
-      return { height: canvas.height, outside: inked(1000, 0, 80, canvas.height).size + inked(0, 0, 80, canvas.height).size + inked(0, canvas.height - 24, 1080, 24).size, map: inked(88, 0, 904, canvas.height).size };
+      drawExportCanvas(canvas, state);
+      const inked = (x: number, y: number, width: number, height: number) => ctx.getImageData(x, y, width, height).data.filter((value, i) => i % 4 === 0 && value < 200).length;
+      const { decision, futures, by, first } = normalizeState(state);
+      return { height: canvas.height, written, words: [decision, ...futures, ...(first ? [by, first.by] : [])] as string[], outside: inked(1000, 0, 80, canvas.height) + inked(0, 0, 80, canvas.height) + inked(0, canvas.height - 24, 1080, 24) };
     }, { ...long, first });
     expect(outside, 'nothing in the margins').toBe(0);
     expect(height).toBeGreaterThan(1350);
-    expect(map).toBeGreaterThan(900);
+    const plain = (text: string) => text.replaceAll(' ', '');
+    const all = plain(written.map(({ text }) => text).join(''));
+    for (const each of words) expect(all).toContain(plain(each));
+    // a slanted word leans over the comma after it by a pixel or two
+    expect(written.flatMap((one, i) => written.slice(i + 1)
+      .filter((other) => Math.min(one.right, other.right) - Math.max(one.left, other.left) > 5 && Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > 1)
+      .map((other) => `${one.text} runs into ${other.text}`))).toEqual([]);
+    // and however much there is to say, the map keeps its height
+    const [hard, barely] = ['hard', 'barely'].map((end) => written.find(({ text }) => text === end)!);
+    expect(barely!.top - hard!.bottom).toBeGreaterThan(250);
   }
 });

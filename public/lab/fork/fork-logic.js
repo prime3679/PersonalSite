@@ -430,7 +430,7 @@ function bothFigure(input, { width = 760, columns = 3, tall = 272, height } = {}
         { lines: [least], x: at, y: bottom + 18, anchor, size: 10, color: COLORS.faint },
       ]),
       ...sets.map((set) => ({ d: `M ${r(xs[0])} ${r(set.ys[0])} ${curve(xs, set.ys)}`, stroke: set.stroke, pen: pen(set.mark.reversibility), class: 'map-branch', branch: index })),
-      ...apart(sets.map((set) => ({ ...set, index: set.n, y: set.ys[3], tall: 9 })), top - 6, bottom + 12).map((set) => ({ lines: [short[set.n]], x: right + 8, y: set.y + 4, size: 11, color: set.stroke, class: 'both-who' })),
+      ...apart(sets.map((set) => ({ ...set, index: set.n, y: set.ys[3], tall: 11 })), top - 6, bottom + 12).map((set) => ({ lines: [short[set.n]], x: right + 8, y: set.y + 4, size: 11, color: set.stroke, class: 'both-who' })),
       ...(stacked ? [] : axes(left, right, bottom + 38)),
     ];
   });

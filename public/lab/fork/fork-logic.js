@@ -722,7 +722,7 @@ function initForkApp() {
     }
     scrollTo(0, 0);
     // the second half of a double click was meant for what was here before
-    els.body.animate({ pointerEvents: ['none', 'none'] }, 450);
+    if (moved) els.body.animate({ pointerEvents: ['none', 'none'] }, 450);
   }
 
   // somebody's own words, large. on-prem stays in one piece, and a monster does not

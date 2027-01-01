@@ -88,6 +88,7 @@
   }
   .tag__price { display: block; font-size: min(4.2rem, calc((100vw - 9rem) / (var(--chars, 4) * .6))); font-weight: 700; line-height: 1.05; letter-spacing: -.05em; }
   .tag__what, .tag__year { display: block; font-size: .875rem; }
+  .tag__what span { white-space: nowrap; }
 
   .rows { display: grid; }
   .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .2rem 1rem; min-height: 3.6rem; padding: .4rem 0; border-top: 1px solid var(--line); }
@@ -174,6 +175,24 @@
     .step { grid-template-columns: 2.75rem 2.6rem 2.75rem; }
     .before .pay { width: 8.25rem; }
     .do .button { font-size: .875rem; }
+  }
+  /* very large letters, or a phone that is zoomed: everything gets a line of its own */
+  @media (max-width: 17rem) {
+    main { overflow-wrap: anywhere; }
+    .before, .after { padding-inline: .75rem; }
+    .ways { flex-wrap: wrap; }
+    .row, .roles .row, .do { grid-template-columns: minmax(0, 1fr); }
+    .row > * { justify-self: start; max-width: 100%; }
+    .tag__card { padding: 1rem .5rem 1rem 3rem; }
+    .tag__price { font-size: calc((100vw - 5rem) / (var(--chars, 4) * .6)); }
+    .tag__what span { white-space: normal; }
+    .during .step { grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem; width: 100%; }
+    .during .step output { min-width: 0; padding: 0; }
+    .slip { padding-inline: .75rem; }
+    .slip tr { display: grid; }
+    .slip td { text-align: left; }
+    .slip table { background: none; }
+    .slip tfoot th, .slip tfoot td { height: auto; padding-top: .3rem; font-size: 1.25rem; }
   }
   @media (max-height: 30rem) and (min-width: 30rem) {
     .amount { font-size: min(calc((100vw - 2.5rem) / (var(--chars, 7) * .605)), 42vh); }

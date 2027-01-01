@@ -258,6 +258,9 @@ for (const [width, height] of [[360, 640], [360, 740], [390, 664], [412, 839], [
     await expect(page.locator('#before')).toBeVisible();
     await expect(page.locator('#price')).toHaveText('$385');
     await expect(page.locator('#past button')).toHaveCount(1);
+    // a page that has just opened takes the first tap it gets
+    await page.reload();
+    expect(await page.evaluate(() => getComputedStyle(document.body).pointerEvents)).toBe('auto');
   });
 }
 
@@ -323,6 +326,22 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [
     expect(amount.x + amount.width).toBeLessThanOrEqual(width);
   });
 }
+
+test('a phone that is zoomed to twice the size scrolls one way only', async ({ page }) => {
+  await page.setViewportSize({ width: 195, height: 422 });
+  await open(page, '#people=128&pay=185000&minutes=90&every=weekly');
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(await sideways()).toBeLessThanOrEqual(0);
+  // the price is still the largest thing on the tag
+  expect(await page.locator('#price').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(24);
+  await page.getByRole('button', { name: 'price it by role instead' }).click();
+  expect(await sideways()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'start meeting' }).click();
+  await page.clock.fastForward('01:45:00');
+  expect(await sideways()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'end meeting' }).click();
+  expect(await sideways()).toBeLessThanOrEqual(0);
+});
 
 test('the receipt is a picture to keep, and nothing is sent anywhere', async ({ page }) => {
   const asked: string[] = [];

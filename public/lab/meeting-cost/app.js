@@ -48,9 +48,10 @@ const link = () => HERE + price.roomLink(room);
 // ── screens ─────────────────────────────────────────────────────────────────
 function show(id, focus) {
   for (const screen of ['before', 'during', 'after']) $(screen).hidden = screen !== id;
-  moved();
   scrollTo(0, 0);
-  if (focus) $(focus).focus({ preventScroll: true });
+  if (!focus) return; // the page has just opened, and nobody has pressed anything
+  $(focus).focus({ preventScroll: true });
+  moved();
 }
 function moved() {
   for (const field of document.querySelectorAll('.by-hand')) field.hidden = true;
@@ -154,7 +155,7 @@ function fill() {
   $('price').textContent = tag;
   $('tag').style.setProperty('--chars', tag.length);
   // a sum goes on to the next line at a times sign, and nowhere else
-  $('what').textContent = price.sum(room).replace(/ (?!×|on )/g, '\u00a0');
+  $('what').replaceChildren(...price.sum(room).split(/ (?=×|on )/).flatMap((part, i) => [i ? ' ' : '', Object.assign(document.createElement('span'), { textContent: part })]));
   const { label, times } = price.EVERY[room.every];
   const year = (every) => `${price.dollars(price.aYear({ ...room, every }))} a year`;
   $('year').textContent = times > 1 ? `${label}, ${year(room.every)}` : `if weekly, ${year('weekly')}`;

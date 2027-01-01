@@ -78,7 +78,7 @@ test('fork completes the full flow and draws the required map', async ({ page })
 test('the cover shows an example before it asks for anything, and says what happens to what you write', async ({ page }) => {
   await page.goto('/lab/fork/');
   await expect(page.getByRole('img', { name: /^an example map\. selling it pulls hardest today\. in ten years you would miss staying put most\./ })).toBeVisible();
-  await expect(page.locator('figcaption')).toHaveText('an example: what to do with the house.');
+  await expect(page.locator('figcaption')).toHaveText('an example: what to do with the house. in ink, there is no way back.');
   await expect(page.locator('main')).toContainText('send it to somebody who has to live with the answer too');
   await expect(page.locator('main')).toContainText('nothing leaves this page unless you send it');
   // an example is not a fork of anybody's
@@ -644,12 +644,12 @@ test('the picture holds the longest words there can be', async ({ page }) => {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d')!;
       // where every piece of text comes to stand, in whatever fonts this machine has
-      const written: Array<Record<'left' | 'right' | 'top' | 'bottom', number> & { text: string }> = [];
+      const written: Array<Record<'left' | 'right' | 'top' | 'bottom' | 'size', number> & { text: string }> = [];
       const write = ctx.fillText;
       ctx.fillText = (text, x, y) => {
         const { a, d, e, f } = ctx.getTransform();
         const ink = ctx.measureText(text);
-        written.push({ text, left: e + a * (x - ink.actualBoundingBoxLeft), right: e + a * (x + ink.actualBoundingBoxRight), top: f + d * (y - ink.actualBoundingBoxAscent), bottom: f + d * (y + ink.actualBoundingBoxDescent) });
+        written.push({ text, size: a * Number.parseFloat(/[\d.]+px/.exec(ctx.font)![0]), left: e + a * (x - ink.actualBoundingBoxLeft), right: e + a * (x + ink.actualBoundingBoxRight), top: f + d * (y - ink.actualBoundingBoxAscent), bottom: f + d * (y + ink.actualBoundingBoxDescent) });
         write.call(ctx, text, x, y);
       };
       drawExportCanvas(canvas, state);
@@ -666,8 +666,10 @@ test('the picture holds the longest words there can be', async ({ page }) => {
     expect(written.flatMap((one, i) => written.slice(i + 1)
       .filter((other) => Math.min(one.right, other.right) - Math.max(one.left, other.left) > 5 && Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > 1)
       .map((other) => `${one.text} runs into ${other.text}`))).toEqual([]);
-    // and however much there is to say, the map keeps its height
+    // a phone shows it a third as large, and every word of it can still be read there
+    expect(Math.min(...written.map(({ size }) => size))).toBeGreaterThan(20);
+    // and however much there is to say, the map keeps its height, and so does each of three
     const [hard, barely] = ['hard', 'barely'].map((end) => written.find(({ text }) => text === end)!);
-    expect(barely!.top - hard!.bottom).toBeGreaterThan(250);
+    expect(barely!.top - hard!.bottom).toBeGreaterThan(first ? 180 : 250);
   }
 });

@@ -387,7 +387,7 @@ function mapFigure(input, { width = 760, height = 360, side, limit = 20, size = 
 const cross = ({ x, y }, arm) => `M ${r(x - arm)} ${r(y - arm)} L ${r(x + arm)} ${r(y + arm)} M ${r(x + arm)} ${r(y - arm)} L ${r(x - arm)} ${r(y + arm)}`;
 
 // two sets of marks, one small map for each future, with the gap filled in
-function bothFigure(input, { width = 760, columns = 3, tall = 272, height } = {}) {
+function bothFigure(input, { width = 760, columns = 3, tall = 272 } = {}) {
   const state = normalizeState(input);
   const { short } = whose(state);
   const stacked = columns === 1;
@@ -406,7 +406,7 @@ function bothFigure(input, { width = 760, columns = 3, tall = 272, height } = {}
   const under = extra(names) * 19;
   const taller = under + extra(pens.map(({ lines }) => lines)) * 14;
   const beside = Math.max(...short.map(cells)) * 6.7 + 12;
-  const each = height ?? tall + taller;
+  const each = tall + taller;
   const head = stacked ? 26 : 0;
   // a column of small maps has one pair of axes. side by side, each has its own
   const axes = (left, right, y) => [[left, AXES.pull[0], undefined], [right, AXES.miss[0], 'end']].map(([x, what, anchor]) => (
@@ -530,12 +530,20 @@ export function drawExportCanvas(canvas, input, now = new Date()) {
   const [title, body, small] = [`44px ${SERIF}`, `29px ${SERIF}`, `22px ${MONO}`];
   const tall = (text, font, step) => setLines(ctx, text, wide, font).length * step;
 
-  // the figure takes what the words leave. when that is too little, the picture is taller
+  // it is mostly looked at on a phone, where it is a third as large. so the figure is the
+  // one that phones get, with words that can still be read there
+  const phone = { width: 440, columns: 1, tall: 180, side: 144, limit: 18 };
+  const scale = wide / phone.width;
+  const names = state.futures.map((_, index) => labelLines(nameOf(state, index), phone.limit));
+  const least = names.reduce((sum, lines) => sum + (lines.length + 1) * 15 + 4, 110);
+
+  // it takes what the words leave. when that is too little, the picture is taller
   const said = readings(state, tagged);
   const under = 244 + tall(state.decision, title, 54);
   let y = under + (state.first ? tall(setsLine(state), small, 30) : 0);
   const spare = 1138 - y - said.reduce((sum, text) => sum + tall(text, body, 38) + 14, 0);
-  const room = Math.max(spare, 480);
+  const figure = state.first ? bothFigure(state, phone) : mapFigure(state, { ...phone, height: Math.max(spare / scale, least) });
+  const room = figure.height * scale;
   const rule = 1168 + room - spare;
   canvas.width = 1080;
   canvas.height = rule + 182;
@@ -556,10 +564,8 @@ export function drawExportCanvas(canvas, input, now = new Date()) {
   write(state.decision, 244, title, 54);
   if (state.first) write(setsLine(state), under - 8, small, 30, COLORS.graphite);
 
-  const figure = state.first ? bothFigure(state, { width: 660, height: (room * 660) / wide }) : mapFigure(state, { height: 460, side: 184, limit: 18, size: 14 });
-  const scale = Math.min(wide / figure.width, room / figure.height);
-  paintCanvas(ctx, figure, left + (wide - figure.width * scale) / 2, y, scale);
-  y += figure.height * scale + 52;
+  paintCanvas(ctx, figure, left, y, scale);
+  y += room + 52;
   said.forEach((text) => { write(text, y, body, 38); y += tall(text, body, 38) + 14; });
 
   ctx.fillStyle = COLORS.strongHairline;
@@ -758,7 +764,7 @@ function initForkApp() {
       paragraph('one hard decision, three ways it could go, and a map of which one you would miss.'),
       el('figure', {},
         drawing(`an example map. ${readMap(EXAMPLE)[0]}`, (small) => mapFigure(EXAMPLE, small ? { width: 320, height: 264, limit: 12 } : { width: 540, height: 286, side: 150, limit: 18 })),
-        el('figcaption', { class: 'legend' }, `an example: ${EXAMPLE.decision}.`)),
+        el('figcaption', { class: 'legend' }, `an example: ${EXAMPLE.decision}. in ink, there is no way back.`)),
       el('div', { class: 'actions' }, button('draw your own', () => go('decision')), ...bringBack()),
       paragraph('when it is drawn, you can send it to somebody who has to live with the answer too. they mark the same three before they see yours.'),
       paragraph('about three minutes. no account, no ai, and nothing leaves this page unless you send it. close the tab and it is gone.', 'copy small'),
@@ -811,7 +817,7 @@ function initForkApp() {
     const hint = el('p', { class: 'hint', id: 'decision-hint', role: 'status' });
     const input = line({ name: 'decision', rows: '2', maxLength: LIMIT.decision, enterkeyhint: 'go', value: state.decision, 'aria-labelledby': 'screen-title' }, hint, (decision) => note({ decision }));
     els.body.append(
-      paragraph('for example: leave the job, move to lisbon, or retire the old product.', 'copy small'),
+      paragraph('for example: leaving the job, moving to lisbon, or retiring the old product. it stays on this page unless you send it.', 'copy small'),
       form(() => (state.decision ? go('futures') : ask(hint, input, 'give it a name, even a rough one.')), input, hint, steps('next', 'cover')),
     );
     // the question names the field here, so it need not name the form as well

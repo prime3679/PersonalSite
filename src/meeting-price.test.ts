@@ -88,6 +88,10 @@ describe('what a meeting costs', () => {
       expect(price.booked(roles)).toBeCloseTo(price.booked(typed), 2);
       expect(price.otherWay(roles)).toEqual(typed);
     }
+    // and a round salary is as round as it was, also in a link
+    const back = (pay: number) => price.otherWay(price.otherWay(price.asRoom({ pay }))).pay;
+    for (const pay of [1, 10, 1000, 100_000, 1_000_000, 10_000_000]) expect(back(pay)).toBe(pay);
+    for (let pay = 20_500; pay < 900_000; pay += 500) expect(back(pay)).toBe(pay);
     const mixed = price.asRoom({ by: 'roles', kind: 'startup', counts: [5, 2, 0, 1], minutes: 45 });
     expect(price.otherWay(mixed)).toMatchObject({ by: 'average', people: 8, minutes: 45 });
     expect(price.booked(price.otherWay(mixed))).toBeCloseTo(price.booked(mixed), 1);
@@ -221,7 +225,7 @@ describe('reading what people type and send', () => {
       ['75/hr', 156_000], ['$75 an hour', 156_000], ['75 per hour', 156_000], ['75h', 156_000], ['$600 a day', 156_000], ['3k weekly', 156_000], ['6,000/mo', 72_000], ['6,000 per mo.', 72_000], ['45 dollars an hour', 93_600], ['150k a year', 150_000], ['100k annually', 100_000],
     ] as const) expect(price.readPay(typed), typed).toBe(pay);
     // other money is not dollars, a range is not a number, and nobody is paid that much. none of it is guessed
-    for (const typed of ['', ' ', '$', 'lots', '0', '-5', '1e9', '1.2.3', ',,,', '£65000', '€150,000', '150k-200k', '150k?', '75/minute', '5000 m', '200,000,000']) expect(price.readPay(typed), typed).toBeNull();
+    for (const typed of ['', ' ', '$', 'lots', '0', '-5', '0.5', '0.99', '.5', '0.4 an hour', '$0.50/hr', '1e9', '1.2.3', ',,,', '£65000', '€150,000', '150k-200k', '150k?', '75/minute', '5000 m', '200,000,000']) expect(price.readPay(typed), typed).toBeNull();
   });
 
   it('asks what a small number is, and never takes it for dollars a year', () => {
@@ -246,7 +250,7 @@ describe('reading what people type and send', () => {
       expect(price.readPay(typed), typed).toBeNull();
     }
     for (const [typed, pay] of [['$1,500 a day', 390_000], ['1500 a month', 18_000], ['1500 a year', 1500], ['5k a month', 60_000], ['10000', 10_000], ['10k', 10_000]] as const) expect(price.readPay(typed), typed).toBe(pay);
-    for (const typed of ['0', '120k', '5000 m', '45/hr', '120 a month', '120 a week', '9,000 a year', '10,000', 'lots', '']) expect(price.whichPay(typed), typed).toBeNull();
+    for (const typed of ['0', '0.5', '0.4 an hour', '0.5m', '120k', '5000 m', '45/hr', '120 a month', '120 a week', '9,000 a year', '10,000', 'lots', '']) expect(price.whichPay(typed), typed).toBeNull();
   });
 
   it('reads minutes and people the ways people write them', () => {

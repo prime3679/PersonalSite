@@ -54,7 +54,12 @@ const whole = (value, least, most, otherwise) => {
 // a third of a dollar stays one, or a price changes on the way from one average to roles
 // and back. past the fifteenth digit it is only how a computer writes a third
 const exact = (n, digits = 15) => Number(Number(n).toPrecision(digits));
-const money = (value, most, otherwise) => (exact(value) >= 1 ? Math.min(exact(value), most) : otherwise);
+const money = (value, most, otherwise) => {
+  // and 99,999.9999999998 is how it writes 100,000 when that has been there and back
+  const [fine, round] = [exact(value), exact(value, 12)];
+  const n = Math.abs(fine - round) < round * 1e-14 ? round : fine;
+  return n >= 1 ? Math.min(n, most) : otherwise;
+};
 
 /* ── what people type. null when it cannot be read, and never a guess ───── */
 
@@ -109,11 +114,11 @@ export function whichPay(text) {
 }
 
 /** "$150,000", "150k", "1.2m", "150.000", "75/hr" and "6,000 a month" are all pay, in dollars
-    a year. more than there is room for is not made into less */
+    a year. less than a dollar is not, and more than there is room for is not made into less */
 export function readPay(text) {
   const { amount, per = 'y' } = payIn(text);
   const n = Math.round(amount * IN_A_YEAR[per]);
-  return !whichPay(text) && n >= 1 && n <= MOST.pay ? n : null;
+  return !whichPay(text) && amount >= 1 && n <= MOST.pay ? n : null;
 }
 
 /* ── a room: who is in it, what they cost, and for how long ─────────────── */

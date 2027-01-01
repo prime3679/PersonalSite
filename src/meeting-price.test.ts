@@ -26,14 +26,9 @@ describe('the essay and the tool agree', () => {
     expect(price.rate(price.inTheRoom(meeting, 10, nine + 5 * MIN))).toBe('$16.03 a minute, $962 an hour');
   });
 
-  it('comes to more in a year than the junior engineer it is compared with', () => {
+  it('comes to a junior engineer’s salary when it is weekly', () => {
     expect(essay).toContain('Run that meeting weekly for a year and you\'ve spent more than a junior engineer\'s entire salary on it.');
-    const week = price.WORTH.find(([, text]) => text.includes('junior engineer for a week'))![0];
-    const month = price.WORTH.find(([, text]) => text.includes('junior engineer for a month'))![0];
-    // the same engineer, whichever way it is counted
-    expect(month / (week * 52 / 12)).toBeGreaterThan(0.95);
-    expect(month / (week * 52 / 12)).toBeLessThan(1.05);
-    expect(price.aYear(room)).toBeGreaterThan(99_000);
+    expect(price.dollars(price.aYear(room))).toBe('$100,000');
   });
 });
 
@@ -76,6 +71,32 @@ describe('what a meeting costs', () => {
     const typed = price.asRoom({ ...roles, pays: [200_000] });
     expect(price.perHour(typed)).toBeCloseTo((4 * 200_000 + 420_000 + 600_000) / 2080, 6);
   });
+
+  it('costs the same whichever way it is priced', () => {
+    for (const pay of [60_000, 150_000, 163_250, 1_200_000]) {
+      const typed = price.asRoom({ ...room, pay });
+      const roles = price.otherWay(typed);
+      expect(roles).toMatchObject({ by: 'roles', counts: [8, 0, 0, 0, 0], minutes: 30, every: 'weekly' });
+      expect(price.booked(roles)).toBeCloseTo(price.booked(typed), 2);
+      expect(price.otherWay(roles)).toEqual(typed);
+    }
+    const mixed = price.asRoom({ by: 'roles', kind: 'startup', counts: [5, 2, 0, 1], minutes: 45 });
+    expect(price.otherWay(mixed)).toMatchObject({ by: 'average', people: 8, minutes: 45 });
+    expect(price.booked(price.otherWay(mixed))).toBeCloseTo(price.booked(mixed), 1);
+    // an empty room has no average
+    expect(price.otherWay(price.asRoom({ by: 'roles' }))).toEqual(price.asRoom());
+  });
+
+  it('shows a sum that comes to the price', () => {
+    const roles = price.asRoom({ by: 'roles', kind: 'enterprise', counts: [3, 1], minutes: 45 });
+    expect(price.sum(room)).toBe('8 people × 30 minutes × $96.15 an hour');
+    expect(price.sum(roles)).toBe('4 people × 45 minutes × $62.50 an hour on average');
+    for (const r of [room, roles]) {
+      const [people, minutes, hour] = price.sum(r).match(/[\d.]+/g)!.map(Number) as [number, number, number];
+      expect(price.dollars((people * minutes * hour) / 60)).toBe(price.dollars(price.booked(r)));
+    }
+    expect(price.sum(price.asRoom({ by: 'roles' }))).toBe('nobody in the room yet');
+  });
 });
 
 describe('the receipt', () => {
@@ -105,6 +126,17 @@ describe('the receipt', () => {
     expect(slip.rows).toEqual([['8 people, 25:00', '$320.51']]);
     expect(slip.notes).toContain('5:00 early, $64.11 given back');
     expect(slip.over).toBe(0);
+  });
+
+  it('gives a yearly figure only to somebody who said how often', () => {
+    expect(price.asRoom().every).toBe('once');
+    expect(price.receipt({ ...price.begin(price.asRoom(), nine), to: nine + 30 * MIN }).notes).toEqual(['4 h of work, between you']);
+  });
+
+  it('says when an hour is the average of several pays', () => {
+    const roles = price.asRoom({ by: 'roles', kind: 'enterprise', counts: [3, 1], minutes: 30 });
+    expect(price.receipt({ ...price.begin(roles, nine), to: nine + 30 * MIN }).each).toBe('$62.50 an hour each, on average');
+    expect(ending(30 * MIN).each).toBe('$96.15 an hour each');
   });
 
   it('says neither when it ended on time', () => {
@@ -137,7 +169,7 @@ describe('the receipt', () => {
   it('copies exactly what it shows', () => {
     const slip = ending(31 * MIN + 40_000);
     const text = price.receiptText(slip, 'adrianlumley.co/lab/meeting-cost/');
-    for (const part of [slip.when, slip.each, slip.total, slip.worth, ...slip.notes, ...slip.rows.flat()]) expect(text).toContain(part);
+    for (const part of [slip.when, slip.each, slip.total, ...slip.notes, ...slip.rows.flat()]) expect(text).toContain(part);
   });
 });
 
@@ -161,10 +193,10 @@ describe('reading what people type and send', () => {
     expect(price.readLink('#roles=__proto__&count=9999.a')).toMatchObject({ kind: 'bigtech', counts: [999, 0, 0, 0, 0] });
   });
 
-  it('writes a line for the invite, with the math one click away', () => {
+  it('writes a line for the invite, with the sum in it', () => {
     const room = price.asRoom({ people: 8, pay: 150_000, minutes: 30, every: 'weekly' });
     expect(price.inviteLine(room, 'https://example.test/#x')).toBe(
-      'price of this meeting: about $385, for 8 people and 30 minutes. weekly, that’s $20,000 a year.\nthe math: https://example.test/#x',
+      'price of this meeting: about $385 (8 people × 30 minutes × $96.15 an hour). weekly, that’s $20,000 a year.\nchange the numbers: https://example.test/#x',
     );
     expect(price.inviteLine({ ...room, every: 'once' }, 'x')).not.toContain('a year');
   });

@@ -108,18 +108,19 @@ function fill() {
   } else {
     put($('people'), room.people);
     put($('pay'), price.dollars(room.pay));
-    $('loaded').textContent = `${price.dollars(room.pay * price.LOAD)} with taxes and benefits`;
+    $('loaded').textContent = `${price.dollars(room.pay * price.LOAD)} with taxes and benefits, ${price.cents(price.each(room))} an hour`;
   }
   put($('minutes'), room.minutes);
   put($('every'), room.every);
 
-  const n = price.headcount(room);
   const tag = price.dollars(price.booked(room));
   $('price').textContent = tag;
   $('tag').style.setProperty('--chars', tag.length);
-  $('what').textContent = `${price.people(n)}, ${price.minutes(room.minutes)}`;
+  // a sum goes on to the next line at a times sign, and nowhere else
+  $('what').textContent = price.sum(room).replace(/ (?!×|on )/g, '\u00a0');
   const { label, times } = price.EVERY[room.every];
-  $('year').textContent = times > 1 ? `${label}, ${price.dollars(price.aYear(room))} a year` : label;
+  const year = (every) => `${price.dollars(price.aYear({ ...room, every }))} a year`;
+  $('year').textContent = times > 1 ? `${label}, ${year(room.every)}` : `if weekly, ${year('weekly')}`;
   keep();
 }
 function change(part) {
@@ -154,16 +155,14 @@ $('room').addEventListener('input', ({ target }) => {
 $('room').addEventListener('focusout', () => requestAnimationFrame(fill));
 $('room').addEventListener('focusin', ({ target }) => { if (target.matches('input')) target.select(); });
 
-const other = {};
+// straight back again is exactly what was there, role by role
+let turned = null;
+const same = (a, b) => ['by', 'people', 'pay', 'kind', 'counts', 'pays'].every((key) => String(a[key]) === String(b[key]));
 $('by').addEventListener('click', () => {
-  other[room.by] = room;
   const { minutes, every } = room;
-  const n = price.headcount(room);
-  // the people already in the room stay in it
-  room = room.by === 'average'
-    ? price.asRoom({ counts: [n], ...other.roles, by: 'roles', minutes, every })
-    : price.asRoom({ ...other.average, by: 'average', people: n || 1, minutes, every });
-  if (room.by === 'roles' && price.headcount(room) !== n) room = price.asRoom({ ...room, counts: [n] });
+  const next = turned && same(turned.to, room) ? price.asRoom({ ...turned.from, minutes, every }) : price.otherWay(room);
+  turned = { from: room, to: next };
+  room = next;
   fill();
 });
 const somebody = () => {
@@ -198,8 +197,6 @@ function tick() {
   $('during').style.setProperty('--done', Math.min(1, ms / length));
   $('during').classList.toggle('is-over', over >= 0);
   $('time').textContent = time;
-  const worth = price.worth(cost);
-  if ($('worth').textContent !== worth) $('worth').textContent = worth;
   document.title = `${amount} | meeting price tag`;
   if (small) { small.amount.textContent = amount; small.time.textContent = time; small.amount.style.color = over >= 0 ? '#ff7a45' : ''; }
   // out loud every five minutes, and when the time is up
@@ -217,7 +214,6 @@ function run(focus) {
   clearInterval(ticking);
   spoken = Math.floor(price.spent(meeting, Date.now()).ms / 300_000);
   whoIsIn();
-  $('worth').textContent = '';
   tick();
   show('during', focus && 'running');
   ticking = setInterval(tick, calm.matches ? 1000 : 100);
@@ -279,6 +275,8 @@ if ('documentPictureInPicture' in window) {
 }
 
 // ── after: the receipt ──────────────────────────────────────────────────────
+// twenty teeth, from the right edge to the left one
+$('slip').style.setProperty('--torn', `polygon(0 0, 100% 0, ${Array.from({ length: 41 }, (_, i) => `${100 - i * 2.5}% calc(100% - ${i % 2 ? 0 : 9}px)`).join()})`);
 function receipt(focus, fresh) {
   const slip = price.receipt(meeting);
   const p = (text) => Object.assign(document.createElement('p'), { textContent: text });
@@ -291,14 +289,13 @@ function receipt(focus, fresh) {
   }));
   $('total').textContent = slip.total;
   $('notes').replaceChildren(...slip.notes.map(p));
-  $('slip-worth').textContent = slip.worth;
   // ten minutes past the booking is usually somebody who forgot this was running
   $('forgot').hidden = slip.over < 600_000;
   $('forgot').textContent = `forgot to stop it? charge the booked ${price.minutes(meeting.room.minutes)}`;
   $('slip').classList.toggle('fresh', Boolean(fresh));
   show('after', focus && 'adjourned');
 }
-$('copy').addEventListener('click', () => copy(price.receiptText(price.receipt(meeting), HERE.replace('https://', '') + price.roomLink(meeting.room)), 'said-after', 'copied.'));
+$('copy').addEventListener('click', () => copy(price.receiptText(price.receipt(meeting), HERE), 'said-after', 'copied.'));
 $('resume').addEventListener('click', () => { meeting = { ...meeting, to: null }; keep(); run(true); });
 $('forgot').addEventListener('click', () => { meeting = { ...meeting, to: meeting.from + meeting.room.minutes * 60_000 }; keep(); receipt(true); });
 $('again').addEventListener('click', () => { meeting = null; fill(); show('before', 'name'); });
@@ -315,9 +312,8 @@ function draw(slip) {
     null,
     ['total', slip.total, 60, '700', 104],
     ...slip.notes.map((t) => [t, '', 27, '400', 42]),
-    [slip.worth, '', 27, 'italic 400', 42, 30],
   ];
-  const tall = lines.reduce((all, l) => all + (l ? l[4] + (l[5] ?? 0) : 64), 0);
+  const tall = lines.reduce((all, l) => all + (l ? l[4] : 64), 0);
   canvas.width = W;
   canvas.height = M * 2 + P * 2 + tall + 60;
   c.fillRect(0, 0, W, canvas.height);
@@ -332,8 +328,7 @@ function draw(slip) {
   let y = M + P;
   for (const l of lines) {
     if (!l) { c.fillRect(M + P, y + 20, W - 2 * (M + P), 2); y += 64; continue; }
-    const [a, b, size, weight, step, before = 0] = l;
-    y += before;
+    const [a, b, size, weight, step] = l;
     c.font = `${weight} ${size}px ${face}`;
     // long words in a narrow face still have to fit the paper
     const room = W - 2 * (M + P);
@@ -358,7 +353,7 @@ $('picture').addEventListener('click', () => {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    say('said-after', 'saved.');
+    say('said-after', `downloading ${file.name}.`);
   }, 'image/png');
 });
 

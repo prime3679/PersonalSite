@@ -39,25 +39,6 @@ export const ROLES = {
   },
 };
 
-// what the money would have bought. each price is one that somebody can check:
-// claude pro is $20 a month, a macbook air $1,099 (march 2026), and a junior
-// engineer about $100,000 a year, as in the essay
-/** @type {[number, string][]} */
-export const WORTH = [
-  [0, 'the clock is running.'],
-  [100, 'that’s a nice team lunch.'],
-  [250, 'that’s a year of Claude Pro.'],
-  [500, 'this should have been an email.'],
-  [1100, 'that’s a MacBook Air.'],
-  [2000, 'that’s a junior engineer for a week.'],
-  [2500, 'this should have been a Slack message.'],
-  [8500, 'that’s a junior engineer for a month.'],
-  [10000, 'this should have been a calendar decline.'],
-  [25000, 'someone could have shipped an entire feature.'],
-  [50000, 'you just burned a quarter’s intern budget.'],
-];
-export const worth = (cost) => WORTH.findLast(([from]) => cost >= from)[1];
-
 const MOST = { people: 999, pay: 99_999_999, minutes: 1440 };
 const whole = (value, least, most, otherwise) => {
   const n = Math.round(Number(value));
@@ -72,7 +53,8 @@ export function readPay(text) {
   return whole(Number(found[1].replaceAll(',', '')) * times, 1, MOST.pay, null);
 }
 
-export const STARTING_ROOM = Object.freeze({ by: 'average', people: 8, pay: 150000, minutes: 30, every: 'weekly' });
+// just once: a yearly figure on a receipt is one that somebody asked for
+export const STARTING_ROOM = Object.freeze({ by: 'average', people: 8, pay: 150000, minutes: 30, every: 'once' });
 
 /** any object at all, made into a room that can be priced */
 export function asRoom(from = {}) {
@@ -95,8 +77,20 @@ export const headcount = (room) => (room.by === 'roles' ? room.counts.reduce((a,
 export const perHour = (room) =>
   (room.by === 'roles' ? room.counts.reduce((sum, n, i) => sum + n * room.pays[i], 0) : room.people * room.pay * LOAD) / HOURS_A_YEAR;
 
+/** and for one of them, or for the average of them */
+export const each = (room) => perHour(room) / headcount(room);
+
 export const booked = (room) => (perHour(room) * room.minutes) / 60;
-export const aYear = (room, each = booked(room)) => each * EVERY[room.every].times;
+export const aYear = (room, once = booked(room)) => once * EVERY[room.every].times;
+
+/** the same people priced the other way, at the same price: by role they all start
+    in the first row at what was typed, and one average is the average of the roles */
+export function otherWay(room) {
+  const [{ minutes, every }, n] = [room, headcount(room)];
+  return room.by === 'average'
+    ? asRoom({ by: 'roles', minutes, every, counts: [n], pays: [room.pay * LOAD] })
+    : asRoom({ by: 'average', minutes, every, ...(n && { people: n, pay: (each(room) * HOURS_A_YEAR) / LOAD }) });
+}
 
 /* ── a meeting: who was in it from when, by the clock on the wall ─────────
    { room, from, to, people: [[since, how many], …] }. times are ms. it runs on
@@ -121,12 +115,12 @@ export function spent(meeting, now) {
     const next = meeting.people[i + 1]?.[0] ?? Infinity;
     hours += (n * Math.max(0, Math.min(until, next) - since)) / 3_600_000;
   });
-  return { hours, cost: hours * (perHour(meeting.room) / headcount(meeting.room)), ms: until - meeting.from };
+  return { hours, cost: hours * each(meeting.room), ms: until - meeting.from };
 }
 
 /** what it is costing, with whoever is in the room now */
 export function rate(meeting) {
-  const hour = (perHour(meeting.room) / headcount(meeting.room)) * meeting.people.at(-1)[1];
+  const hour = each(meeting.room) * meeting.people.at(-1)[1];
   return `${cents(hour / 60)} a minute, ${dollars(hour)} an hour`;
 }
 
@@ -147,10 +141,17 @@ function work(hours) {
   return [h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ');
 }
 
-/** the line nobody puts on the calendar invite */
+const average = (room) => (room.by === 'roles' ? ' on average' : '');
+
+/** the whole sum, in words */
+export const sum = (room) => (headcount(room)
+  ? `${people(headcount(room))} × ${minutes(room.minutes)} × ${cents(each(room))} an hour${average(room)}`
+  : 'nobody in the room yet');
+
+/** the line nobody puts on the calendar invite. the sum is in it, so nobody has to open a link to check it */
 export function inviteLine(room, url) {
   const year = EVERY[room.every].times > 1 ? ` ${EVERY[room.every].label}, that’s ${dollars(aYear(room))} a year.` : '';
-  return `price of this meeting: about ${dollars(booked(room))}, for ${people(headcount(room))} and ${minutes(room.minutes)}.${year}\nthe math: ${url}`;
+  return `price of this meeting: about ${dollars(booked(room))} (${sum(room)}).${year}\nchange the numbers: ${url}`;
 }
 
 /** the receipt. every row is money that was spent, and the rows add up to the
@@ -177,7 +178,7 @@ export function receipt(meeting) {
   const [[start, half], [stop, ending]] = [from, to].map((t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase().split(/\s/));
   return {
     when: `${day}, ${start}${half === ending ? '' : ` ${half}`} to ${stop} ${ending}`,
-    each: `${cents(perHour(room) / headcount(room))} an hour each`,
+    each: `${cents(each(room))} an hour each${average(room) && `,${average(room)}`}`,
     rows,
     total: cents(total),
     notes: [
@@ -185,7 +186,6 @@ export function receipt(meeting) {
       at(to) < at(end) && saved > 0 && `${clock(at(end) - at(to))} early, ${cents(saved)} given back`,
       times > 1 && `${label}, that’s ${dollars(aYear(room, total))} a year`,
     ].filter(Boolean),
-    worth: worth(total),
     over: Math.max(0, to - end),
   };
 }
@@ -193,7 +193,7 @@ export function receipt(meeting) {
 export function receiptText(slip, url) {
   const wide = Math.max(...slip.rows.map(([a, b]) => a.length + b.length)) + 4;
   const line = ([a, b]) => `${a} ${'.'.repeat(Math.max(2, wide - a.length - b.length - 2))} ${b}`;
-  return ['meeting price tag', slip.when, slip.each, '', ...slip.rows.map(line), line(['total', slip.total]), '', ...slip.notes, slip.worth, '', url].join('\n');
+  return ['meeting price tag', slip.when, slip.each, '', ...slip.rows.map(line), line(['total', slip.total]), '', ...slip.notes, '', url].join('\n');
 }
 
 /* ── a link that opens the same room ────────────────────────────────────── */

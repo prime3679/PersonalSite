@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-ignore public browser module has no TypeScript declarations.
-import { mapGeometry, normalizeState, readMap } from '../public/lab/fork/fork-logic.js';
+import { dayWords, labelLines, mapGeometry, mapLink, normalizeState, readBoth, readLink, readMap } from '../public/lab/fork/fork-logic.js';
 
 function state(overrides = {}) {
   return normalizeState({
@@ -179,5 +179,100 @@ describe('fork reading engine', () => {
     expect(readMap(input)).toEqual(readMap(input));
     expect(firstGeometry.entries.map((entry) => entry.path)).toEqual(secondGeometry.entries.map((entry) => entry.path));
     expect(firstGeometry.crossing).not.toBeNull();
+  });
+});
+
+type Mark = [pull: number, sting: number, reversibility: string];
+const marks = (...set: Mark[]) => set.map(([pull, sting, reversibility]) => ({ pull, sting, reversibility, pullSet: true, stingSet: true }));
+const both = (first: Mark[], second: Mark[]) => readBoth(state({ first: { marks: marks(...first), on: '2027-01-01' }, marks: marks(...second) }));
+
+describe('two sets of marks', () => {
+  it('says so when they agree', () => {
+    expect(both([[20, 20, 'ink'], [60, 45, 'ink'], [40, 90, 'pencil']], [[25, 24, 'ink'], [55, 50, 'ink'], [44, 84, 'pencil']])).toEqual([
+      'the two sets of marks agree. whatever is missing here, it is not a second opinion.',
+    ]);
+  });
+
+  it('puts the one thing that can be found out first', () => {
+    expect(both([[20, 20, 'ink'], [60, 45, 'ink'], [40, 40, 'pencil']], [[20, 20, 'pencil'], [60, 45, 'ink'], [40, 40, 'ink']])).toEqual([
+      'stay put and start over are in ink in one set and in pencil in the other. whether you could walk it back is a fact, not a feeling. find out first.',
+    ]);
+  });
+
+  it('names what each would miss, and the widest gap', () => {
+    expect(both([[20, 90, 'ink'], [60, 45, 'ink'], [40, 40, 'pencil']], [[20, 10, 'ink'], [60, 75, 'ink'], [40, 40, 'pencil']])).toEqual([
+      'the first set would miss stay put most. the second would miss take the offer. start the talk there.',
+      'the widest gap is over stay put. in the first set it stings like a scar at ten years. in the second it barely stings at ten years.',
+    ]);
+    expect(both([[20, 90, 'ink'], [60, 45, 'ink'], [40, 40, 'pencil']], [[20, 80, 'ink'], [60, 45, 'ink'], [50, 40, 'pencil']])).toEqual([
+      'both sets would miss stay put most.',
+    ]);
+  });
+
+  it('does not make a small difference into a large one', () => {
+    expect(both([[20, 50, 'ink'], [60, 45, 'ink'], [40, 40, 'pencil']], [[34, 50, 'ink'], [60, 45, 'ink'], [40, 44, 'pencil']])).toEqual([
+      'the two sets are close, and no one future splits them.',
+    ]);
+  });
+});
+
+describe('a link that holds a fork', () => {
+  const made = state({ decision: 'rent & stay, or buy? 50/50 #2', futures: ['rent, stay', 'buy + move', 'wait = drift'], on: '2027-01-01' });
+
+  it('comes back as it was sent, to be marked again before it is seen', () => {
+    const read = readLink(mapLink(made));
+    expect(read).toMatchObject({ step: 'cover', decision: made.decision, futures: made.futures, first: { on: '2027-01-01', marks: made.marks } });
+    expect(read.marks.some((mark: { pullSet: boolean; stingSet: boolean; reversibility: string }) => mark.pullSet || mark.stingSet || mark.reversibility)).toBe(false);
+  });
+
+  it('with two sets opens on both', () => {
+    const two = { ...made, first: { marks: marks([1, 2, 'ink'], [3, 4, 'pencil'], [5, 6, 'ink']), on: '2026-12-01' } };
+    expect(readLink(mapLink(two))).toMatchObject({ step: 'map', here: false, on: '2027-01-01', marks: made.marks, first: two.first });
+  });
+
+  it('is refused when anything is missing, and bounded when anything is too much', () => {
+    const link = mapLink(made);
+    for (const broken of ['', '#', '#map', link.replace('decide=', 'd='), link.replace('way=', 'w='), link.replace('ink', 'chalk'), link.replace('-', ''), link.replace(/marks=[^&]+/, 'marks=')]) expect(readLink(broken), broken).toBeNull();
+    const long = readLink(`#decide=${'a'.repeat(500)}&way=${'b'.repeat(90)}&way=c&way=d&marks=999.0.ink-5.5.ink-5.5.ink&on=tomorrow`);
+    expect(long.decision).toHaveLength(80);
+    expect(long.futures[0]).toHaveLength(18);
+    expect(long.first.marks[0].pull).toBe(100);
+    expect(dayWords(long.first.on)).toBe('another day');
+  });
+
+  it('says the day, and the year only when it is another one', () => {
+    const now = new Date(2027, 0, 5);
+    expect(dayWords('2027-01-01', now).replaceAll('\u00a0', ' ')).toBe('january 1');
+    expect(dayWords('2026-12-31', now).replaceAll('\u00a0', ' ')).toBe('december 31, 2026');
+  });
+});
+
+describe('the drawing', () => {
+  it('is one line that becomes three', () => {
+    for (const width of [320, 760]) {
+      const { trunk, entries } = mapGeometry(state(), width, 400);
+      const end = trunk.split(' ').slice(-2).join(' ');
+      for (const { path } of entries as { path: string }[]) expect(path.startsWith(`M ${end} C`)).toBe(true);
+    }
+  });
+
+  it('puts the cross only where the strongest pull passes the one that would be missed most', () => {
+    const crossing = (...set: Mark[]) => mapGeometry(state({ marks: marks(...set) })).crossing;
+    expect(crossing([90, 10, 'ink'], [10, 90, 'pencil'], [50, 50, 'pencil']).between).toEqual([0, 1]);
+    expect(crossing([90, 95, 'ink'], [10, 20, 'pencil'], [50, 50, 'pencil'])).toBeNull();
+    // too close to call is not a winner
+    expect(crossing([90, 10, 'ink'], [84, 90, 'pencil'], [50, 50, 'pencil'])).toBeNull();
+    // the lines do cross there
+    const { leftX, rightX, entries, crossing: at } = mapGeometry(state({ marks: marks([70, 30, 'ink'], [20, 95, 'pencil'], [50, 50, 'pencil']) }));
+    expect(at.x).toBeGreaterThan(leftX);
+    expect(at.x).toBeLessThan(rightX);
+    expect(at.y).toBeGreaterThan(Math.min(entries[0].leftY, entries[1].rightY));
+    expect(at.y).toBeLessThan(Math.max(entries[1].leftY, entries[0].rightY));
+  });
+
+  it('breaks a long name between words, and a long word where it must', () => {
+    expect(labelLines('Move to Barcelona', 12)).toEqual(['Move to', 'Barcelona']);
+    expect(labelLines('stay put', 12)).toEqual(['stay put']);
+    expect(labelLines('Counterproductive', 12)).toEqual(['Counterprodu', 'ctive']);
   });
 });

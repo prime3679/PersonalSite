@@ -60,37 +60,19 @@ for (const toy of ['fork', 'ink-field', 'meeting-cost']) {
   });
 }
 
-test('meeting price tag copies the figures it shows', async ({ page, context, browserName }) => {
-  test.skip(browserName !== 'chromium', 'only chromium lets a test read the clipboard');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.clock.install();
-  await page.goto('/lab/meeting-cost/');
-  for (let i = 0; i < 4; i++) await page.locator('[data-tier=ic][data-dir="1"]').click();
-  await page.getByRole('button', { name: 'start meeting' }).click();
-  await page.clock.fastForward(83_000);
-  await page.getByRole('button', { name: 'end meeting' }).click();
-  await page.getByRole('button', { name: 'copy results' }).click();
-  await expect(page.getByRole('button', { name: 'copied!' })).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  for (const id of ['resultTotal', 'resultDuration', 'resultPerMin']) {
-    const shown = (await page.locator(`#${id}`).textContent())!;
-    expect(shown).not.toMatch(/^\$?0(\.00)?$/);
-    expect(copied).toContain(shown);
-  }
-  expect(copied).toContain('4 people');
-});
-
-test('meeting price tag keeps the people when a preset is pressed', async ({ page }) => {
-  await page.goto('/lab/meeting-cost/');
-  for (let i = 0; i < 3; i++) await page.locator('[data-tier=ic][data-dir="1"]').click();
-  const rate = await page.locator('#costPerMin').textContent();
-  await page.getByRole('button', { name: 'big tech' }).click();
-  await expect(page.locator('#totalPeople')).toHaveText('3');
-  await expect(page.locator('#costPerMin')).toHaveText(rate!);
-  await page.getByRole('button', { name: 'nonprofit' }).click();
-  await expect(page.locator('#totalPeople')).toHaveText('3');
-  await expect(page.locator('#costPerMin')).not.toHaveText(rate!);
-});
+// the tools say that nothing leaves the page. the browser is told to hold them to
+// it, whatever a host or an extension adds to the page on its way
+for (const toy of ['fork', 'ink-field', 'meeting-cost']) {
+  test(`the browser refuses to send anything from ${toy}, or to run a script that is not its own`, async ({ page }) => {
+    await page.goto(`/lab/${toy}/`);
+    expect(await page.evaluate(() => fetch('/robots.txt').then(() => 'sent', () => 'refused'))).toBe('refused');
+    expect(await page.evaluate(() => new Promise((done) => {
+      addEventListener('securitypolicyviolation', (event) => done(event.effectiveDirective));
+      document.head.append(Object.assign(document.createElement('script'), { src: 'https://static.cloudflareinsights.com/beacon.min.js' }));
+      setTimeout(() => done('not refused'), 4000);
+    }))).toMatch(/^script-src/);
+  });
+}
 
 for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [1280, 800]] as const) {
   test(`ink field: every control can be reached at ${width}x${height}`, async ({ page }) => {

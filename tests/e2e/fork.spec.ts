@@ -9,30 +9,40 @@ async function setRange(locator: ReturnType<Page['locator']>, value: number) {
   }, value);
 }
 
-async function completeFork(page: Page, names = ['stay put', 'take offer', 'start over']) {
+const ink = 'ink. it writes over the rest.';
+const pencil = 'pencil. i could walk it back.';
+type Mark = [pull: number, sting: number, reversibility: string];
+
+const decision = (page: Page) => page.getByRole('textbox', { name: 'what are you deciding?' });
+
+async function nameFork(page: Page, names = ['stay put', 'take offer', 'start over']) {
   await page.goto('/lab/fork/');
   await page.getByRole('button', { name: 'draw the fork' }).click();
-  await page.getByPlaceholder('leave the job, stay in the city, say it out loud').fill('choose the next chapter');
+  await decision(page).fill('choose the next chapter');
   await page.getByRole('button', { name: 'next' }).click();
-
-  await page.getByPlaceholder('stay put').fill(names[0]!);
-  await page.getByPlaceholder('take the offer').fill(names[1]!);
-  await page.getByPlaceholder('start over').fill(names[2]!);
+  for (const [index, way] of ['first way', 'second way', 'third way'].entries()) await page.getByRole('textbox', { name: way }).fill(names[index]!);
   await page.getByRole('button', { name: 'next' }).click();
+}
 
-  const marks = [
-    { pull: 92, sting: 12, reversibility: 'ink. it writes over the rest.' },
-    { pull: 24, sting: 94, reversibility: 'pencil. i could walk it back.' },
-    { pull: 58, sting: 52, reversibility: 'pencil. i could walk it back.' },
-  ];
-
-  for (const [index, mark] of marks.entries()) {
-    await setRange(page.locator('input[type="range"]').nth(0), mark.pull);
-    await setRange(page.locator('input[type="range"]').nth(1), mark.sting);
-    await page.getByLabel(mark.reversibility).check();
+async function markFork(page: Page, marks: Mark[]) {
+  for (const [index, [pull, sting, reversibility]] of marks.entries()) {
+    await setRange(page.getByRole('slider', { name: /how hard does it pull/ }), pull);
+    await setRange(page.getByRole('slider', { name: /how much does losing this one sting/ }), sting);
+    await page.getByLabel(reversibility).check();
     await page.getByRole('button', { name: index === 2 ? 'draw the map' : 'next' }).click();
   }
 }
+
+async function completeFork(page: Page, names?: string[]) {
+  await nameFork(page, names);
+  await markFork(page, [[92, 12, ink], [24, 94, pencil], [58, 52, pencil]]);
+}
+
+// every browser lets a page copy; only chromium lets a test read what it copied
+const catchCopies = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { Object.assign(window, { copied: text }); } } });
+});
+const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied: string }).copied);
 
 test('fork completes the full flow and draws the required map', async ({ page }) => {
   await completeFork(page);
@@ -134,6 +144,93 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
+// names that end together, at the top, at the bottom, and at both
+for (const width of [320, 1280]) {
+  test(`no name on the map runs into another, or into the words on the axis, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const marks of ['50.2.ink-50.2.pencil-49.1.ink', '50.100.ink-50.99.pencil-49.100.ink', '98.0.ink-2.100.pencil-50.50.ink']) {
+      await page.goto('/lab/fork/');
+      await page.evaluate((text) => sessionStorage.setItem('fork.v1', JSON.stringify({
+        step: 'map', decision: 'where to live', futures: ['Move to Barcelona', 'Counterproductive', 'Move to Brooklyn'],
+        marks: text.split('-').map((mark) => { const [pull, sting, reversibility] = mark.split('.'); return { pull, sting, reversibility }; }),
+      })), marks);
+      await page.reload();
+      await expect(page.locator('.fork-map')).toBeVisible();
+      expect(await page.evaluate(() => {
+        const words = [...document.querySelectorAll('.fork-map text')].map((n) => ({ text: n.textContent, box: n.getBoundingClientRect() }));
+        const touching = ({ box: a }: (typeof words)[0], { box: b }: (typeof words)[0]) => Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+        return words.flatMap((a, i) => [
+          ...words.slice(i + 1).filter((b) => touching(a, b)).map((b) => `${a.text} runs into ${b.text}`),
+          ...(a.box.right > innerWidth ? [`${a.text} runs off the screen`] : []),
+        ]);
+      }), marks).toEqual([]);
+    }
+  });
+}
+
+test('a fork can be sent, and is marked again before the first marks are seen', async ({ page, context }) => {
+  await catchCopies(page);
+  await completeFork(page);
+  await page.getByRole('button', { name: 'copy the link' }).click();
+  await expect(page.locator('.send [role="status"]')).toHaveText('copied.');
+  const link = new URL(await copied(page));
+  expect(link.origin + link.pathname).toBe('https://adrianlumley.co/lab/fork/');
+  // the words travel after the #, which no browser sends to a server
+  expect(link.search).toBe('');
+
+  const other = await context.newPage();
+  const asked: string[] = [];
+  other.on('request', (request) => asked.push(request.url()));
+  await catchCopies(other);
+  await other.goto(`/lab/fork/${link.hash}`);
+  await expect(other.getByRole('heading', { name: 'choose the next chapter' })).toBeVisible();
+  await expect(other.locator('main')).toContainText('it could go three ways: stay put, take offer, or start over.');
+  await expect(other.locator('.fork-map')).toHaveCount(0);
+  await expect(other.locator('main')).not.toContainText(/pulls|stings|pencil/);
+  expect(new URL(other.url()).hash).toBe('');
+  await other.reload();
+  await other.getByRole('button', { name: 'mark the three' }).click();
+  await expect(other.getByRole('slider').first()).toHaveAttribute('data-set', 'false');
+  await markFork(other, [[90, 20, pencil], [30, 40, pencil], [60, 90, pencil]]);
+
+  await expect(other.locator('.map-branch')).toHaveCount(6);
+  await expect(other.locator('.legend')).toHaveText(/^first marks, .+\. second marks, .+\.$/);
+  await expect(other.locator('.observation')).toHaveText([
+    'stay put is in ink in one set and in pencil in the other. whether you could walk it back is a fact, not a feeling. find out first.',
+    'the first set would miss take offer most. the second would miss start over. start the talk there.',
+    'the widest gap is over take offer. in the first set it stings like a scar at ten years. in the second it stings lightly at ten years.',
+  ]);
+  const [picture] = await Promise.all([other.waitForEvent('download'), other.getByRole('button', { name: 'save the map' }).click()]);
+  expect(picture.suggestedFilename()).toBe('fork-map.png');
+  await other.getByRole('button', { name: 'copy the link' }).click();
+  await expect(other.locator('.send [role="status"]')).toHaveText('copied.');
+
+  // and back: the first person sees both at once, with nothing left to mark
+  const both = new URL(await copied(other));
+  await page.goto('about:blank');
+  await page.goto(`/lab/fork/${both.hash}`);
+  await expect(page.locator('.map-branch')).toHaveCount(6);
+  await expect(page.locator('.sr-only li').first()).toHaveText('stay put. first marks: pulls hard today, barely stings at ten years, ink. second marks: pulls hard today, barely stings at ten years, pencil.');
+  await page.getByRole('button', { name: 'draw a fork of your own' }).click();
+  await expect(page.getByRole('button', { name: 'draw the fork' })).toBeVisible();
+  for (const url of asked.filter((url) => url.startsWith('http'))) expect(url).not.toMatch(/chapter|offer/);
+});
+
+test('where an app will not let a page copy, the link is there to copy by hand', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('no')) } }));
+  await completeFork(page);
+  await page.getByRole('button', { name: 'copy the link' }).click();
+  const field = page.getByRole('textbox', { name: 'the link' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(/^https:\/\/adrianlumley\.co\/lab\/fork\/#decide=choose\+the\+next\+chapter&/);
+});
+
+test('a link with something missing opens an ordinary fork', async ({ page }) => {
+  await page.goto('/lab/fork/#decide=move&way=a&way=b&marks=1.2.ink');
+  await expect(page.getByRole('button', { name: 'draw the fork' })).toBeVisible();
+});
+
 test('fork moves focus to the map heading and exposes rich map summary text', async ({ page }) => {
   await completeFork(page);
 
@@ -147,26 +244,42 @@ test('fork associates validation hints with the fields that need them', async ({
   await page.getByRole('button', { name: 'draw the fork' }).click();
   await page.getByRole('button', { name: 'next' }).click();
 
-  const decision = page.getByPlaceholder('leave the job, stay in the city, say it out loud');
-  await expect(decision).toHaveAttribute('aria-describedby', 'decision-hint');
+  await expect(decision(page)).toHaveAttribute('aria-describedby', 'decision-hint');
   await expect(page.locator('#decision-hint')).toBeVisible();
 
-  await decision.fill('choose the next chapter');
+  await decision(page).fill('choose the next chapter');
+  await expect(page.locator('#decision-hint')).toBeHidden();
   await page.getByRole('button', { name: 'next' }).click();
+  await page.getByRole('textbox', { name: 'first way' }).fill('stay put');
   await page.getByRole('button', { name: 'next' }).click();
-  await expect(page.getByPlaceholder('stay put')).toHaveAttribute('aria-describedby', 'futures-hint');
   await expect(page.locator('#futures-hint')).toBeVisible();
+  // and it goes to the one that is missing
+  await expect(page.getByRole('textbox', { name: 'second way' })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'second way' })).toHaveAttribute('aria-describedby', 'futures-hint');
+});
+
+test('a slider nobody touched does not count as an answer, and one left in the middle on purpose does', async ({ page }) => {
+  await nameFork(page);
+  const pull = page.getByRole('slider', { name: /how hard does it pull/ });
+  const sting = page.getByRole('slider', { name: /how much does losing this one sting/ });
+  const hint = page.getByText('mark both lines and choose pencil or ink.');
+  await page.getByLabel(pencil).check();
+  await page.getByRole('button', { name: 'next' }).click();
+  await expect(page.getByRole('heading', { name: 'stay put' })).toBeVisible();
+  await expect(pull).toBeFocused();
+  // pressed where it already is
+  await pull.click();
+  await expect(pull).toHaveAttribute('data-set', 'true');
+  await expect(hint).toBeVisible();
+  await sting.focus();
+  await page.keyboard.press('Space');
+  await expect(hint).toBeHidden();
+  await page.getByRole('button', { name: 'next' }).click();
+  await expect(page.getByRole('heading', { name: 'take offer' })).toBeVisible();
 });
 
 test('fork announces slider values as they change and restores marked sliders', async ({ page }) => {
-  await page.goto('/lab/fork/');
-  await page.getByRole('button', { name: 'draw the fork' }).click();
-  await page.getByPlaceholder('leave the job, stay in the city, say it out loud').fill('choose the next chapter');
-  await page.getByRole('button', { name: 'next' }).click();
-  await page.getByPlaceholder('stay put').fill('stay put');
-  await page.getByPlaceholder('take the offer').fill('take offer');
-  await page.getByPlaceholder('start over').fill('start over');
-  await page.getByRole('button', { name: 'next' }).click();
+  await nameFork(page);
 
   const pull = page.locator('input[type="range"]').first();
   await expect(pull).toHaveAttribute('aria-valuetext', 'about 5 of 10, from barely to hard');

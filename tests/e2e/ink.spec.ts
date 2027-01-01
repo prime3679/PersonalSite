@@ -151,6 +151,71 @@ test('a drawing outlives a turned phone and a reload', async ({ page }) => {
   expect(await dry(page)).toEqual(upright);
 });
 
+// the ring that shows where the keyboard has the brush begins at 0, 0. it says where that
+// is on the screen, and how large a unit
+async function lies(page: Page) {
+  const ring = () => page.locator('#tip').evaluate((node) => (node as HTMLElement).style.translate.split(' ').map(parseFloat) as [number, number]);
+  await paper(page).focus();
+  await page.keyboard.press('ArrowRight');
+  const [right] = await ring();
+  await page.keyboard.press('ArrowLeft');
+  const [x, y] = await ring();
+  await paper(page).evaluate((node) => (node as HTMLElement).blur());
+  return { x, y, scale: (right - x) / 32 };
+}
+async function turn(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await expect.poll(() => page.evaluate(() => { const { width, height } = document.getElementById('paper') as HTMLCanvasElement; return width / height; })).toBeCloseTo(width / height, 1);
+  return dry(page);
+}
+
+test('paper that was painted on beside the sheet comes along, and goes again with an undo', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0.5; });
+  await page.setViewportSize({ width: 390, height: 664 });
+  await still(page);
+  await tool(page, 'clear').click();
+  await drag(page, line(120, 300, 260, 330));
+  const upright = await dry(page);
+  const before = await lies(page);
+
+  // on its side there is paper left and right of the sheet
+  await turn(page, 664, 390);
+  const there = await lies(page);
+  await drag(page, line(450, 110, 560, 160));
+  const both = await dry(page);
+  // and on that screen nothing moves when it is opened again
+  await page.reload();
+  expect(await dry(page)).toEqual(both);
+  expect(await lies(page)).toEqual(there);
+
+  await turn(page, 390, 664);
+  const after = await lies(page);
+  const { wide, strokes: [, beside] } = await page.evaluate(() => JSON.parse(sessionStorage.getItem('ink.v1')!).drawing as { wide: number; strokes: [[], [number, ...[number, number, number][]]] });
+  const last = after.x + (beside.at(-1) as number[])[0]! * after.scale;
+  expect(after.x - (wide / 2) * after.scale, 'no paper on the side where nobody painted').toBeCloseTo(0, 0);
+  expect(last, 'the end of the stroke, and the paper around it').toBeLessThan(390 - 30 * after.scale);
+  expect(last).toBeGreaterThan(390 - 120 * after.scale);
+
+  // the print is cut where the sheet is, and not through the stroke
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^save/ }).click()]);
+  const file = (await fs.readFile((await download.path())!)).toString('base64');
+  const plain = await page.context().newPage();
+  const edge = await plain.evaluate(async (file) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${file}`)).blob());
+    const small = Object.assign(document.createElement('canvas'), { width: 100, height: Math.round((100 * image.height) / image.width) }).getContext('2d')!;
+    small.imageSmoothingQuality = 'high';
+    small.drawImage(image, 0, 0, small.canvas.width, small.canvas.height);
+    const { data } = small.getImageData(99, 0, 1, small.canvas.height);
+    return Math.max(...Array.from({ length: small.canvas.height }, (_, i) => 100 - data[i * 4]! / 2.39));
+  }, file);
+  expect(edge, 'the right edge of the print is paper').toBeLessThan(30);
+  await plain.close();
+
+  await tool(page, 'undo').click();
+  expect(await dry(page)).toEqual(upright);
+  expect(await lies(page), 'as large as it was').toEqual(before);
+});
+
 // every browser lets a page copy; only chromium lets a test read what it copied
 test('a copied link paints the same drawing again', async ({ page, browser }) => {
   await page.addInitScript(() => {

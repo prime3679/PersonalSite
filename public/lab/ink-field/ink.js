@@ -105,11 +105,39 @@ export function normalizeDrawing(input = {}) {
     strokes,
   };
 }
-// a stroke can end on paper the sheet did not have: a print and a link take it in
-export function entire(drawing) {
-  let { wide, tall } = drawing;
-  for (const [, ...list] of drawing.strokes) for (const [x, y] of list) [wide, tall] = [Math.max(wide, 2 * Math.abs(x) + 40), Math.max(tall, 2 * Math.abs(y) + 40)];
-  return normalizeDrawing({ ...drawing, wide, tall });
+// there is often more paper on a screen than the sheet, and a turned phone has other
+// paper. whoever paints past the edge brings that paper along, and what is around the
+// brush, on that side and no other. how far it all goes from 0, 0: left, up, right, down
+const AROUND = 90;
+export function extent({ wide, tall, strokes }) {
+  const sheet = [wide / 2, tall / 2, wide / 2, tall / 2];
+  const far = [...sheet];
+  for (const [, ...list] of strokes) {
+    for (const [x, y] of list) {
+      [-x, -y, x, y].forEach((out, i) => {
+        const past = out - sheet[i];
+        if (past > 0) far[i] = Math.max(far[i], out + Math.min(AROUND, 2 * past));
+      });
+    }
+  }
+  return far;
+}
+// where that goes on a screen. the sheet has the room between the words at the top and
+// the tools. what is past its edge can be under them, as it was when it was painted, so
+// that a drawing opened again on the same screen has not moved.
+// `scale` is pixels to a unit, and `middle` is where 0, 0 is
+export function lay(drawing, { across, down, top, high }) {
+  const [left, up, right, below] = extent(drawing);
+  const half = drawing.tall / 2;
+  const foot = top + high;
+  const scale = Math.min(across / (left + right), high / drawing.tall, down / (up + below), (down - top) / (half + below), foot / (up + half));
+  return {
+    scale,
+    middle: [
+      Math.min(across - right * scale, Math.max(left * scale, across / 2)),
+      Math.min(foot - half * scale, down - below * scale, Math.max(top + half * scale, up * scale, top + high / 2)),
+    ],
+  };
 }
 export const places = ({ strokes }) => strokes.reduce((sum, stroke) => sum + stroke.length - 1, 0);
 export function sheetFor(width, height) {

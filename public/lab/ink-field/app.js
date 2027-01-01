@@ -2,7 +2,7 @@
 // where the brush was. the picture is always painted from that, so turning the phone,
 // other water and a large print are all the same thing: paint it again.
 
-import { Hand, Ink, LIMIT, Paper, SETTINGS, TILE, compose, entire, inkLink, newSeed, normalizeDrawing, places, readInkLink, sheetFor } from './ink.js';
+import { Hand, Ink, LIMIT, Paper, SETTINGS, TILE, compose, extent, inkLink, lay, newSeed, normalizeDrawing, places, readInkLink, sheetFor } from './ink.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('paper');
@@ -30,7 +30,7 @@ let past = []; // the sheets before this one
 
 /* ── painting ───────────────────────────────────────────────────────────── */
 
-let view = null; // the size of the window, and how large a unit is on it
+let view = null; // the size of the window, and how the first so many strokes lie in it
 let ink = null; // the paint. it can be behind `now`, and then it catches up
 let draft = null; // a small rough one, for as long as the real one is not there
 let stale = false; // and it is out of date already: the slider has moved on
@@ -55,10 +55,8 @@ function room() {
 function look() {
   const [across, down] = [canvas.clientWidth, canvas.clientHeight];
   const sharp = Math.min(devicePixelRatio || 1, 3, Math.sqrt(MOST / (across * down)));
-  const { top, high } = room();
-  const { wide, tall } = entire(drawing);
-  const scale = sharp * Math.min(across / wide, high / tall);
-  return { across, down, width: Math.round(across * sharp), height: Math.round(down * sharp), scale, unit: sharp / scale, middle: [across / 2, top + high / 2], sharp };
+  const { scale, middle } = lay(drawing, { ...room(), down });
+  return { across, down, width: Math.round(across * sharp), height: Math.round(down * sharp), scale: scale * sharp, unit: 1 / scale, middle, sharp, strokes: drawing.strokes.length };
 }
 const fits = (seen) => seen?.across === canvas.clientWidth && seen.down === canvas.clientHeight;
 const blank = (less = 1) => new Paper(Math.round(view.width * less), Math.round(view.height * less), view.scale * less, view.middle.map((n) => n * view.sharp * less));
@@ -313,11 +311,12 @@ function undo() {
   if (n > laid || (n && !example && !past.length)) {
     laid = Math.min(laid, n - 1);
     hurry = lessMotion.matches;
-    if (ink?.back(n - 1)) show();
-    else {
-      drawing.strokes.length = n - 1;
-      again();
-    }
+    drawing.strokes.length = n - 1;
+    // the paper that stroke brought along goes with it, and the rest is as large as it was
+    const was = view;
+    if (n <= was.strokes) view = look();
+    if (view.scale === was.scale && `${view.middle}` === `${was.middle}` && ink?.back(n - 1)) show();
+    else again();
     keep();
     return true;
   }
@@ -382,8 +381,9 @@ const rest = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promis
 
 // a print is the whole sheet, dry, at its own size: not a picture of the screen
 async function print(source) {
-  const scale = PRINT / Math.max(source.wide, source.tall);
-  const paper = new Paper(Math.round(source.wide * scale), Math.round(source.tall * scale), scale);
+  const [left, up, right, below] = extent(source);
+  const scale = PRINT / Math.max(left + right, up + below);
+  const paper = new Paper(Math.round((left + right) * scale), Math.round((up + below) * scale), scale, [left * scale, up * scale]);
   const sheet = Object.assign(document.createElement('canvas'), { width: paper.width, height: paper.height });
   const onto = sheet.getContext('2d', { alpha: false });
   const wet = new Ink(source, paper);
@@ -416,7 +416,7 @@ $('save').addEventListener('click', async () => {
   lift();
   say('printing…');
   try {
-    const file = await print(entire(drawing));
+    const file = await print(normalizeDrawing(drawing));
     say('');
     // on a phone the share sheet is how a picture gets into the photos
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
@@ -435,7 +435,7 @@ $('save').addEventListener('click', async () => {
 
 $('link').addEventListener('click', async () => {
   lift();
-  const link = location.origin + location.pathname + inkLink(entire(drawing));
+  const link = location.origin + location.pathname + inkLink(drawing);
   try {
     await navigator.clipboard.writeText(link);
     say('copied. the link paints this drawing again, wherever it is opened.');

@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
-import { Hand, Ink, LIMIT, MOST, Paper, SETTINGS, compose, entire, inkLink, normalizeDrawing, places, readInkLink, sheetFor } from '../public/lab/ink-field/ink.js';
+import { Hand, Ink, LIMIT, MOST, Paper, SETTINGS, compose, extent, inkLink, lay, normalizeDrawing, places, readInkLink, sheetFor } from '../public/lab/ink-field/ink.js';
 
 type Drawing = ReturnType<typeof normalizeDrawing>;
 
@@ -302,8 +302,36 @@ describe('a link', () => {
     expect(pools).toBeLessThan(MOST.pools);
   });
 
-  it('takes in what was painted past the edge', () => {
-    const past = normalizeDrawing({ seed: 1, wide: 1000, tall: 1000, strokes: [[0, [700, -40, 3]]] });
-    expect(entire(past)).toMatchObject({ wide: 1440, tall: 1000 });
+  it('takes in what was painted past the edge, on that side and no other', () => {
+    const far = (...strokes: number[][][]) => extent(normalizeDrawing({ seed: 1, wide: 1000, tall: 800, strokes: strokes.map((list) => [0, ...list]) }));
+    expect(far()).toEqual([500, 400, 500, 400]);
+    // as far as the edge it is the sheet
+    expect(far([[500, -400, 3], [-500, 400, 0]])).toEqual([500, 400, 500, 400]);
+    expect(far([[700, -40, 3]])).toEqual([500, 400, 790, 400]);
+    expect(far([[0, 0, 3], [-620, -700, 0]], [[10, 500, 2]])).toEqual([710, 790, 500, 590]);
+    // and a little over it brings a little
+    expect(far([[510, 0, 3]])).toEqual([500, 400, 530, 400]);
+  });
+
+  it('lies on a screen as large as it can, and stays where it is when that screen is painted on', () => {
+    const turned = { across: 664, down: 390, top: 40, high: 250 };
+    const clean = normalizeDrawing({ seed: 1, ...phone });
+    const was = lay(clean, turned);
+    expect(was).toEqual({ scale: 250 / phone.tall, middle: [332, 165] });
+    // beside the sheet, and under the tools
+    const at = (x: number, y: number) => [Math.round((x - was.middle[0]) / was.scale), Math.round((y - was.middle[1]) / was.scale), 3];
+    const painted = normalizeDrawing({ ...clean, strokes: [[0, at(600, 200), at(40, 340)]] });
+    expect(lay(painted, turned)).toEqual(was);
+    // on any other screen all of it is there, and the sheet itself is clear of the words and the tools
+    for (const screen of [{ across: 390, down: 664, top: 44, high: 480 }, { across: 1440, down: 900, top: 50, high: 740 }, { across: 320, down: 200, top: 30, high: 120 }, { ...turned, across: 560 }]) {
+      const { scale, middle: [x, y] } = lay(painted, screen);
+      const [left, up, right, below] = extent(painted) as [number, number, number, number];
+      const over = [left * scale - x, up * scale - y, x + right * scale - screen.across, y + below * scale - screen.down, screen.top - (y - (phone.tall / 2) * scale), y + (phone.tall / 2) * scale - screen.top - screen.high];
+      expect(Math.max(...over), JSON.stringify(screen)).toBeLessThan(1e-9);
+      // and it could not be any larger
+      const larger = scale * 1.001;
+      const room = [screen.across - (left + right) * larger, screen.high - phone.tall * larger, screen.down - (up + below) * larger, screen.down - screen.top - (phone.tall / 2 + below) * larger, screen.top + screen.high - (up + phone.tall / 2) * larger];
+      expect(Math.min(...room), JSON.stringify(screen)).toBeLessThan(0);
+    }
   });
 });

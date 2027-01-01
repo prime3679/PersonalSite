@@ -23,6 +23,14 @@ const dark = (paper: Paper) => {
   paper.develop(out, paper.width, 0, 0, paper.width, paper.height);
   return Float32Array.from(out, (c) => 1 - (c & 255) / 239);
 };
+// in how many places two sheets are not the same. toEqual finds that too, but takes
+// seconds over half a million numbers
+const apart = (one: Float32Array | Uint32Array, other: Float32Array | Uint32Array) => {
+  expect(one.length).toBe(other.length);
+  let places = 0;
+  for (let i = 0; i < one.length; i += 1) if (!Object.is(one[i], other[i])) places += 1;
+  return places;
+};
 const bare = (tones: Float32Array) => tones.reduce((sum, tone) => sum + (tone < 0.08 ? 1 : 0), 0) / tones.length;
 
 // a hand that goes somewhere, and what it wrote down. `watch` sees every tick
@@ -40,8 +48,8 @@ const curve = (ticks: number, across = 700): [number, number][] => Array.from({ 
 describe('the paint', () => {
   it('is the same every time for the same drawing, and other for another sheet', () => {
     const first = dark(paint(compose(4821, desk)).paper);
-    expect(dark(paint(compose(4821, desk)).paper)).toEqual(first);
-    expect(dark(paint(compose(4822, desk)).paper)).not.toEqual(first);
+    expect(apart(dark(paint(compose(4821, desk)).paper), first)).toBe(0);
+    expect(apart(dark(paint(compose(4822, desk)).paper), first)).toBeGreaterThan(1000);
   });
 
   it('painted while the hand moves is what the drawing paints afterwards', () => {
@@ -56,7 +64,7 @@ describe('the paint', () => {
     while (ink.step());
 
     const replay = paint(normalizeDrawing(JSON.parse(JSON.stringify(live))));
-    expect(dark(replay.paper)).toEqual(dark(ink.paper));
+    expect(apart(dark(replay.paper), dark(ink.paper))).toBe(0);
   });
 
   it('dries, and leaves most of the paper alone for good', () => {
@@ -67,7 +75,7 @@ describe('the paint', () => {
       const then = dark(ink.paper);
       expect(bare(then)).toBeGreaterThan(0.6);
       for (let i = 0; i < 7200; i += 1) ink.step();
-      expect(dark(ink.paper)).toEqual(then);
+      expect(apart(dark(ink.paper), then)).toBe(0);
     }
   });
 
@@ -112,15 +120,19 @@ describe('the paint', () => {
       for (let i = 0; i < 25; i += 1) tick();
     }
     while (ink.step());
+    // the page only colours the squares that the paper says are wet
+    const colour = (paper: Paper, screen = new Uint32Array(paper.width * paper.height)) => {
+      for (const [x0, y0, x1, y1] of paper.squares()) paper.develop(screen.subarray(y0 * paper.width + x0), paper.width, x0, y0, x1, y1);
+      return screen;
+    };
+    const screen = colour(ink.paper);
     for (const left of [2, 1, 0]) {
       expect(ink.back(left)).toBe(true);
       while (ink.step());
       expect(live.strokes).toHaveLength(left);
       const fresh = paint(normalizeDrawing(JSON.parse(JSON.stringify(live))), sheet(live, 640));
-      for (const layer of ['ink', 'clay', 'wash'] as const) expect(ink.paper[layer], `${left} left: ${layer}`).toEqual(fresh.paper[layer]);
-      // and every square that is another one now will be coloured again
-      const [is, was] = [dark(ink.paper), dark(fresh.paper)];
-      expect(is).toEqual(was);
+      for (const layer of ['ink', 'clay', 'wash'] as const) expect(apart(ink.paper[layer], fresh.paper[layer]), `${left} left: ${layer}`).toBe(0);
+      expect(apart(colour(ink.paper, screen), colour(fresh.paper)), `${left} left: the screen`).toBe(0);
     }
   });
 
@@ -133,7 +145,7 @@ describe('the paint', () => {
     stroke(curve(30, 300));
     expect(ink.back(1)).toBe(true);
     stroke(curve(50, 600).map(([x, y]) => [x, -y] as [number, number]));
-    expect(dark(ink.paper)).toEqual(dark(paint(normalizeDrawing(JSON.parse(JSON.stringify(live)))).paper));
+    expect(apart(dark(ink.paper), dark(paint(normalizeDrawing(JSON.parse(JSON.stringify(live)))).paper))).toBe(0);
     // not two at a time, and not without marks
     expect(ink.back(0)).toBe(false);
     expect(live.strokes).toHaveLength(2);
@@ -147,8 +159,7 @@ describe('the paint', () => {
 
   it('keeps no more to go back to than it has room for', () => {
     const many = normalizeDrawing({ seed: 5, ...desk, strokes: Array.from({ length: 90 }, (_, i) => [i * 40, [-500 + i * 11, -200, 3], [-480 + i * 11, 200, 0]]) });
-    const ink = paint(many);
-    expect(ink.paper.marks).toHaveLength(0);
+    expect(paint(many, sheet(many), 300).paper.marks).toHaveLength(0);
     const marked = new Ink(many, sheet(many), { marks: true });
     while (marked.step());
     expect(marked.paper.marks.length).toBeGreaterThan(2);
@@ -177,7 +188,7 @@ describe('the paint', () => {
   it('goes another way in other water', () => {
     const drawing = compose(2121, desk);
     const usual = dark(paint(drawing).paper);
-    for (const change of [{ turbulence: 90 }, { drift: 100 }, { ink: 90 }, { embers: 100 }]) expect(dark(paint({ ...drawing, ...change }).paper)).not.toEqual(usual);
+    for (const change of [{ turbulence: 90 }, { drift: 100 }, { ink: 90 }, { embers: 100 }]) expect(apart(dark(paint({ ...drawing, ...change }).paper), usual)).toBeGreaterThan(1000);
   });
 });
 

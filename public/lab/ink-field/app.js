@@ -51,15 +51,16 @@ function room() {
   const top = document.querySelector('.back').getBoundingClientRect().bottom;
   return { across: canvas.clientWidth, top, high: Math.max(120, $('undo').getBoundingClientRect().top - 10 - top) };
 }
-// all of the sheet is always in it, with more paper around if need be
-function look() {
+// all of the sheet is always in it, with more paper around if need be. a drawing that was
+// in this window before lies where it did, whatever has been painted around it since
+function look(before) {
   const [across, down] = [canvas.clientWidth, canvas.clientHeight];
   const sharp = Math.min(devicePixelRatio || 1, 3, Math.sqrt(MOST / (across * down)));
-  const { scale, middle } = lay(drawing, { ...room(), down });
-  return { across, down, width: Math.round(across * sharp), height: Math.round(down * sharp), scale: scale * sharp, unit: 1 / scale, middle, sharp, strokes: drawing.strokes.length };
+  const { scale, middle, strokes } = fits(before) ? before : { ...lay(drawing, { ...room(), down }), strokes: drawing.strokes.length };
+  return { across, down, width: Math.round(across * sharp), height: Math.round(down * sharp), sharp, scale, unit: 1 / scale, middle, strokes };
 }
 const fits = (seen) => seen?.across === canvas.clientWidth && seen.down === canvas.clientHeight;
-const blank = (less = 1) => new Paper(Math.round(view.width * less), Math.round(view.height * less), view.scale * less, view.middle.map((n) => n * view.sharp * less));
+const blank = (less = 1) => new Paper(Math.round(view.width * less), Math.round(view.height * less), view.scale * view.sharp * less, view.middle.map((n) => n * view.sharp * less));
 
 // what is up stays up until the paint is ready. if that is longer than `wait`, a draft
 function show(wait = Infinity) {
@@ -153,7 +154,7 @@ function resize() {
 // the paint is not there yet to follow the brush. a plain line shows where it goes
 function line() {
   if (canvas.width !== view.width || canvas.height !== view.height) return;
-  Object.assign(context, { lineCap: 'round', lineJoin: 'round', lineWidth: 34 * view.scale, strokeStyle: '#2b251d' });
+  Object.assign(context, { lineCap: 'round', lineJoin: 'round', lineWidth: 34 * view.scale * view.sharp, strokeStyle: '#2b251d' });
   context.beginPath();
   for (const place of [...hand.stroke.slice(1), [hand.x, hand.y]]) context.lineTo(...view.middle.map((n, i) => (n + place[i] / view.unit) * view.sharp));
   context.stroke();
@@ -231,6 +232,9 @@ const tip = { x: 0, y: 0 };
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 function showTip(visible = true) {
   const ring = $('tip');
+  // another sheet can end before the place where the brush was
+  const within = (n, far) => Math.min(far, Math.max(-far, n));
+  Object.assign(tip, { x: within(tip.x, drawing.wide / 2), y: within(tip.y, drawing.tall / 2) });
   ring.hidden = !visible;
   ring.style.translate = `${view.middle[0] + tip.x / view.unit}px ${view.middle[1] + tip.y / view.unit}px`;
 }
@@ -239,11 +243,10 @@ canvas.addEventListener('keydown', (event) => {
   if (way) {
     event.preventDefault();
     if (event.shiftKey) press(tip.x, tip.y, 'keys');
-    const within = (n, far) => Math.min(far, Math.max(-far, n));
-    tip.x = within(tip.x + way[0] * 32, drawing.wide / 2);
-    tip.y = within(tip.y + way[1] * 32, drawing.tall / 2);
-    if (hand?.by === 'keys') [hand.toX, hand.toY] = [tip.x, tip.y];
+    tip.x += way[0] * 32;
+    tip.y += way[1] * 32;
     showTip();
+    if (hand?.by === 'keys') [hand.toX, hand.toY] = [tip.x, tip.y];
   } else if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     if (!event.repeat) press(tip.x, tip.y, 'keys');
@@ -285,7 +288,7 @@ function put(sheet, words = hint(sheet)) {
     ink.paper.wet.fill(1);
     show();
   } else {
-    view = look();
+    view = look(sheet.view);
     again();
   }
   tell(words);
@@ -384,7 +387,7 @@ const rest = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promis
 
 // a print is the whole sheet, dry, at its own size: not a picture of the screen
 async function print(source) {
-  const [left, up, right, below] = extent(source, 60);
+  const [left, up, right, below] = extent(source, true);
   const scale = PRINT / Math.max(left + right, up + below);
   const paper = new Paper(Math.round((left + right) * scale), Math.round((up + below) * scale), scale, [left * scale, up * scale]);
   const sheet = Object.assign(document.createElement('canvas'), { width: paper.width, height: paper.height });
@@ -453,9 +456,9 @@ $('link').addEventListener('click', async () => {
 /* ── coming and going ───────────────────────────────────────────────────── */
 
 // this sheet, and the one under it
-const bare = ({ drawing, now, laid, example }) => ({ drawing, now, laid, example });
+const bare = ({ drawing, now, laid, example, view }) => ({ drawing, now, laid, example, view });
 function keep() {
-  try { sessionStorage.setItem(KEPT, JSON.stringify({ ...bare({ drawing, now, laid, example }), before: past.length ? bare(past.at(-1)) : null })); } catch { /* a private window: it is only not kept */ }
+  try { sessionStorage.setItem(KEPT, JSON.stringify({ ...bare({ drawing, now, laid, example, view }), before: past.length ? bare(past.at(-1)) : null })); } catch { /* a private window: it is only not kept */ }
 }
 function kept() {
   try {

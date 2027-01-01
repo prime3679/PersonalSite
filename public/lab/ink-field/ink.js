@@ -108,18 +108,21 @@ export function normalizeDrawing(input = {}) {
 // there is often more paper on a screen than the sheet, and a turned phone has other
 // paper. whoever paints past the edge brings that paper along, and what is around the
 // brush, on that side and no other. how far it all goes from 0, 0: left, up, right, down.
-// a print has at least so much paper around every stroke, also around one on the edge
+// a print has paper around every stroke, also around one on the edge, and holds all of a pool
 const AROUND = 90;
-export function extent({ wide, tall, strokes }, least = 0) {
+export function extent({ wide, tall, strokes }, print = false) {
   const sheet = [wide / 2, tall / 2, wide / 2, tall / 2];
   const far = [...sheet];
   for (const [, ...list] of strokes) {
-    for (const [x, y] of list) {
+    for (const [x, y, stay] of list) {
+      const least = print ? Math.max(60, 4 * spread(stay)) : 0;
       [-x, -y, x, y].forEach((out, i) => { far[i] = Math.max(far[i], out + Math.max(least, Math.min(AROUND, 2 * (out - sheet[i])))); });
     }
   }
   return far;
 }
+// how wide a drop is that was fed for so long. what runs out of it goes up to four times as far
+const spread = (held) => 10 + 3.2 * Math.sqrt(held);
 // where that goes on a screen: between the words at the top and the tools, and as large
 // as it can. on a screen of the shape that the sheet was made for, everything stays where
 // it was painted, also what is under the tools, and a drawing that is opened again there
@@ -592,7 +595,7 @@ export class Ink {
   // as a perfect circle
   press(it, [x, y], held, much) {
     const { next, lumps } = it;
-    const wide = 10 + 3.2 * Math.sqrt(held);
+    const wide = spread(held);
     const around = (reach) => {
       const way = next() * TAU;
       const far = reach * (1 + 0.2 * Math.sin(2 * way + lumps[0]) + 0.16 * Math.sin(3 * way + lumps[1]) + 0.1 * Math.sin(7 * way + lumps[2]));

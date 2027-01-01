@@ -278,6 +278,42 @@ test('a drawing that goes down to the foot of a phone has not moved after a relo
   expect(await turn(page, 390, 664)).toEqual(there);
 });
 
+// a window often has another shape than the sheet: a phone that was turned, a link from
+// somebody else. in the same window a drawing lies where it was, whatever was painted there
+test('a drawing has not moved after a reload, in a window of any shape', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0.5; });
+  await page.setViewportSize({ width: 390, height: 664 });
+  await still(page);
+  await tool(page, 'clear').click();
+  await drag(page, line(120, 300, 260, 330));
+  await dry(page);
+  await turn(page, 664, 390);
+  const clear = await lies(page);
+  // down under the tools, twice, and by a mouse that leaves the window
+  for (const way of [line(300, 200, 360, 385), line(200, 200, 250, 388), line(560, 120, 860, 100)]) {
+    await drag(page, way);
+    const there = await dry(page);
+    expect(await lies(page), 'nothing moves while it is painted on').toEqual(clear);
+    await page.reload();
+    expect(await dry(page)).toEqual(there);
+    expect(await lies(page)).toEqual(clear);
+  }
+  // nor has one that was put away
+  const there = await dry(page);
+  await tool(page, 'clear').click();
+  await dry(page);
+  await page.reload();
+  await dry(page);
+  await tool(page, 'undo').click();
+  expect(await dry(page)).toEqual(there);
+  expect(await lies(page)).toEqual(clear);
+  // and the strokes come off one by one, as they would have before
+  await tool(page, 'undo').click();
+  await dry(page);
+  expect(await strokes(page)).toBe(3);
+  expect(await lies(page)).toEqual(clear);
+});
+
 // every browser lets a page copy; only chromium lets a test read what it copied
 test('a copied link paints the same drawing again', async ({ page, browser }) => {
   await page.addInitScript(() => {
@@ -433,6 +469,35 @@ test('a keyboard can pour and paint', async ({ page }) => {
   // and the focus is not caught in the paper
   await page.keyboard.press('Tab');
   await expect(tool(page, 'undo')).toBeFocused();
+});
+
+// where the brush was on one sheet can be far off the next one
+test('the ring of the keyboard is on the paper, whatever sheet that is', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await still(page);
+  const pour = async () => {
+    await tool(page, 'clear').click();
+    await expect.poll(() => painted(page)).toBe(0);
+    await paper(page).focus();
+    await page.keyboard.press('Enter', { delay: 120 });
+    await expect(page.getByRole('status')).toHaveText('1 stroke on the paper.');
+    const [x, y] = await ring(page);
+    const { width, height } = page.viewportSize()!;
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x).toBeLessThanOrEqual(width);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y).toBeLessThanOrEqual(height);
+    expect((await dry(page)).filter((tone) => tone > 12).length, 'and so is the ink').toBeGreaterThan(0);
+  };
+  await tool(page, 'clear').click();
+  await paper(page).focus();
+  for (let i = 0; i < 18; i += 1) await page.keyboard.press('ArrowRight');
+  await turn(page, 390, 844);
+  await pour();
+  // and from the foot of a tall sheet to a low one
+  for (let i = 0; i < 24; i += 1) await page.keyboard.press('ArrowDown');
+  await turn(page, 1280, 800);
+  await pour();
 });
 
 test.describe('with the screen turned by hand', () => {

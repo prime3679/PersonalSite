@@ -314,12 +314,30 @@ describe('a link', () => {
   });
 
   it('has paper around every stroke in a print, also around one on the edge', () => {
-    const far = (...list: number[][]) => extent(normalizeDrawing({ seed: 1, wide: 1000, tall: 800, strokes: [[0, ...list]] }), 60);
+    const far = (...list: number[][]) => extent(normalizeDrawing({ seed: 1, wide: 1000, tall: 800, strokes: [[0, ...list]] }), true);
     expect(far([0, 0, 3], [-430, 330, 2]), 'there is enough already').toEqual([500, 400, 500, 400]);
-    expect(far([-300, 400, 3], [300, 400, 0])).toEqual([500, 400, 500, 460]);
-    expect(far([480, -410, 3])).toEqual([500, 470, 540, 400]);
+    expect(far([-300, 400, 0], [300, 400, 0])).toEqual([500, 400, 500, 460]);
+    expect(far([480, -410, 0])).toEqual([500, 470, 540, 400]);
     // what is far past the edge has what it has on the screen
-    expect(far([700, 0, 3])).toEqual([500, 400, 790, 400]);
+    expect(far([700, 0, 0])).toEqual([500, 400, 790, 400]);
+  });
+
+  it('has all of a pool in a print, also of one that was fed for long at the very edge', () => {
+    for (const [seed, held] of [[42, 60], [1234, 300], [7, 600]] as const) {
+      const drawing = normalizeDrawing({ seed, wide: 680, tall: 1470, strokes: [[0, [-337, 0, held]]] });
+      const [left, up, right, below] = extent(drawing, true) as [number, number, number, number];
+      const scale = 0.25;
+      const paper = new Paper(Math.round((left + right) * scale), Math.round((up + below) * scale), scale, [left * scale, up * scale]);
+      paint(drawing, paper);
+      const tones = dark(paper);
+      // fine lines may run off the paper, and what they came out of may not
+      let [piece, longest] = [0, 0];
+      for (let y = 0; y < paper.height; y += 1) {
+        piece = Math.max(tones[y * paper.width]!, tones[y * paper.width + 1]!) > 0.5 ? piece + 1 : 0;
+        longest = Math.max(longest, piece);
+      }
+      expect(longest / scale, `held for ${held / 60} seconds`).toBeLessThan(30);
+    }
   });
 
   it('lies on a screen as large as it can, and stays where it is when that screen is painted on', () => {

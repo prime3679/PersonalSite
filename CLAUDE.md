@@ -28,7 +28,7 @@ For HTML, CSS, and client-side JavaScript, follow the Modern Web Guidance skill 
 - `src/pages/resume.astro`, `src/data/resume.ts` and `scripts/resume/pdf.mjs` , the résumé: page, print and pdf from one source
 - `src/components/Trail.astro` and `src/lib/trail.ts` , the margin of an essay, worn where it is read
 - `scripts/park/` , how the trees were path traced (Blender), packed, and exported as stills; nothing here runs at build time
-- `public/lab/<slug>/` , self-contained HTML demos and toys
+- `public/lab/<slug>/` , self-contained HTML demos and toys: fork, the meeting price tag, ink field. `scripts/lab/capture.mjs` takes their pictures and share cards
 - `AGENTS.md` , agent-facing current operating guide
 - `.hermes/verifiers/` , repo-local verification harness
 
@@ -118,6 +118,13 @@ The Lab page (`src/pages/lab.astro`) is intentionally lean, in this order:
 - no toy cards, no stat tiles, no Operator Stack, no "also built" list
 - the homepage lab rows link to these three tools; keep their hrefs pointing at live `public/lab/` pages. past the pilot is off the site entirely (Adrian, 2026-12-12)
 - every page under `public/lab/` carries a visible `back to lab` link in its own type and ink
+- what a tool works out is in a module that knows nothing of the page, with unit tests: `fork/fork-logic.js`, `meeting-cost/price.js`, `ink-field/ink.js`. the pages are held by `tests/e2e/fork.spec.ts`, `meeting.spec.ts` and `ink.spec.ts`
+- the tools say that nothing leaves the page, and the browser holds them to it: each page carries a policy that refuses every connection and every script but its own, and `src/canonical-redirect.js` asks cloudflare not to write its counter into them (`no-transform`). no fonts, scripts or pictures from elsewhere, so no analytics either
+- a copied link holds the meeting, the decision or the drawing after the `#`, where no browser sends it to a server, and the address is cleared once it is read. treat it as a stranger's text: bounded, checked, never written as html
+- what somebody was doing survives a reload and a turned phone, and is gone when the tab is closed (`sessionStorage`)
+- the meeting price tag gives the figures in its essay, and `src/meeting-price.test.ts` reads both. change one and the other has to follow
+- an ink drawing is a seed, four settings and where the brush was, painted again on a clock of its own. nothing that paints may read the time or `Math.random`, or the same link paints something else
+- after changing how a tool looks, take its pictures again: `npx astro dev --port 4410`, then `node scripts/lab/capture.mjs`
 - the site is for people evaluating Adrian's work: add a tool only if it says something about how he builds or thinks
 
 ## Verification Commands

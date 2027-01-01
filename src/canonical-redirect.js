@@ -69,6 +69,11 @@ export function withSecurityHeaders(response) {
   });
 }
 
+// the lab tools say that nothing leaves the page. cloudflare writes its visitor
+// counter into html on the way out, unless the answer asks to be left as it is.
+// that also turns compression off, so the scripts beside the pages are left out
+const TOOL_PAGE = /^\/lab\/[^/]+\/$/;
+
 export async function handleCanonicalAssetRequest(request, env) {
   const redirectUrl = getCanonicalRedirectUrl(request.url);
 
@@ -76,8 +81,12 @@ export async function handleCanonicalAssetRequest(request, env) {
     return Response.redirect(redirectUrl, 308);
   }
 
-  const assetResponse = await env.ASSETS.fetch(request);
-  return withSecurityHeaders(assetResponse);
+  const response = withSecurityHeaders(await env.ASSETS.fetch(request));
+  if (TOOL_PAGE.test(new URL(request.url).pathname)) {
+    const cache = response.headers.get('Cache-Control') ?? 'public';
+    response.headers.set('Cache-Control', `${cache}, no-transform`);
+  }
+  return response;
 }
 
 export function createCanonicalRedirectResponse(request) {

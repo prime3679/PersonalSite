@@ -126,14 +126,14 @@ export function compose(seed, { wide: width, tall: height }) {
   const size = side * (0.27 + next() * 0.06);
   const [midX, midY] = [(next() - 0.5) * (width - side) * 0.3, -height * (0.03 + next() * 0.04)];
   const [from, turn, lump] = [Math.PI * (0.6 + next() * 0.5), TAU * (0.84 + next() * 0.09), next() * TAU];
-  const rise = height * (0.1 + next() * 0.1);
+  const [rise, lean, bend] = [height * (0.1 + next() * 0.09), height * (next() - 0.5) * 0.34, 3.4 + next() * 3.2];
   const at = (u) => {
     if (ring) {
       const a = from + turn * u;
       const r = size * (1 + 0.07 * Math.sin(a + lump) + 0.035 * Math.sin(2 * a + lump * 2) + 0.014 * Math.sin(5 * a + lump) - 0.09 * u);
       return [midX + way * Math.cos(a) * r, midY + Math.sin(a) * r];
     }
-    return [midX + way * (u - 0.5) * width * 0.66, midY + Math.sin(u * 4.6 + lump * 0.1) * rise + (u - 0.5) * rise];
+    return [midX + way * (u - 0.5) * width * 0.66, midY + Math.sin(u * bend + lump) * rise + (u - 0.5) * lean];
   };
   const steps = ring ? 48 : 40;
   // it starts slow and wet, and leaves the paper fast and nearly dry

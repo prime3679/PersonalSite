@@ -90,7 +90,7 @@
       "dist/**",
       "node_modules/**"
     ],
-    "digest": "8cbbf3f98e4b5de23525d7a235c5e32d6bfdf292d387db738fae80206c4f46df"
+    "digest": "71ec8035419627d6049b42585c6c0065be24bb1190df3cd7f91203a0c5beb4b2"
   },
   "components": [
     {
@@ -154,7 +154,7 @@
       "name": "static lab artifacts",
       "core": true,
       "paths": ["public/lab/"],
-      "responsibility": "Serve self-contained experiments directly as static assets outside Astro page composition."
+      "responsibility": "Serve self-contained tools directly as static assets outside Astro page composition. Each keeps what it works out in a module apart from its page, and carries a policy that refuses every connection; the production worker asks Cloudflare not to transform these pages, so that no counter is written into them."
     },
     {
       "id": "contribution-gate",

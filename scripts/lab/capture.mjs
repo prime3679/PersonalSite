@@ -1,79 +1,108 @@
-// Pictures for the lab page, made by using the tools.
+// Pictures of the lab tools, made by using them.
 //
-//   node scripts/lab/capture.mjs [origin]      default http://localhost:4400
+//   npx astro dev --port 4410
+//   node scripts/lab/capture.mjs [origin] [fork|meeting|ink]      default http://localhost:4410, all three
 //
-// Nothing is drawn by hand: fork is filled in and left on its map, the price
-// tag runs for a real stretch of meeting (on a fast clock), ink field pours.
+// Each tool gives two: one for the lab page and the homepage, and a card for when
+// its link is shared. Nothing is drawn by hand: fork is filled in and left on its
+// map, the price tag runs past the end of a booked meeting, ink field paints.
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import sharp from 'sharp';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const origin = process.argv[2] ?? 'http://localhost:4400';
+
+const [origin = 'http://localhost:4410', only] = process.argv.slice(2);
 const to = 'public/images/lab';
-const size = { width: 1200, height: 750 };
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
-const open = async (path, viewport = size) => {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 2, colorScheme: 'light' });
-  // the same pour every time
-  await page.addInitScript(() => { let s = 7; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647); });
+
+// the tools use the fonts of whatever they are opened on. a machine with neither
+// SF Mono nor Georgia takes its pictures in the site's own two instead
+const font = (family, file, style = 'normal') => `@font-face { font-family: '${family}'; font-style: ${style}; font-weight: 200 900; src: local('${family}'), url(data:font/woff2;base64,${readFileSync(`node_modules/@fontsource-variable/${file}.woff2`, 'base64')}) }`;
+const FONTS = [
+  font('SF Mono', 'geist-mono/files/geist-mono-latin-wght-normal'),
+  font('Georgia', 'literata/files/literata-latin-opsz-normal'),
+  font('Georgia', 'literata/files/literata-latin-opsz-italic', 'italic'),
+].join('\n');
+
+const open = async (path, width, height) => {
+  // the tools allow no fonts from elsewhere, so their policy is off for the picture
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce', bypassCSP: true });
+  page.setDefaultTimeout(8000);
   await page.clock.install({ time: new Date('2026-03-02T10:00:00') });
-  await page.goto(origin + path);
+  await page.goto(`${origin}/lab/${path}`);
+  await page.addStyleTag({ content: FONTS });
+  await page.evaluate(() => Promise.all(['400 16px "SF Mono"', '700 16px "SF Mono"', '400 16px Georgia', 'italic 400 16px Georgia'].map((face) => document.fonts.load(face))));
   return page;
 };
-const save = async (name, png) => {
+const hide = (page, what) => page.addStyleTag({ content: `${what} { visibility: hidden !important }` });
+
+const picture = async (name, png) => {
   for (const w of [800, 1600]) {
     await sharp(png).resize(w).avif({ quality: 58, effort: 6 }).toFile(`${to}/${name}-${w}.avif`);
     await sharp(png).resize(w).webp({ quality: 84, effort: 6 }).toFile(`${to}/${name}-${w}.webp`);
   }
   console.log(name);
 };
+const card = async (file, png) => {
+  const image = sharp(png).resize(1200, 630);
+  await (file.endsWith('.jpg') ? image.jpeg({ quality: 84, mozjpeg: true }) : image.png({ palette: true, effort: 10 })).toFile(`${to}/${file}`);
+  console.log(file);
+};
 
 async function fork() {
-  const page = await open('/lab/fork/index.html', { width: 900, height: 1000 });
-  const next = (name) => page.getByRole('button', { name, exact: true }).click();
-  await next('draw the fork');
-  await page.locator('input[name=decision]').fill('where should the path go?');
-  await next('next');
-  for (const [i, f] of ['around', 'across', 'wait'].entries()) await page.locator(`input[name=future-${i}]`).fill(f);
-  await next('next');
-  for (const [i, [pull, sting, how]] of [[18, 8, 'ink'], [94, 46, 'pencil'], [44, 90, 'pencil']].entries()) {
-    const sliders = page.locator('input[type=range]');
-    await sliders.nth(0).fill(String(pull));
-    await sliders.nth(1).fill(String(sting));
-    await page.locator(`input[value=${how}]`).check();
-    await next(i === 2 ? 'draw the map' : 'next');
+  const page = await open('fork/index.html', 900, 800);
+  const press = (name) => page.getByRole('button', { name, exact: true }).click();
+  await press('draw the fork');
+  await page.getByRole('textbox', { name: 'what are you deciding?' }).fill('where should the path go?');
+  await press('next');
+  for (const [way, name] of [['first way', 'around'], ['second way', 'across'], ['third way', 'wait']]) await page.getByRole('textbox', { name: way }).fill(name);
+  await press('next');
+  for (const [i, [pull, sting, how]] of [[18, 8, /^ink/], [94, 46, /^pencil/], [44, 90, /^pencil/]].entries()) {
+    await page.getByRole('slider', { name: /how hard does it pull/ }).fill(String(pull));
+    await page.getByRole('slider', { name: /losing this one sting/ }).fill(String(sting));
+    await page.getByLabel(how).check();
+    await press(i === 2 ? 'draw the map' : 'next');
   }
-  await page.clock.runFor(3000);
-  await new Promise((r) => setTimeout(r, 4000)); // the lines draw themselves on the real clock
-  const box = await page.locator('svg.fork-map').boundingBox();
-  await page.addStyleTag({ content: 'h1,.legend,.observations,.margin-question,.actions,.topbar,a{visibility:hidden}' });
-  const h = box.width * 0.625;
-  const y = box.y - box.width * 0.1; // the drawing fills the top two thirds of its svg
-  await save('fork', await page.screenshot({ clip: { x: box.x, y: Math.max(0, y), width: box.width, height: h } }));
+  const map = await page.locator('svg.fork-map').boundingBox();
+  const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+  // as tall as the title and the map, with room around them
+  const tall = map.y + map.height - title.y + 44;
+  await hide(page, '.ways, .legend, .legend ~ *');
+  await card('fork-card.png', await page.screenshot({ clip: { x: 450 - tall / 1.05, y: title.y - 22, width: tall / 0.525, height: tall } }));
+  await hide(page, 'h1');
+  const height = map.width * 0.625;
+  await picture('fork', await page.screenshot({ clip: { x: map.x, y: map.y + map.height / 2 - height / 2, width: map.width, height } }));
 }
 
 async function meeting() {
-  const page = await open('/lab/meeting-cost/index.html', { width: 720, height: 900 });
-  const add = page.getByRole('button', { name: /add|\+/i });
-  for (const [i, n] of [[0, 4], [1, 1], [2, 1], [3, 1]]) for (let k = 0; k < n; k++) await add.nth(i).click();
-  await page.getByRole('button', { name: /start meeting/i }).click();
-  await page.clock.fastForward('31:40');
-  await page.clock.runFor(200);
-  await new Promise((r) => setTimeout(r, 1800)); // its fade runs on the real clock
-  await page.addStyleTag({ content: 'button,a{visibility:hidden}' });
-  const at = await page.getByText('$', { exact: true }).first().boundingBox();
-  await save('meeting-cost', await page.screenshot({ clip: { x: 0, y: at.y - 160, width: 720, height: 450 } }));
+  const room = 'meeting-cost/index.html#people=8&pay=150000&minutes=30&every=weekly';
+  const clock = await open(room, 1200, 750);
+  await clock.getByRole('button', { name: 'start meeting' }).click();
+  await clock.clock.fastForward('31:40');
+  await clock.clock.runFor(1000);
+  await clock.addStyleTag({ content: '.during__foot { display: none !important }' });
+  await picture('meeting-cost', await clock.screenshot());
+  const tag = await open(room, 600, 800);
+  await hide(tag, '.ways, .room');
+  const at = await tag.locator('.tag').boundingBox();
+  await card('meeting-cost-card.png', await tag.screenshot({ clip: { x: 0, y: at.y + at.height / 2 - 157.5 - 18, width: 600, height: 315 } }));
 }
 
 async function ink() {
-  const page = await open('/lab/ink-field/index.html');
-  await page.clock.runFor(2600);
-  await page.mouse.click(720, 330);
-  await page.clock.runFor(1200);
-  await page.getByRole('button', { name: /hide console/i }).click();
-  await page.addStyleTag({ content: 'body > *:not(canvas):not(:has(canvas)){visibility:hidden!important}' });
-  await save('ink-field', await page.screenshot());
+  const paint = async (seed, width, height) => {
+    const page = await open('ink-field/index.html', width, height);
+    await hide(page, 'body :not(canvas, main)');
+    await page.evaluate(async ([seed, width, height]) => {
+      const { compose, inkLink, sheetFor } = await import('/lab/ink-field/ink.js');
+      location.hash = inkLink(compose(seed, sheetFor(width, height)));
+    }, [seed, width, height]);
+    await page.waitForTimeout(2500); // it is dry at once, and painted as fast as it goes
+    return page.screenshot();
+  };
+  await picture('ink-field', await paint(Number(process.env.SHEET) || 6249, 1000, 625));
+  await card('ink-field-card.jpg', await paint(Number(process.env.SHEET) || 8146, 1000, 525));
 }
+
 const jobs = { fork, meeting, ink };
-const only = process.argv[3];
-await Promise.all((only ? [jobs[only]()] : [fork(), meeting(), ink()]).map((p) => p.catch((e) => console.error(String(e).slice(0, 600)))));
+await Promise.all((only ? [only] : Object.keys(jobs)).map((name) => jobs[name]().catch((error) => { process.exitCode = 1; console.error(name, String(error).slice(0, 900)); })));
 await browser.close();

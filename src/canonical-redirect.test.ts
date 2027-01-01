@@ -94,6 +94,21 @@ describe('canonical redirect worker', () => {
     expect(response.headers.get('content-security-policy')).toBeNull();
   });
 
+  it('asks cloudflare to leave the lab tools as they are, and only those', async () => {
+    const cache = 'public, max-age=0, must-revalidate';
+    const answer = async (path: string, headers: HeadersInit = { 'cache-control': cache }) => {
+      const response = await handleCanonicalAssetRequest(
+        new Request(`https://adrianlumley.co${path}`),
+        { ASSETS: { fetch: async () => new Response('asset', { headers }) } },
+      );
+      return response.headers.get('cache-control');
+    };
+
+    for (const tool of ['fork', 'ink-field', 'meeting-cost']) expect(await answer(`/lab/${tool}/`)).toBe(`${cache}, no-transform`);
+    expect(await answer('/lab/fork/', {})).toBe('public, no-transform');
+    for (const path of ['/', '/lab/', '/lab/fork/fork-logic.js', '/writing/meeting-cost/']) expect(await answer(path), path).toBe(cache);
+  });
+
   it('preserves a non-200 asset status while still adding security headers', async () => {
     const assetResponse = new Response('not found', { status: 404 });
     const assetFetch = vi.fn().mockResolvedValue(assetResponse);

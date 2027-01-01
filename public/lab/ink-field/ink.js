@@ -184,10 +184,10 @@ export class Hand {
 
   // off the paper, where the hand is and not where the brush had got to
   lift() {
-    const { stroke, toX, toY } = this;
+    const { drawing, stroke, toX, toY } = this;
     const [x, y] = stroke.at(-1);
     const far = Math.hypot(toX - x, toY - y);
-    if (far >= REACH || (stroke.length > 2 && far > 4)) stroke.push([Math.round(toX), Math.round(toY), 0]);
+    if (places(drawing) < LIMIT && (far >= REACH || (stroke.length > 2 && far > 4))) stroke.push([Math.round(toX), Math.round(toY), 0]);
   }
 }
 
@@ -388,6 +388,9 @@ function grain(scale) {
 /* ── ink, running ───────────────────────────────────────────────────────── */
 
 const HAIRS = 46;
+// more than any hand can do, scribbling as fast as it goes until the bottle is
+// empty. a link can ask for anything, and this is where it stops
+export const MOST = { brushes: 8, threads: 16_000, pools: 2400 };
 
 export class Ink {
   tick = 0;
@@ -408,12 +411,14 @@ export class Ink {
     const { strokes, seed, ink } = this.drawing;
     const much = 0.4 + (ink / 100) * 1.2;
     let coming = false;
+    let busy = 0;
     for (let s = this.done; s < strokes.length; s += 1) {
       const stroke = strokes[s];
-      if (this.tick < stroke[0]) { coming = true; continue; }
-      const it = this.brushes[s] ??= brush(random(mix(seed, 3, s)), stroke[0]);
+      if (this.tick < stroke[0] || busy === MOST.brushes) { coming = true; continue; }
+      const it = this.brushes[s] ??= brush(random(mix(seed, 3, s)), this.tick);
       if (it.p === stroke.length) continue;
       coming = true;
+      busy += 1;
       this.paper.urgent = 2;
       const held = this.tick - it.since;
       if (held > stroke[it.p][2]) {
@@ -541,6 +546,7 @@ export class Ink {
 
   // one line of ink, pushed one way until the current has it
   thread(next, x, y, vx, vy, much) {
+    if (this.threads.length >= MOST.threads) return;
     const ember = next() < (this.drawing.embers / 100) * 0.07;
     const broad = !ember && next() < 0.14;
     this.threads.push({
@@ -553,6 +559,7 @@ export class Ink {
   }
 
   puddle(next, x, y, r, much) {
+    if (this.pools.length >= MOST.pools) return;
     this.pools.push({ x, y, r, grows: r * (0.4 + next() * 1.2), age: 0, life: 50 + 170 * next() ** 1.6, quick: 0.35 + next() * 0.75, much: much * (0.0016 + next() * 0.0026) });
   }
 

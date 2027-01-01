@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
-import { Hand, Ink, LIMIT, Paper, SETTINGS, compose, entire, inkLink, normalizeDrawing, places, readInkLink, sheetFor } from '../public/lab/ink-field/ink.js';
+import { Hand, Ink, LIMIT, MOST, Paper, SETTINGS, compose, entire, inkLink, normalizeDrawing, places, readInkLink, sheetFor } from '../public/lab/ink-field/ink.js';
 
 type Drawing = ReturnType<typeof normalizeDrawing>;
 
@@ -143,6 +143,8 @@ describe('the hand', () => {
     const hand = new Hand(drawing, 0, 0, 0);
     let side = 1;
     while (hand.tick()) { side = -side; Object.assign(hand, { toX: 400 * side, toY: 0 }); }
+    hand.lift();
+    // not one place more, or a link would leave it out
     expect(places(drawing)).toBe(LIMIT);
   });
 });
@@ -175,6 +177,27 @@ describe('a link', () => {
       expect(t).toBeLessThanOrEqual(500_000);
       for (const [x, y, stay] of list as number[][]) expect(Math.max(Math.abs(x), Math.abs(y)) <= 4000 && stay <= 900).toBe(true);
     }
+  });
+
+  it('cannot ask for more than a hand could do', () => {
+    const everywhere = (stroke: (i: number) => number[][], n: number) => normalizeDrawing({ seed: 3, ...desk, ink: 100, turbulence: 100, strokes: Array.from({ length: n }, (_, i) => [0, ...stroke(i)]) });
+    const attacks = [everywhere((i) => [[i - 500, 0, 900]], 1000), everywhere((i) => [[-600, i - 250, 0], [600, i - 250, 0]], 500)];
+    for (const attack of attacks) {
+      const ink = paint(attack, sheet(attack, 60), 40);
+      expect(ink.brushes.length).toBeGreaterThan(0);
+      expect(ink.brushes.filter((it, s) => it.p < attack.strokes[s]!.length).length).toBeLessThanOrEqual(MOST.brushes);
+      expect(ink.threads.length).toBeLessThanOrEqual(MOST.threads);
+      expect(ink.pools.length).toBeLessThanOrEqual(MOST.pools);
+    }
+    // and somebody scribbling from edge to edge as fast as they can is never cut short
+    const wild = normalizeDrawing({ seed: 3, ...desk, ink: 100, turbulence: 100 });
+    byHand(wild, 0, Array.from({ length: 240 }, (_, i) => [Math.cos(i / 2) * 560, i - 120] as [number, number]));
+    const ink = new Ink(wild, sheet(wild, 60));
+    let [threads, pools] = [0, 0];
+    while (ink.tick < 240 && ink.step()) [threads, pools] = [Math.max(threads, ink.threads.length), Math.max(pools, ink.pools.length)];
+    expect(threads).toBeGreaterThan(5000);
+    expect(threads).toBeLessThan(MOST.threads);
+    expect(pools).toBeLessThan(MOST.pools);
   });
 
   it('takes in what was painted past the edge', () => {

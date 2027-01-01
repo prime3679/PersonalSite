@@ -108,8 +108,9 @@ export function inTheRoom(meeting, people, now) {
   const n = whole(people, 1, MOST.people, 1);
   // two changes inside ten seconds are one: somebody is pressing + + +
   const kept = meeting.people.filter(([since], i) => i === 0 || now - since > 10_000);
-  const changed = kept.length === 1 && now - meeting.from < 10_000 ? [[meeting.from, n]] : [...kept, [now, n]];
-  return { ...meeting, people: changed };
+  if (kept.length === 1 && now - meeting.from < 10_000) return { ...meeting, people: [[meeting.from, n]] };
+  // and one that was taken straight back is none
+  return { ...meeting, people: kept.at(-1)[1] === n ? kept : [...kept, [now, n]] };
 }
 
 /** what had been spent by a moment: dollars, and hours of work */

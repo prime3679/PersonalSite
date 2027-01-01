@@ -15,10 +15,17 @@ const tones = (page: Page, across = 48) => page.evaluate((across) => {
   return Array.from({ length: across * down }, (_, i) => Math.round(100 - data[i * 4]! / 2.39));
 }, across);
 const painted = async (page: Page) => (await tones(page)).filter((tone) => tone > 12).length;
-// the ink is dry once two looks at it are the same
+// while ink runs the page has always asked for the next frame. when it has not, the
+// paper is dry. two looks that are the same are not enough: a slow machine may not
+// have put anything on the paper yet
+const counted = () => {
+  const ask = window.requestAnimationFrame.bind(window);
+  Object.assign(window, { asked: 0 });
+  const count = window as unknown as { asked: number };
+  window.requestAnimationFrame = (run) => { count.asked += 1; return ask((time) => { count.asked -= 1; run(time); }); };
+};
 async function dry(page: Page) {
-  let before = '';
-  await expect.poll(async () => { const now = String(await tones(page)); const same = now === before; before = now; return same; }, { intervals: [150], timeout: 20_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { asked: number }).asked), { intervals: [100], timeout: 25_000 }).toBe(0);
   return tones(page);
 }
 
@@ -33,9 +40,21 @@ const line = (x0: number, y0: number, x1: number, y1: number, steps = 14): [numb
 // with reduced motion the ink dries at once, which is also the quickest way to look at it
 async function still(page: Page, hash = '') {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(counted);
   await page.goto(`/lab/ink-field/${hash}`);
   return dry(page);
 }
+
+test('the sheet is paper before there is ink on it, and never black', async ({ page }) => {
+  // the page's own script has run by now, and the first frame has not been drawn
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    const one = document.createElement('canvas').getContext('2d')!;
+    one.drawImage(document.getElementById('paper') as HTMLCanvasElement, 0, 0, 1, 1);
+    Object.assign(window, { first: [...one.getImageData(0, 0, 1, 1).data] });
+  }));
+  await page.goto('/lab/ink-field/');
+  expect(await page.evaluate(() => (window as unknown as { first: number[] }).first)).toEqual([239, 229, 209, 255]);
+});
 
 test('a new sheet paints itself, and can be painted on, undone and cleared', async ({ page }) => {
   const opening = await still(page);

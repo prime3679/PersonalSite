@@ -62,6 +62,9 @@ describe('what a meeting costs', () => {
     expect(m.people).toHaveLength(2);
     expect(m.people.at(-1)![1]).toBe(3);
     expect(price.inTheRoom(m, 0, nine + 25 * MIN).people.at(-1)![1]).toBe(1);
+    // one too many, and straight back: nobody came or went
+    const slip = price.inTheRoom(price.inTheRoom(price.begin(room, nine), 9, nine + 5 * MIN), 8, nine + 5 * MIN + 3000);
+    expect(slip.people).toEqual([[nine, 8]]);
     // a correction right after starting is who was there from the start
     expect(price.inTheRoom(price.begin(room, nine), 9, nine + 4000).people).toEqual([[nine, 9]]);
   });

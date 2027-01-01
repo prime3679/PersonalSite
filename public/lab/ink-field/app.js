@@ -7,6 +7,9 @@ import { Hand, Ink, LIMIT, Paper, SETTINGS, TILE, compose, entire, inkLink, newS
 const $ = (id) => document.getElementById(id);
 const canvas = $('paper');
 const context = canvas.getContext('2d', { alpha: false });
+// a canvas with nothing see-through in it begins black. this one is paper from the start
+context.fillStyle = '#efe5d1';
+context.fillRect(0, 0, canvas.width, canvas.height);
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const KEPT = 'ink.v1';

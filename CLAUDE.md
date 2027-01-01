@@ -122,6 +122,8 @@ The Lab page (`src/pages/lab.astro`) is intentionally lean, in this order:
 - the tools say that nothing leaves the page, and the browser holds them to it: each page carries a policy that refuses every connection and every script but its own, and `src/canonical-redirect.js` asks cloudflare not to write its counter into them (`no-transform`). no fonts, scripts or pictures from elsewhere, so no analytics either
 - a copied link holds the meeting, the decision or the drawing after the `#`, where no browser sends it to a server, and the address is cleared once it is read. treat it as a stranger's text: bounded, checked, never written as html
 - what somebody was doing survives a reload and a turned phone, and is gone when the tab is closed (`sessionStorage`)
+- nothing somebody made is erased by a press or a link: starting over, another meeting and a link opened in the same tab put it away, and the tool offers it back (undo, in ink field). so nothing asks whether you are sure. the second half of a double tap never lands on what took its place
+- the meeting price tag never guesses an amount: what it cannot read stays in the field with a word beside it, and nothing starts on it
 - the meeting price tag gives the figures in its essay, and `src/meeting-price.test.ts` reads both. change one and the other has to follow
 - an ink drawing is a seed, four settings and where the brush was, painted again on a clock of its own. nothing that paints may read the time or `Math.random`, or the same link paints something else
 - after changing how a tool looks, take its pictures again: `npx astro dev --port 4410`, then `node scripts/lab/capture.mjs`

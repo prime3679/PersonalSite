@@ -172,9 +172,11 @@ export function receipt(meeting) {
   const total = upTo(to);
   const saved = cent(booked(room)) - total;
   const { times, label } = EVERY[room.every];
-  const time = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+  const day = new Date(from).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  // 9:00 to 9:31 am, and 11:45 am to 12:20 pm. some browsers put a narrow space before the am
+  const [[start, half], [stop, ending]] = [from, to].map((t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase().split(/\s/));
   return {
-    when: `${new Date(meeting.from).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}, ${time(meeting.from)} to ${time(to)}`,
+    when: `${day}, ${start}${half === ending ? '' : ` ${half}`} to ${stop} ${ending}`,
     each: `${cents(perHour(room) / headcount(room))} an hour each`,
     rows,
     total: cents(total),

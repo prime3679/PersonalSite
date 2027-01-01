@@ -55,7 +55,6 @@
 
   /* the way back to the site, in this tool's own type and ink */
   .back { display: inline-block; padding: 12px 0; margin: -12px 0; color: var(--quiet); font-size: .8125rem; text-underline-offset: .25em; }
-  .back:hover { color: var(--text); }
   .ways { display: flex; justify-content: space-between; gap: 1rem; }
 
   .button {
@@ -64,11 +63,11 @@
     background: transparent; cursor: pointer;
     font-size: .9375rem;
   }
-  .button:hover { border-color: var(--text); }
+  .button:active { background: #333; }
   .button.main { border-color: var(--text); background: var(--text); color: var(--ground); }
-  .button.main:hover { background: #ddd; border-color: #ddd; }
+  .button.main:active { background: #bbb; }
   .plain { min-height: 44px; padding: 0; border: 0; background: none; color: var(--quiet); font-size: .875rem; text-align: left; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
-  .plain:hover { color: var(--text); }
+  .plain:active { color: var(--text); }
   .said { min-height: 1.5em; color: var(--quiet); font-size: .875rem; }
   .by-hand { display: block; width: 100%; padding: .7rem; border: 1px solid var(--edge); border-radius: 4px; background: var(--ground); color: inherit; font: inherit; }
 
@@ -96,7 +95,6 @@
 
   .step { display: grid; grid-template-columns: 2.75rem 3.4rem 2.75rem; align-items: stretch; border: 1px solid var(--edge); border-radius: 4px; }
   .step button { min-height: 2.75rem; padding: 0; border: 0; background: none; font-size: 1.15rem; cursor: pointer; }
-  .step button:hover { background: #222; }
   .step button:active { background: var(--text); color: var(--ground); }
   .step input { width: 100%; padding: 0; border: 0; border-inline: 1px solid var(--line); border-radius: 0; background: none; text-align: center; }
   .pay, .pick { min-height: 2.75rem; border: 1px solid var(--edge); border-radius: 4px; background: var(--ground); }
@@ -104,11 +102,20 @@
   .pick { max-width: 12.5rem; padding: 0 .5rem; }
   .roles .row { grid-template-columns: minmax(0, 1fr) auto; }
   .roles .pay { min-height: 1.9rem; width: 7.4rem; padding: 0 .4rem; margin-top: .15rem; border-color: var(--line); color: var(--quiet); text-align: left; }
-  .roles .pay:hover, .roles .pay:focus { border-color: var(--edge); color: var(--text); }
+  .roles .pay:focus { border-color: var(--edge); color: var(--text); }
 
   .do { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1.25rem; }
   .do .button { padding-inline: .5rem; }
   .do + .said { margin-top: .6rem; }
+
+  /* only where there is a mouse: on glass it would stay behind after a tap */
+  @media (hover: hover) {
+    .back:hover, .plain:hover { color: var(--text); }
+    .button:hover { border-color: var(--text); }
+    .button.main:hover:not(:active) { background: #ddd; border-color: #ddd; }
+    .step button:hover:not(:active) { background: #222; }
+    .roles .pay:hover { border-color: var(--edge); color: var(--text); }
+  }
 
   @media (min-width: 60rem) {
     .before { max-width: 68rem; display: grid; grid-template: auto 1fr auto auto 1fr / minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 5rem; padding: 1.5rem 2.5rem; }
@@ -147,7 +154,7 @@
     /* torn off along the bottom */
     mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / calc(var(--tooth) * 2) 100%;
   }
-  .slip p + p { margin-top: 0; }
+  .slip p + p { margin-top: 0; text-wrap: balance; }
   .slip .top { font-weight: 700; font-size: 1rem; }
   .slip table { width: 100%; margin: 1rem 0; border-collapse: collapse; }
   .slip th, .slip td { padding: .15rem 0; font-weight: 400; text-align: left; vertical-align: baseline; }

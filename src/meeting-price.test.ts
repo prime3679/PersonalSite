@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as price from '../public/lab/meeting-cost/price.js';
 
 const essay = readFileSync('src/content/blog/meeting-cost.md', 'utf8');
@@ -88,8 +88,16 @@ describe('the receipt', () => {
     const slip = ending(31 * MIN + 40_000);
     expect(slip.rows).toEqual([['8 people, 30:00', '$384.62'], ['8 people, 1:40 over', '$21.36']]);
     expect(slip.total).toBe('$405.98');
-    expect(slip.when).toBe('January 4, 2027, 9:00 am to 9:31 am');
+    expect(slip.when).toBe('Jan 4, 2027, 9:00 to 9:31 am');
     expect(slip.notes).toEqual(['4 h 13 min of work, between you', 'weekly, that’s $21,111 a year']);
+  });
+
+  it('says am or pm once where once is enough, whatever the browser puts before it', () => {
+    const late = Date.parse('2027-01-04T11:45:00');
+    expect(price.receipt({ ...price.begin(room, late), to: late + 35 * MIN }).when).toBe('Jan 4, 2027, 11:45 am to 12:20 pm');
+    const narrow = vi.spyOn(Date.prototype, 'toLocaleTimeString').mockReturnValueOnce('9:00\u202fAM').mockReturnValueOnce('9:31\u202fAM');
+    expect(ending(31 * MIN).when).toBe('Jan 4, 2027, 9:00 to 9:31 am');
+    narrow.mockRestore();
   });
 
   it('says what was given back when it ended early', () => {

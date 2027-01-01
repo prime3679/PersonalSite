@@ -78,7 +78,10 @@
     text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .3em; text-decoration-thickness: 1px;
     touch-action: manipulation;
   }
-  .tools button:hover, .tools [aria-expanded='true'] { text-decoration-color: currentColor; }
+  .tools button:active, .tools [aria-expanded='true'] { text-decoration-color: currentColor; }
+  .tools button:active { text-decoration-thickness: 2px; }
+  /* only where there is a mouse: on glass it would stay behind after a tap */
+  @media (hover: hover) { .tools button:hover { text-decoration-color: currentColor; } }
 
   .water { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem 1.5rem; width: min(27rem, 100%); padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
   .water div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; font-size: .875rem; }

@@ -53,7 +53,9 @@ test('the sheet is paper before there is ink on it, and never black', async ({ p
     Object.assign(window, { first: [...one.getImageData(0, 0, 1, 1).data] });
   }));
   await page.goto('/lab/ink-field/');
-  expect(await page.evaluate(() => (window as unknown as { first: number[] }).first)).toEqual([239, 229, 209, 255]);
+  const first = await page.evaluate(() => (window as unknown as { first: number[] }).first);
+  // the plain colour of paper, or the grain of it where a frame was quicker than we were
+  for (const [i, tone] of [232, 222, 203].entries()) expect(Math.abs(first[i]! - tone)).toBeLessThan(12);
 });
 
 test('a new sheet paints itself, and can be painted on, undone and cleared', async ({ page }) => {

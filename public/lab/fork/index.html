@@ -52,7 +52,7 @@
      the tool, and placed at the top */
   .ways { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 6px 16px; font-size: 0.8125rem; }
   .ways a, .ways button { display: inline-flex; align-items: center; min-height: 44px; padding: 6px; margin: 0 -6px; border: 0; background: transparent; color: var(--graphite); text-align: right; text-decoration: underline; text-underline-offset: 0.25em; cursor: pointer; }
-  .ways a:hover, .ways button:hover { color: var(--ink); }
+  .ways a:active, .ways button:active { color: var(--ink); }
 
   .screen, #screen-body { display: grid; gap: clamp(18px, 4vw, 26px); grid-template-columns: minmax(0, 1fr); }
   h1 { max-width: 13em; margin: 0; overflow-wrap: break-word; font-weight: 400; font-size: clamp(1.95rem, 9vw, 3.5rem); line-height: 1.02; text-wrap: balance; }
@@ -81,11 +81,17 @@
     border: 1px solid var(--ink); border-radius: 3px; background: var(--ink); color: var(--paper);
     font-family: var(--mono); font-size: 0.85rem; cursor: pointer;
   }
-  .control-button:hover { background: #3a322a; }
+  .control-button:active { background: #5a5046; }
   .control-button.secondary { background: transparent; color: var(--ink); }
-  .control-button.secondary:hover { background: #ece5d6; }
+  .control-button.secondary:active { background: #ddd4c1; }
   .control-button.plain { border-color: transparent; background: transparent; color: var(--graphite); text-decoration: underline; text-underline-offset: 0.25em; }
-  .control-button.plain:hover { color: var(--ink); }
+  .control-button.plain:active { color: var(--ink); }
+  /* only where there is a mouse: on glass it would stay behind after a tap */
+  @media (hover: hover) {
+    .ways a:hover, .ways button:hover, .control-button.plain:hover { color: var(--ink); }
+    .control-button:hover:not(:active, .secondary, .plain) { background: #3a322a; }
+    .control-button.secondary:hover:not(:active) { background: #ece5d6; }
+  }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
   .slider-group { display: grid; gap: 8px; }

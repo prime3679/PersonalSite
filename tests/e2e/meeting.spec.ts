@@ -62,6 +62,11 @@ test('people write amounts their own way, and one that cannot be read is never p
     await salary.fill('120');
     await salary.press('Tab');
     await expect(salary).toHaveAccessibleDescription('120k a year, or $120 an hour?');
+    // nobody is paid that in a year, so it does not take that for an answer
+    await salary.fill('120 a year');
+    await salary.press('Enter');
+    await expect(salary).toHaveAttribute('aria-invalid', 'true');
+    await expect(salary).toHaveAccessibleDescription('120k a year, or $120 an hour?');
     await salary.fill(typed!);
     await salary.press('Tab');
     await expect(salary).toHaveValue(means!);
@@ -361,12 +366,17 @@ test('pricing by role keeps the people, and every figure can be typed over', asy
   await expect(page.locator('#what')).toContainText('8 people');
   // the price stays where it was until somebody changes it
   await expect(page.locator('#price')).toHaveText(typed);
-  await expect(page.getByLabel('yearly cost, IC, senior engineer')).toHaveValue('$160,000');
-  // that is nobody's figure for big tech, and it does not say so
+  await expect(page.getByLabel('yearly cost, team member')).toHaveValue('$160,000');
+  // the other figures follow from it, and it does not say what kind of place this is before somebody has
+  await expect(page.getByLabel('yearly cost, manager', { exact: true })).toHaveValue('$220,000');
   const kind = page.getByLabel('what kind of place');
   const label = () => kind.evaluate((node: HTMLSelectElement) => node.selectedOptions[0]!.label);
-  expect(await label()).toBe('your figures');
+  expect(await label()).toBe('choose one');
+  await expect(kind).toHaveAccessibleDescription('rough yearly cost, all in, going by the average. type over any of it');
+  // that is not an answer, and no key picks it
+  await expect(kind.locator('option').first()).toBeDisabled();
   await kind.selectOption('bigtech');
+  await expect(kind).toHaveAccessibleDescription('rough yearly cost, all in. type over any of it');
   await expect(page.getByLabel('yearly cost, IC, senior engineer')).toHaveValue('$280,000');
   expect(await label()).toBe('big tech');
   await kind.selectOption('nonprofit');
@@ -375,7 +385,8 @@ test('pricing by role keeps the people, and every figure can be typed over', asy
   const was = await page.locator('#price').textContent();
   await page.getByRole('button', { name: 'one more, director', exact: true }).click();
   await page.getByLabel('yearly cost, director', { exact: true }).fill('200000');
-  expect(await label()).toBe('your figures');
+  // it is still the place that somebody said it was
+  expect(await label()).toBe('nonprofit');
   await expect(page.locator('#what')).toContainText('9 people');
   // 8 senior staff at $70,000 and a director at $200,000, for half an hour
   await expect(page.locator('#price')).toHaveText(`$${Math.round((8 * 70_000 + 200_000) / 2080 / 2)}`);

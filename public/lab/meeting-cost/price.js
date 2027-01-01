@@ -15,8 +15,14 @@ export const EVERY = {
   monthly: { label: 'monthly', times: 12 },
 };
 
-// rough figures, all in, and every one of them can be typed over
+// rough figures, all in, and every one of them can be typed over. until somebody says
+// what kind of place it is, the first row is the average salary and the others follow
+// from it: each is as many times the first as in the middle one of the five kinds below
 export const ROLES = {
+  any: {
+    label: 'choose one',
+    rows: [['team member', 200000], ['manager', 280000], ['director', 360000], ['VP', 520000], ['C-suite', 880000]],
+  },
   bigtech: {
     label: 'big tech',
     rows: [['IC, senior engineer', 280000], ['staff, eng manager', 420000], ['director', 600000], ['senior director, VP', 900000], ['SVP, C-suite', 2000000]],
@@ -79,18 +85,25 @@ export function readMinutes(text) {
 // how often there is one of these in a year
 const IN_A_YEAR = { h: HOURS_A_YEAR, d: 260, w: 52, m: 12, y: 1, a: 1 };
 
-/** 120 is thousands a year, or dollars an hour. it is not for this page to say which, so it asks */
+// an amount, and what it is for
+function payIn(text) {
+  const [, n = '', short, unit, often] = /^(?:us)?\$?\s*([\d.,\s'\u2019]*\d)\s*([km])?\s*(?:usd)?\s*(?:(?:\/|per|an?)?\s*(h(?:(?:ou)?rs?)?|d(?:ay)?|w(?:ee)?k|mo(?:nth)?|y(?:ea)?r?)|(hour|dai|week|month|year|annual)ly)?$/.exec(typed(text)) ?? [];
+  return { n, short, amount: readNumber(n, Boolean(short)), per: (unit ?? often)?.[0] };
+}
+
+/** 120 is thousands a year, or dollars an hour, and nobody is paid 120 a year. 1,500 can
+    be a day or a month. it is not for this page to say which, so it asks */
 export function whichPay(text) {
-  const [, n] = /^(?:us)?\$?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:usd)?$/.exec(typed(text)) ?? [];
-  return readNumber(n ?? '') > 0 ? `${n}k a year, or $${n} an hour?` : null;
+  const { n, short, amount, per = '' } = payIn(text);
+  if (short || !(amount >= 1)) return null;
+  if (amount < 1000 && ['', 'y', 'a'].includes(per)) return `${n}k a year, or $${n} an hour?`;
+  return amount < 10_000 && !per ? `${dollars(amount)} a day, a month, or a year?` : null;
 }
 
 /** "$150,000", "150k", "1.2m", "150.000", "75/hr" and "6,000 a month" are all pay, in dollars a year. */
 export function readPay(text) {
-  const found = /^(?:us)?\$?\s*([\d.,\s'\u2019]*\d)\s*([km])?\s*(?:usd)?\s*(?:(?:\/|per|an?)?\s*(h(?:(?:ou)?rs?)?|d(?:ay)?|w(?:ee)?k|mo(?:nth)?|y(?:ea)?r?)|(hour|dai|week|month|year|annual)ly)?$/.exec(typed(text));
-  if (!found || whichPay(text)) return null;
-  const [, n, short, unit, often = 'y'] = found;
-  return within(readNumber(n, Boolean(short)) * ({ k: 1e3, m: 1e6 }[short] ?? 1) * IN_A_YEAR[(unit ?? often)[0]], 1, MOST.pay);
+  const { short, amount, per = 'y' } = payIn(text);
+  return whichPay(text) ? null : within(amount * ({ k: 1e3, m: 1e6 }[short] ?? 1) * IN_A_YEAR[per], 1, MOST.pay);
 }
 
 /* ── a room: who is in it, what they cost, and for how long ─────────────── */
@@ -103,7 +116,7 @@ export function asRoom(from = {}) {
   const minutes = whole(from.minutes, 1, MOST.minutes, STARTING_ROOM.minutes);
   const every = Object.hasOwn(EVERY, from.every ?? '') ? from.every : STARTING_ROOM.every;
   if (from.by === 'roles') {
-    const kind = Object.hasOwn(ROLES, from.kind ?? '') ? from.kind : 'bigtech';
+    const kind = Object.hasOwn(ROLES, from.kind ?? '') ? from.kind : 'any';
     return {
       by: 'roles', kind, minutes, every,
       counts: ROLES[kind].rows.map((_, i) => whole(from.counts?.[i], 0, MOST.people, 0)),
@@ -125,12 +138,14 @@ export const each = (room) => perHour(room) / headcount(room);
 export const booked = (room) => (perHour(room) * room.minutes) / 60;
 export const aYear = (room, once = booked(room)) => once * EVERY[room.every].times;
 
-/** the same people priced the other way, at the same price: by role they all start
-    in the first row at what was typed, and one average is the average of the roles */
+/** the same people priced the other way, at the same price: by role they all start in
+    the first row at what was typed, with the other rows in step, in round figures. and
+    one average is the average of the roles */
 export function otherWay(room) {
   const [{ minutes, every }, n] = [room, headcount(room)];
+  const step = (room.pay * LOAD) / ROLES.any.rows[0][1];
   return room.by === 'average'
-    ? asRoom({ by: 'roles', minutes, every, counts: [n], pays: [room.pay * LOAD] })
+    ? asRoom({ by: 'roles', minutes, every, counts: [n], pays: ROLES.any.rows.map(([, pay], i) => (i ? Number((pay * step).toPrecision(2)) : pay * step)) })
     : asRoom({ by: 'average', minutes, every, ...(n && { people: n, pay: (each(room) * HOURS_A_YEAR) / LOAD }) });
 }
 

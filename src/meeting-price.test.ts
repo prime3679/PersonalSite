@@ -95,6 +95,19 @@ describe('what a meeting costs', () => {
     expect(price.otherWay(price.asRoom({ by: 'roles' }))).toEqual(price.asRoom());
   });
 
+  it('has figures for the other roles that follow from the average, until somebody says what kind of place it is', () => {
+    expect(price.otherWay(price.STARTING_ROOM)).toMatchObject({ kind: 'any', pays: price.ROLES.any.rows.map(([, pay]) => pay) });
+    expect(price.otherWay(price.asRoom({ pay: 65_000 }))).toMatchObject({ kind: 'any', pays: [86_667, 120_000, 160_000, 230_000, 380_000] });
+    // each of them is as many times the first as it is in the middle one of the five kinds
+    const times = ({ rows }: { rows: (string | number)[][] }) => rows.map(([, pay]) => Number(pay) / Number(rows[0]![1]));
+    const { any, ...kinds } = price.ROLES;
+    const all = Object.values(kinds).map(times);
+    expect(all).toHaveLength(5);
+    expect(times(any)).toEqual(any.rows.map((_, i) => Number(all.map((one) => one[i]!).sort((a, b) => a - b)[2]!.toFixed(1))));
+    // also for somebody who is paid next to nothing
+    expect(price.otherWay(price.asRoom({ pay: 1 })).pays!.every((pay: number) => pay >= 1)).toBe(true);
+  });
+
   it('shows a sum that comes to the price', () => {
     const roles = price.asRoom({ by: 'roles', kind: 'enterprise', counts: [3, 1], minutes: 45 });
     expect(price.sum(room)).toBe('8 people × 30 minutes × $96.15 an hour');
@@ -204,14 +217,22 @@ describe('reading what people type and send', () => {
 
   it('asks what a small number is, and never takes it for dollars a year', () => {
     for (const [typed, asks] of [['120', '120k a year, or $120 an hour?'], ['$45', '45k a year, or $45 an hour?'], [' 92.5 ', '92.5k a year, or $92.5 an hour?']] as const) {
-      expect(price.whichPay(typed)).toBe(asks);
-      expect(price.readPay(typed), typed).toBeNull();
+      // nobody is paid that in a year either, so then it asks again
+      for (const way of [typed, `${typed} a year`, `${typed}/yr`, `${typed} annually`]) {
+        expect(price.whichPay(way), way).toBe(asks);
+        expect(price.readPay(way), way).toBeNull();
+      }
       // and both of its answers can be typed as they stand
       const [thousands, hourly] = asks.slice(0, -1).split(', or ');
       expect(price.readPay(thousands!)).toBe(Number(typed.replace('$', '')) * 1000);
       expect(price.readPay(hourly!)).toBe(Number(typed.replace('$', '')) * 2080);
     }
-    for (const typed of ['0', '1000', '1,500', '120k', '45/hr', '120 a month', 'lots', '']) expect(price.whichPay(typed), typed).toBeNull();
+    for (const typed of ['1500', '$1,500', '1.500', '1 500']) {
+      expect(price.whichPay(typed), typed).toBe('$1,500 a day, a month, or a year?');
+      expect(price.readPay(typed), typed).toBeNull();
+    }
+    for (const [typed, pay] of [['$1,500 a day', 390_000], ['1500 a month', 18_000], ['1500 a year', 1500], ['10000', 10_000]] as const) expect(price.readPay(typed), typed).toBe(pay);
+    for (const typed of ['0', '120k', '1.5k', '45/hr', '120 a month', '120 a week', '9,000 a year', '10,000', 'lots', '']) expect(price.whichPay(typed), typed).toBeNull();
   });
 
   it('reads minutes and people the ways people write them', () => {
@@ -223,7 +244,7 @@ describe('reading what people type and send', () => {
   });
 
   it('reads back every figure it shows', () => {
-    for (let pay = 1000; pay < 99_999_999; pay = Math.round(pay * 1.37)) expect(price.readPay(price.dollars(pay))).toBe(pay);
+    for (let pay = 10_000; pay < 99_999_999; pay = Math.round(pay * 1.37)) expect(price.readPay(price.dollars(pay))).toBe(pay);
     for (let n = 1; n < 99_999; n = Math.ceil(n * 1.3)) expect([price.readCount(String(n)), price.readMinutes(String(Math.min(n, 9999)))]).toEqual([n, Math.min(n, 9999)]);
   });
 
@@ -231,6 +252,7 @@ describe('reading what people type and send', () => {
     for (const room of [
       price.asRoom({ people: 20, pay: 135_000, minutes: 50, every: 'monthly' }),
       price.asRoom({ by: 'roles', kind: 'agency', counts: [2, 0, 1, 0, 1], pays: [99_000], minutes: 45, every: 'once' }),
+      price.otherWay(price.asRoom({ pay: 91_000 })),
     ]) expect(price.readLink(price.roomLink(room))).toEqual(room);
   });
 
@@ -238,7 +260,7 @@ describe('reading what people type and send', () => {
     expect(price.readLink('')).toBeNull();
     expect(price.readLink('#what')).toBeNull();
     expect(price.readLink('#people=-4&pay=x&minutes=99999&every=once')).toEqual({ ...price.STARTING_ROOM, minutes: 9999 });
-    expect(price.readLink('#roles=__proto__&count=999999.a&pay=&minutes=30&every=once')).toMatchObject({ kind: 'bigtech', counts: [99_999, 0, 0, 0, 0] });
+    expect(price.readLink('#roles=__proto__&count=999999.a&pay=&minutes=30&every=once')).toMatchObject({ kind: 'any', counts: [99_999, 0, 0, 0, 0] });
   });
 
   it('knows a link that lost its end on the way, and takes no half number from it', () => {

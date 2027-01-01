@@ -95,9 +95,8 @@ async function copy(text, button, where, done) {
 
 // ── before: the price ───────────────────────────────────────────────────────
 for (const [value, { label }] of Object.entries(price.EVERY)) $('every').add(new Option(label, value));
-// shown, but not offered: it is what the figures are as soon as one of them is somebody's own
-$('kind').add(Object.assign(new Option('your figures', ''), { hidden: true }));
-for (const [value, { label }] of Object.entries(price.ROLES)) $('kind').add(new Option(label, value));
+// the first one is there until somebody answers, and is not an answer
+for (const [value, { label }] of Object.entries(price.ROLES)) $('kind').add(Object.assign(new Option(label, value), value === 'any' && { hidden: true, disabled: true }));
 
 function roleRow([name], i) {
   const row = document.createElement('div');
@@ -148,7 +147,8 @@ function fill() {
       $('roles').replaceChildren(...rows.map(roleRow));
       $('roles').dataset.kind = room.kind;
     }
-    $('kind').value = rows.every(([, pay], i) => pay === room.pays[i]) ? room.kind : '';
+    $('kind').value = room.kind;
+    $('rough').textContent = `rough yearly cost, all in${room.kind === 'any' ? ', going by the average' : ''}. type over any of it`;
   }
   $('every').value = room.every;
   for (const input of fields()) {
@@ -195,7 +195,7 @@ $('room').addEventListener('click', (event) => {
 });
 $('room').addEventListener('input', ({ target }) => {
   if (target.id === 'every') change({ every: target.value });
-  if (target.id === 'kind' && target.value) { unread.clear(); change({ kind: target.value, pays: [] }); }
+  if (target.id === 'kind') { unread.clear(); change({ kind: target.value, pays: [] }); }
   if (!target.dataset.is) return;
   // somebody halfway through a number is not wrong yet. but what cannot be read is
   // not priced by the part of it that could be, "1" of "1e6"

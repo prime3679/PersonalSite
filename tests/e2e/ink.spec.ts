@@ -155,6 +155,24 @@ test('a drawing outlives a turned phone and a reload', async ({ page }) => {
   expect(await dry(page)).toEqual(upright);
   await page.reload();
   expect(await dry(page)).toEqual(upright);
+
+  // also one that goes down under the tools, and when the page is opened again in between
+  await drag(page, line(120, 560, 260, 836));
+  const low = await dry(page);
+  const there = await lies(page);
+  for (const reloads of [false, true]) {
+    await turn(page, 844, 390);
+    if (reloads) { await page.reload(); await dry(page); }
+    expect(await turn(page, 390, 844)).toEqual(low);
+    expect(await lies(page)).toEqual(there);
+  }
+  // and when it was painted on there, all of that is here as well
+  await turn(page, 844, 390);
+  await drag(page, line(700, 100, 760, 200));
+  await turn(page, 390, 844);
+  const { x, scale } = await lies(page);
+  const beside = (await drawing(page)).strokes.at(-1)!.slice(1) as [number, number, number][];
+  for (const [place] of beside) expect(x + place * scale).toBeLessThan(390);
 });
 
 // the ring that shows where the keyboard has the brush begins at 0, 0. it says where that
@@ -358,6 +376,56 @@ test('a copied link paints the same drawing again', async ({ page, browser }) =>
   await other.goto(`/lab/ink-field/${link.hash.slice(0, -12)}`);
   await expect(other.getByText('the link was cut short, and part of it is missing.')).toBeVisible();
   await other.close();
+});
+
+// how somebody tries a link: in the tab where they copied it
+test('a link to your own drawing leaves it yours to undo', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { Object.assign(window, { copied: text }); } } });
+  });
+  const { width, height } = page.viewportSize()!;
+  await still(page);
+  await tool(page, 'clear').click();
+  await drag(page, line(width * 0.2, height * 0.25, width * 0.4, height * 0.3));
+  const older = await dry(page);
+  await tool(page, 'clear').click();
+  await drag(page, line(width * 0.3, height * 0.5, width * 0.6, height * 0.45));
+  const one = await dry(page);
+  const ways = [
+    (hash: string) => page.evaluate((hash) => { location.hash = hash; }, hash),
+    async (hash: string) => { await page.goto('/lab/'); await page.goto(`/lab/ink-field/${hash}`); },
+  ];
+  for (const open of ways) {
+    await drag(page, line(width * 0.6, height * 0.3, width * 0.7, height * 0.5));
+    const both = await dry(page);
+    await tool(page, 'copy link').click();
+    const { hash } = new URL(await page.evaluate(() => (window as unknown as { copied: string }).copied));
+    // and once more: it is still nobody else's
+    for (let i = 0; i < 2; i += 1) {
+      await open(hash);
+      await expect(page.locator('#how')).toHaveText('this one is yours. whoever opens the link sees it painted like this.');
+      expect(await dry(page)).toEqual(both);
+    }
+    await tool(page, 'undo').click();
+    expect(await dry(page), 'the last stroke, and no more').toEqual(one);
+  }
+  await tool(page, 'undo').click();
+  await expect.poll(() => painted(page)).toBe(0);
+  await tool(page, 'undo').click();
+  expect(await dry(page), 'the sheet before it').toEqual(older);
+
+  // with a slider somewhere else it is another drawing, and that one is not lost either
+  await tool(page, 'copy link').click();
+  const { hash } = new URL(await page.evaluate(() => (window as unknown as { copied: string }).copied));
+  await tool(page, 'settings').click();
+  await page.getByRole('slider', { name: 'turbulence' }).fill('95');
+  const wild = await dry(page);
+  expect(wild).not.toEqual(older);
+  await page.evaluate((hash) => { location.hash = hash; }, hash);
+  await expect(page.getByText('undo to go back to your own.')).toBeVisible();
+  expect(await dry(page)).toEqual(older);
+  await tool(page, 'undo').click();
+  expect(await dry(page)).toEqual(wild);
 });
 
 test('where a page may not copy, the link can be taken by hand, and a broken one is a new sheet', async ({ page }) => {

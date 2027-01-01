@@ -315,11 +315,11 @@ describe('a link', () => {
 
   it('has paper around every stroke in a print, also around one on the edge', () => {
     const far = (...list: number[][]) => extent(normalizeDrawing({ seed: 1, wide: 1000, tall: 800, strokes: [[0, ...list]] }), true);
-    expect(far([0, 0, 3], [-430, 330, 2]), 'there is enough already').toEqual([500, 400, 500, 400]);
-    expect(far([-300, 400, 0], [300, 400, 0])).toEqual([500, 400, 500, 460]);
-    expect(far([480, -410, 0])).toEqual([500, 470, 540, 400]);
-    // what is far past the edge has what it has on the screen
-    expect(far([700, 0, 0])).toEqual([500, 400, 790, 400]);
+    expect(far([0, 0, 3], [-380, 240, 2]), 'there is enough already').toEqual([500, 400, 500, 400]);
+    // the water runs down the page, so there is the most at the foot
+    expect(far([-300, 400, 0], [300, 400, 0])).toEqual([500, 400, 500, 533]);
+    expect(far([480, -410, 0])).toEqual([500, 508, 578, 400]);
+    expect(far([700, 0, 0])).toEqual([500, 400, 798, 400]);
   });
 
   it('has all of a pool in a print, also of one that was fed for long at the very edge', () => {
@@ -338,6 +338,23 @@ describe('a link', () => {
       }
       expect(longest / scale, `held for ${held / 60} seconds`).toBeLessThan(30);
     }
+  });
+
+  it('hardly ever cuts the grey around a pool in a print', () => {
+    let [cut, pools] = [0, 0];
+    for (const held of [30, 60, 180]) for (let seed = 1000; seed < 1016; seed += 1) {
+      const drawing = normalizeDrawing({ seed, wide: 680, tall: 680, strokes: [[0, [-340, 340, held]]] });
+      const [left, up, right, below] = extent(drawing, true) as [number, number, number, number];
+      const scale = 0.1;
+      const paper = new Paper(Math.round((left + right) * scale), Math.round((up + below) * scale), scale, [left * scale, up * scale]);
+      paint(drawing, paper);
+      const { wash, cols, rows } = paper;
+      const rim = (i: number, j: number) => wash[j * cols + i]! > 0.03;
+      pools += 2;
+      cut += Number(Array.from({ length: rows }, (_, j) => rim(1, j)).some(Boolean));
+      cut += Number(Array.from({ length: cols }, (_, i) => rim(i, Math.floor((up + below) / 5))).some(Boolean));
+    }
+    expect(cut / pools, `${cut} of ${pools}`).toBeLessThan(0.06);
   });
 
   it('lies on a screen as large as it can, and stays where it is when that screen is painted on', () => {

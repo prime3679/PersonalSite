@@ -391,7 +391,9 @@ async function print(source) {
   const scale = PRINT / Math.max(left + right, up + below);
   const paper = new Paper(Math.round((left + right) * scale), Math.round((up + below) * scale), scale, [left * scale, up * scale]);
   const sheet = Object.assign(document.createElement('canvas'), { width: paper.width, height: paper.height });
-  const onto = sheet.getContext('2d', { alpha: false });
+  // put down square by square and read once, so it stays in memory. on its way to the graphics
+  // card and back a print took safari's engine three times as long, and far longer on a busy machine
+  const onto = sheet.getContext('2d', { alpha: false, willReadFrequently: true });
   const wet = new Ink(source, paper);
   let until = performance.now() + 40;
   const breathe = async () => { await rest(); until = performance.now() + 40; };
@@ -478,16 +480,22 @@ function arrive() {
   }
   history.replaceState(null, '', location.pathname + location.search);
   const { cut, ...theirs } = sent;
-  const sheet = { drawing: theirs, now: 0, laid: theirs.strokes.length, example: false };
-  // what was on the paper is under it, in whatever way the link was opened, and however often
-  const same = (one) => JSON.stringify(one.strokes) === JSON.stringify(theirs.strokes);
-  if (drawing && !same(drawing)) turn(sheet);
+  // what was on the paper is under it, in whatever way the link was opened, and however often.
+  // a link to what is on the paper already, as when somebody tries their own, takes nothing
+  // away: every stroke of theirs can still be undone
+  const same = (one) => inkLink(one.drawing) === inkLink(theirs);
+  const here = drawing ? { drawing, laid, view } : own?.sheet;
+  const again = here && same(here);
+  const sheet = { ...(again ? here : { laid: theirs.strokes.length }), drawing: theirs, now: 0, example: false };
+  if (drawing && !again) turn(sheet);
   else {
-    if (own) past = [own.under, own.sheet].filter((one) => one?.drawing.strokes.length && !one.example && !same(one.drawing));
+    if (own) past = [own.under, own.sheet].filter((one) => one?.drawing.strokes.length && !one.example && !same(one));
     put(sheet);
   }
   const mine = past.at(-1)?.drawing.strokes.length && !past.at(-1).example;
-  tell(`somebody painted this and sent it to you. ${cut ? 'the link was cut short, and part of it is missing. ' : ''}add to it, or ${mine ? 'undo to go back to your own' : 'clear it and paint your own'}.`);
+  tell(laid < theirs.strokes.length
+    ? 'this one is yours. whoever opens the link sees it painted like this.'
+    : `somebody painted this and sent it to you. ${cut ? 'the link was cut short, and part of it is missing. ' : ''}add to it, or ${mine ? 'undo to go back to your own' : 'clear it and paint your own'}.`);
   keep();
 }
 addEventListener('hashchange', arrive);

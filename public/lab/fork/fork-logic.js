@@ -457,7 +457,8 @@ function paintSvg(svg, { width, height, parts }) {
     if (part.d) return makeSvgElement('path', { ...shared, d: part.d, fill: part.fill ?? 'none', stroke: part.stroke, 'stroke-width': part.pen, 'stroke-linecap': 'round', pathLength: part.stroke ? 100 : undefined });
     const text = makeSvgElement('text', { ...shared, 'font-size': part.size, 'font-family': part.face ?? MONO, fill: part.color ?? COLORS.graphite, 'text-anchor': part.anchor });
     part.lines.forEach((line, i) => {
-      const span = makeSvgElement('tspan', { x: r(part.x), y: r(part.y + i * (part.step ?? 0)) });
+      // isolated, or safari runs two lines of arabic into each other
+      const span = makeSvgElement('tspan', { x: r(part.x), y: r(part.y + i * (part.step ?? 0)), 'unicode-bidi': 'isolate' });
       // one name, also when it is copied. at the end of a line that is set to the right, the space would show
       span.textContent = i < part.lines.length - 1 && part.anchor !== 'end' ? `${line} ` : line;
       text.append(span);

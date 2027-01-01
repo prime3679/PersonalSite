@@ -356,6 +356,30 @@ for (const width of [320, 1280]) {
   });
 }
 
+// safari's engine ran two lines of arabic into each other, and measured them as if it had not
+test('a name that is read from the right keeps its words in order over two lines', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/lab/');
+  const marks = [{ pull: '90', miss: '10' }, { pull: '30', miss: '90' }, { pull: '50', miss: '50' }].map((mark) => ({ ...mark, reversibility: 'pencil', pullSet: true, missSet: true }));
+  await page.evaluate((state) => sessionStorage.setItem('fork.v2', JSON.stringify(state)), { step: 'map', decision: 'where to live', futures: ['البقاء هنا سنة أخرى', 'להישאר כאן עוד שנה', 'move to תל אביב for good'], marks, first: null, here: true, by: '' });
+  await page.goto('/lab/fork/');
+  const names = page.locator('.branch-label');
+  await expect(names).toHaveCount(3);
+  for (const lines of await names.evaluateAll((all) => all.map((name) => name.childElementCount))) expect(lines).toBeGreaterThan(1);
+  const map = page.locator('.fork-map');
+  const drawn = await map.screenshot();
+  // the same lines, each of them alone
+  await names.evaluateAll((all) => all.forEach((name) => {
+    name.replaceWith(...[...name.children].map((line) => {
+      const alone = name.cloneNode(false) as Element;
+      alone.append(Object.assign(line.cloneNode(false), { textContent: line.textContent!.trim() }));
+      return alone;
+    }));
+  }));
+  expect(drawn.equals(await map.screenshot()), 'looks the same as line by line').toBe(true);
+});
+
 test('a fork can be sent, and is marked again before the first marks are seen', async ({ page, context }) => {
   await catchCopies(page);
   await completeFork(page);
